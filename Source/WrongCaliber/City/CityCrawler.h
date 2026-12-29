@@ -59,7 +59,7 @@ public:
 	static constexpr float ShoeX = 1200, ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 10000, FeedReach = 650;
 
 	// ---- driving
-	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false, bBack = false, bGarageOpen = false; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
+	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false, bBack = false, bGarageOpen = false, bHand = false; float Gas = 0, Wheel = 0, Swing = 0; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
 	const FCityFrame& Frame() const { return Drive.F; }
 	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return FMath::Abs(Drive.V) > 5; } float LaneHigh() const;
 	void Preview(const FCityStake* Extra, FCityPreview& Out) const;

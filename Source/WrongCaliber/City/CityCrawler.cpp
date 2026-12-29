@@ -88,7 +88,7 @@ bool AWCCity::AddStake(const FCityStake& S) { if (Route.Num() - Drive.Leg >= 4) 
 void AWCCity::DropStake() { if (Route.Num() > Drive.Leg) { Route.Pop(); if (Drive.Leg >= Route.Num()) Drive.bFacing = false; } }
 void AWCCity::ToggleGo()
 {
-	if (Hold == ECityHold::LastBite && bGo) { bBiteOk = true; Fx->PlayUI(TEXT("Purchase_Clunk"), .5f); return; }
+	if (Hold == ECityHold::LastBite && (bGo || bHand)) { bBiteOk = true; Fx->PlayUI(TEXT("Purchase_Clunk"), .5f); return; }
 	bGo = !bGo; Fx->PlayUI(TEXT("Purchase_Clunk"), .4f);
 }
 
@@ -123,9 +123,9 @@ void AWCCity::Roll(float Dt)
 		Flatten(HullBlock(To)); for (auto& B : Blocks) if (CityOverlap(HullBlock(To), B) && !CityOverlap(HullBlock(Drive.F), B)) { Drive.V = 0; return; } if (To.P.X < AWCField::X0 + 1800) { Drive.V = 0; return; } Drive.F = To; Noise(Dt * 1.5f); return;
 	}
 	if (Hold == ECityHold::Reverse) Drive.V = 0;
-	if (!Route.IsValidIndex(Drive.Leg)) { Hold = ECityHold::NoOrder; Drive.V = 0; bGo = false; return; }
-	if (!bGo) { Hold = ECityHold::Waiting; Drive.V = FMath::Max(0.f, Drive.V - 260 * Dt); return; }
-	if (Fuel <= 0) { if (Hold != ECityHold::NoFuel && Announce) Announce(TEXT("OUT OF FUEL"), TEXT("Bring a drum home, or have one delivered  [Tab]")); Hold = ECityHold::NoFuel; Drive.V = 0; return; }
+	if (!bHand && !Route.IsValidIndex(Drive.Leg)) { Hold = ECityHold::NoOrder; Drive.V = 0; bGo = false; return; }
+	if (!bHand && !bGo) { Hold = ECityHold::Waiting; Drive.V = FMath::Max(0.f, Drive.V - 260 * Dt); return; }
+	if (Fuel <= 0 && !(bHand && Gas < 0)) { if (Hold != ECityHold::NoFuel && Announce) Announce(TEXT("OUT OF FUEL"), TEXT("Bring a drum home, or have one delivered  [Tab]")); Hold = ECityHold::NoFuel; Drive.V = 0; return; }
 
 	// How much standing ammunition is left between the nose and daylight?
 	Thick = 0; float First = -1, End = 0;
@@ -137,7 +137,7 @@ void AWCCity::Roll(float Dt)
 	if (First >= 0 && First < 1950) Thick = End - 1290 + 100;
 	if (Thick > 900) bInBank = true;
 	if (Thick <= 0) { if (bInBank && Announce) Announce(TEXT("THROUGH"), TEXT("Whatever was waiting on the other side has stopped waiting")); bInBank = false; bBiteOk = false; }
-	if (bInBank && Thick <= 650 && !bBiteOk)
+	if (bInBank && Thick <= 650 && !bBiteOk && !(bHand && Gas < 0))
 	{
 		if (Hold != ECityHold::LastBite) { if (Announce) Announce(TEXT("LAST BITE"), TEXT("One more scoop opens the street. Set your guns, then press F.")); Fx->PlayUI(TEXT("Unlock_Chime"), .4f); }
 		Hold = ECityHold::LastBite; Drive.V = 0; return;
@@ -145,6 +145,15 @@ void AWCCity::Roll(float Dt)
 	// The scoops can only swallow so much a second, so deep ground is slow ground.
 	double Deep = 0; int32 n = 0; for (float X = 1450; X < 1700; X += 80) for (float Y = -750; Y <= 750; Y += 100) { const FVector P = Drive.F.Out(FVector(X, Y, 0)); Deep += Field->HeightAt(P.X, P.Y); ++n; } Deep /= n;
 	const double Bite = 1600 * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]));
+	if (bHand)
+	{
+		// By hand: two levers and a great deal of weight. It turns on the spot, slowly, and leans on what it touches without losing the plan.
+		FCityDrive D = Drive; const float Want = Gas > 0 ? Cap : Gas < 0 ? -130.f : 0.f; D.V = D.V < Want ? FMath::Min(Want, D.V + (D.V < 0 ? 200 : 70) * Dt) : FMath::Max(Want, D.V - (Want < 0 && D.V <= 0 ? 110 : 160) * Dt); Swing = FMath::FInterpTo(Swing, Wheel, Dt, 2.2f); if (FMath::Abs(Swing) < .02f) Swing = 0;
+		D.F.Yaw += Swing * Body().Turn * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = D.F.P.X < AWCField::X0 + 1800 || D.F.P.X > AWCField::X0 + 38200 || FMath::Abs(D.F.P.Y) > 8200;
+		Flatten(HullBlock(D.F)); for (auto& B : Blocks) if (CityOverlap(HullBlock(D.F), B) && !CityOverlap(HullBlock(Drive.F), B)) bHit = true;
+		if (bHit) { if (FMath::Abs(Drive.V) > 60) Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(1200, 0, 200)), .9f, .1f, 9000); if (Hold != ECityHold::Corner && Toast) Toast(TEXT("Up against something. Back off, or turn away from it.")); Hold = ECityHold::Corner; Drive.V = 0; Swing = 0; return; }
+		Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; if (Gas != 0 || Swing != 0 || Hold != ECityHold::Corner) Hold = ECityHold::None; if (Moving() || Drive.bFacing) Noise(Dt * 2.3f); return;
+	}
 	FCityDrive D = Drive; D.Step(Route, Cap, Dt); const FCityBlock Hull = HullBlock(D.F, 6);
 	Flatten(Hull); for (auto& B : Blocks) if (CityOverlap(Hull, B)) { if (Announce) Announce(TEXT("CORNER BLOCKED"), TEXT("That building was here first. Hold V to back out, then plan again.")); Hold = ECityHold::Corner; Drive.V = 0; bGo = false; Route.SetNum(Drive.Leg); return; }
 	Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; Hold = ECityHold::None; Noise(Dt * 2.3f);

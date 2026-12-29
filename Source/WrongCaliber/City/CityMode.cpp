@@ -148,9 +148,21 @@ namespace
 	}
 	void Key(const FKey& K, bool bDown) { const FKeyEvent E(K, FModifierKeysState(), 0, false, 0, 0); auto& S = FSlateApplication::Get(); if (bDown) S.ProcessKeyDownEvent(E); else S.ProcessKeyUpEvent(E); }
 }
+void AWCCityMode::Wheel(float Real)
+{
+	// The wheel, with real keys: take it, drive, turn, back up, hand over, take it back, leave.
+	static float At = 0; static FVector2D P0; static float Y0 = 0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; auto Tap = [&](const FKey& K, float a) { if (On(a)) Key(K, true); if (On(a + .2f)) Key(K, false); }; auto Held = [&](const FKey& K, float a, float b) { if (On(a)) Key(K, true); if (On(b)) Key(K, false); };
+	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("WHEEL %s %s | x %.0f y %.0f yaw %.1f v %.0f hand %d go %d"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, C->Frame().P.X, C->Frame().P.Y, C->Frame().Yaw, C->Drive.V, C->bHand, C->bGo)); Snap(FString(TEXT("w_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); }; auto Mark = [&] { P0 = C->Frame().P; Y0 = C->Frame().Yaw; }; const FVector2D Fw = CityTurn(FVector2D(1, 0), Y0);
+	if (On(3)) { P->L = FVector(690, 0, 420); P->Look(C->Frame().Yaw, 4); } Tap(EKeys::E, 4); if (On(5)) { Is(TEXT("take the wheel"), P->Where == ECityWhere::Helm && C->bHand); Mark(); }
+	Held(EKeys::W, 5.2f, 11); if (On(11)) { Is(TEXT("forward"), ((C->Frame().P - P0) | Fw) > 300); } if (On(15)) { Is(TEXT("rolls to a stop"), FMath::Abs(C->Drive.V) < 1); Mark(); } Held(EKeys::D, 15.2f, 19); if (On(19)) { Is(TEXT("turns right on the spot"), C->Frame().Yaw - Y0 > 8); } if (On(20)) Mark(); Held(EKeys::A, 20.2f, 25); if (On(25)) Is(TEXT("turns left"), Y0 - C->Frame().Yaw > 8);
+	if (On(27)) Mark(); Held(EKeys::S, 27.2f, 32); if (On(32)) Is(TEXT("backs up"), ((C->Frame().P - P0) | Fw) < -200); Tap(EKeys::F, 35); if (On(36)) Is(TEXT("no beacons no autopilot"), C->bHand); if (On(37)) { C->AddStake({FVector2D(5200, -200), 0}); C->AddStake({FVector2D(9000, 200), 0}); } Tap(EKeys::F, 38); if (On(44)) Is(TEXT("autopilot takes over"), !C->bHand && C->bGo && C->Moving());
+	Held(EKeys::A, 45, 47); if (On(47)) Is(TEXT("a lever takes it back"), C->bHand && !C->bGo && C->Route.Num() == 2); Tap(EKeys::F, 48); if (On(52)) Is(TEXT("autopilot again"), !C->bHand && C->Moving()); if (On(52.5f)) P->HelmBack = 2700; if (On(54)) Is(TEXT("view pulled back"), P->HelmShown > 2000); Tap(EKeys::E, 55); if (On(57)) { Is(TEXT("leave it running"), P->Where == ECityWhere::Aboard && C->Moving()); C->Money = 0; }
+	// Straight into a building, by hand.
+	if (On(58)) { C->bGo = false; C->Route.Reset(); C->Drive.Leg = 0; C->Drive.V = 0; C->Drive.F.P = FVector2D(1500, 2900); C->Drive.F.Yaw = 0; P->L = FVector(690, 0, 420); P->Look(0, 4); } Tap(EKeys::E, 60); Held(EKeys::W, 61, 68); if (On(68)) { Is(TEXT("stops at a building"), C->Hold == ECityHold::Corner && FMath::Abs(C->Drive.V) < 1); Mark(); } Held(EKeys::S, 69, 74); if (On(74)) Is(TEXT("backs away from it"), C->Frame().P.X < P0.X - 200);
+}
 void AWCCityMode::Clicks(float Real)
 {
-	static const bool b = FParse::Param(FCommandLine::Get(), TEXT("wcclick")); if (!b) return; static float At = 0; static double Money0 = 0; static FVector L0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return;
+	static const bool bWheel = FParse::Param(FCommandLine::Get(), TEXT("wcwheel")); if (bWheel) { Wheel(Real); return; } static const bool b = FParse::Param(FCommandLine::Get(), TEXT("wcclick")); if (!b) return; static float At = 0; static double Money0 = 0; static FVector L0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return;
 	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("INPUT %s %s (page %d)"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, int32(Page))); Snap(FString(TEXT("k_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); };
 	if (On(5)) ClickAt(.17f, .612f); if (On(6)) Is(TEXT("start button"), Page == ECityPage::Pick); if (On(7)) ClickAt(.5f, .92f); if (On(8)) Is(TEXT("ammo card"), Page == ECityPage::None && City->SpareGun[1] == 2);
 	if (On(9)) { L0 = P->L; Key(EKeys::W, true); } if (On(10)) { Key(EKeys::W, false); Is(TEXT("walk"), FVector::Dist2D(L0, P->L) > 80); }

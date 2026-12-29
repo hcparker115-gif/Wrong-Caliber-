@@ -7,7 +7,7 @@
 #include "CityPlayer.generated.h"
 class UCameraComponent; class AWCCityMode; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UInstancedStaticMeshComponent;
 
-enum class ECityWhere : uint8 { Ground, Aboard, Cart, Gun };
+enum class ECityWhere : uint8 { Ground, Aboard, Cart, Gun, Helm };
 struct FCityPick { ECityThing Kind = ECityThing::Count; wc::Round R = wc::Round::Count; int32 N = 0; };
 
 UCLASS()
@@ -18,7 +18,7 @@ public:
 	AWCCityPlayer(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; void SyncCursor(); void Start();
 	ECityWhere Where = ECityWhere::Aboard; FVector P = FVector::ZeroVector, L = FVector::ZeroVector; float VZ = 0; bool bAir = false; float HP = 100, HurtAt = -100, Fade = 0; FVector HurtFrom = FVector::ZeroVector;
 	FVector Feet() const; float Yaw() const; void Look(float YawDeg, float PitchDeg); void Hurt(float D, const FVector& From); void Home(bool bKnocked);
-	FString Prompt, Note; FLinearColor PromptColor = FLinearColor::White; TSet<FKey> Ghost, GhostTap; bool bShop = false, bHush = false; void SetShop(bool b); void Jolt() { Kick += .8f; }
+	FString Prompt, Note; FLinearColor PromptColor = FLinearColor::White; TSet<FKey> Ghost, GhostTap; bool bShop = false, bHush = false; void SetShop(bool b); void Helm(float Dt); void TakeWheel(bool b); float HelmBack = 0, HelmShown = 0; void Jolt() { Kick += .8f; }
 
 	// ---- hand weapon
 	int32 Mag = 0, Pocket = 0; float Reload = 0, HitMark = 0, KillMark = 0, Spread = 0, Heat = 0; bool bHot = false; const wc::HandDef& Hand() const; int32 PocketMax() const { return Hand().magazine * 6; } wc::Round Mine() const; void Refill();
