@@ -67,14 +67,14 @@ void AWCCityPlayer::Home(bool b)
 // ---------------------------------------------------------------- footing
 float AWCCityPlayer::FloorAt(const FVector& Q) const
 {
-	const AWCCity* C = GM->City; const float DZ = C->Body().DeckZ; if (Q.Z > DZ - 70) { if (Ship::OnPad(FVector2D(Q))) return DZ + 8; if (FMath::Abs(Q.X) <= 1200 && FMath::Abs(Q.Y) <= 800) return DZ; }
+	const AWCCity* C = GM->City; const float DZ = C->Body().DeckZ; if (Q.Z > DZ - 70) { if (Ship::OnPad(FVector2D(Q))) return DZ + 8; if (FMath::Abs(Q.X) <= 1200 && FMath::Abs(Q.Y) <= 800) return DZ + C->Line.Top(FVector2D(Q)); }
 	if (C->OnStair(Q)) { const float Z = C->StairZ(Q.X); if (Q.Z > Z - 60) return Z; } if (Ship::InBay(Q)) return Ship::BayZ;
 	if (Ship::OnRamp(Q) && RampT < .3f) { const float Z = FMath::Lerp(Ship::BayZ, 0.f, float(-1200 - Q.X) / Ship::RampRun); const FVector W = C->Frame().Out(Q); if (Q.Z > Z - 60) return FMath::Max(Z, GM->Field->DriveAt(W.X, W.Y)); }
 	const FVector W = GM->City->Frame().Out(Q); return GM->Field->DriveAt(W.X, W.Y);
 }
 bool AWCCityPlayer::Hits(const FVector2D& Q, float Z) const
 {
-	const float DZ = GM->City->Body().DeckZ; if (Z > DZ - 40) { for (auto& T : GM->City->Things) if (!T.Is(ECityThing::Pad) && Z < DZ + kCityThings[int(T.Kind)].High - 10 && CityOverlap({Q, FVector2D(27, 27), T.Yaw}, GM->City->Foot(T))) return true; if (Z < DZ + 130) for (auto& X : GM->City->Fixed) if (CityOverlap({Q, FVector2D(24, 24), X.Yaw}, X)) return true; }
+	const float DZ = GM->City->Body().DeckZ; if (Z > DZ - 40) { for (auto& T : GM->City->Things) if (!T.Is(ECityThing::Pad) && Z < DZ + kCityThings[int(T.Kind)].High - 10 && CityOverlap({Q, FVector2D(27, 27), T.Yaw}, GM->City->Foot(T))) return true; if (const int32 i = FCityLine::At(Q); Z < DZ + 120 && GM->City->Line.Is(i) && GM->City->Line.C[i].bPicker) return true; if (Z < DZ + 130) for (auto& X : GM->City->Fixed) if (CityOverlap({Q, FVector2D(24, 24), X.Yaw}, X)) return true; }
 	else if (FMath::Abs(Q.X) < 1228 && FMath::Abs(Q.Y) < 828 && Z < DZ - 60) return !(Q.X < Ship::BayBack - 28 && FMath::Abs(Q.Y) < Ship::BayHalf - 26 && Z > Ship::BayZ - 55 && (Q.X > -1200 || RampT < .3f)) || (bDocked && Where == ECityWhere::Aboard && Q.X > GBay.X - 200 && Q.X < GBay.X + 200 && FMath::Abs(Q.Y) < 108);
 	return false;
 }
@@ -88,6 +88,8 @@ void AWCCityPlayer::Walk(float Dt)
 		const FVector2D l = bOn ? N : FVector2D(F.In(FVector(N, 0))); if (Hits(l, Q.Z) && !Hits(bOn ? FVector2D(Q) : FVector2D(F.In(Q)), Q.Z)) return true; const FVector W = bOn ? F.Out(FVector(N, Q.Z)) : FVector(N, Q.Z); if (!bOn || (Q.Z < 380 && !Ship::InBay(Q))) for (auto& B : GM->City->Walls()) if (CityOverlap({FVector2D(W), FVector2D(28, 28), 0}, B)) return true;
 		const FVector lq = bOn ? FVector(N, Q.Z) : F.In(FVector(N, Q.Z)); return FloorAt(lq) > Q.Z + 54 || W.X < AWCField::X0 + 300 || W.X > AWCField::X0 + 39700 || FMath::Abs(W.Y) > 9700;
 	};
+	// Standing on a moving belt is a way to travel.
+	if (bOn && !bAir) if (const int32 i = FCityLine::At(FVector2D(Q)); GM->City->Line.Top(FVector2D(Q)) > 0 && Q.Z > 455) { const FVector2D To = FVector2D(Q) + FCityLine::Dir(GM->City->Line.C[i].Out) * 100 * Dt; if (!Blocked(To)) { Q.X = To.X; Q.Y = To.Y; } }
 	if (!Blocked(FVector2D(Q) + Mv)) { Q.X += Mv.X; Q.Y += Mv.Y; } else if (!Blocked(FVector2D(Q.X + Mv.X, Q.Y))) Q.X += Mv.X; else if (!Blocked(FVector2D(Q.X, Q.Y + Mv.Y))) Q.Y += Mv.Y;
 	// Being leaned on by a city.
 	if (!bOn) { const FVector l = F.In(Q); const bool bDoor = RampT < .3f && l.X < -1100 && FMath::Abs(l.Y) < Ship::BayHalf && l.Z > Ship::BayZ - 60; if (!bDoor && FMath::Abs(l.X) < 1232 && FMath::Abs(l.Y) < 832 && l.Z < 360) { const float px = 1236 - FMath::Abs(float(l.X)), py = 836 - FMath::Abs(float(l.Y)); FVector n = l; if (l.X > 1100 && GM->City->Drive.V > 20) Hurt(60 * Dt, F.Out(FVector::ZeroVector)); if (px < py) n.X += l.X > 0 ? px : -px; else n.Y += l.Y > 0 ? py : -py; const FVector w = F.Out(n); Q.X = w.X; Q.Y = w.Y; } }
@@ -106,6 +108,12 @@ int32 AWCCityPlayer::Aimed(float Range, FVector* Out) const
 	if (Out) *Out = E + D * Range; return -1;
 }
 
+int32 AWCCityPlayer::AimedCell(float Range) const
+{
+	const FCityFrame& F = GM->City->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float DZ = GM->City->Body().DeckZ;
+	for (float t = 10; t < Range; t += 7) { const FVector Q = E + D * t; const int32 i = FCityLine::At(FVector2D(Q)); if (GM->City->Line.Is(i) && Q.Z < DZ + (GM->City->Line.C[i].bPicker ? 134 : 54)) return i; if (Q.Z < DZ) break; } return -1;
+}
+
 void AWCCityPlayer::Use(float Dt)
 {
 	AWCCity* C = GM->City; C->bHandSort = false; if (Where == ECityWhere::Aboard && Ship::InBay(L))
@@ -115,6 +123,12 @@ void AWCCityPlayer::Use(float Dt)
 	}
 	if (Where != ECityWhere::Aboard || L.Z < 400) return; FVector At; LookAt = Aimed(300, &At); const FVector2D Me(L); const bool bE = Pressed(EKeys::E) && Act <= 0, bHold = Down(EKeys::E); auto Say = [&](const FString& S, bool bWarn = false) { Prompt = S; PromptColor = bWarn ? CWarn : CPlain; }; auto Rn = [](Round R) { return WCA::RoundName(R).ToString(); };
 	if (FVector2D::Distance(Me, FVector2D(GHatch)) < 130 && LookAt < 0) { Say(bDocked ? TEXT("[E] Down to the garage. Take the cart out.") : TEXT("The cart is still out there.     Hold [R] to winch it home")); if (bE && bDocked) Board(); return; }
+	if (const int32 q = AimedCell(300); q >= 0 && C->Line.C[q].bPicker && (LookAt < 0 || FVector2D::Distance(FCityLine::Mid(q), Me) < FVector2D::Distance(C->Things[LookAt].P, Me)))
+	{
+		FLineCell& Q = C->Line.C[q]; const int32 n = FCityLine::Next(q, Q.Out + (Q.Side > 0 ? 1 : 3)); bool bOut = C->Line.Is(n); if (n >= 0 && !bOut) for (auto& O : C->Things) bOut |= !O.Is(ECityThing::Pad) && CityOverlap({FCityLine::Mid(n), FVector2D(18, 18), 0}, C->Foot(O));
+		Say(FString::Printf(TEXT("Takes %s, %d so far%s     [E] Next caliber     [T] Other side"), *Rn(Q.Pick), Q.Picked * int32(FCityLine::Lot), bOut ? TEXT("") : TEXT(". Nothing to drop it into on that side")), !bOut);
+		if (bE) { int32 k = 0; while (k < 5 && AWCCity::BinRound(k) != Q.Pick) ++k; do k = (k + 1) % 5; while (!C->Known[int(AWCCity::BinRound(k))]); Q.Pick = AWCCity::BinRound(k); Q.Picked = 0; ++C->Line.Version; GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .4f); } if (Pressed(EKeys::T)) { Q.Side = -Q.Side; C->Line.Join(); GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .4f); } return;
+	}
 	if (LookAt < 0) return; FCityThing& T = C->Things[LookAt];
 	switch (T.Kind)
 	{
@@ -129,17 +143,18 @@ void AWCCityPlayer::Use(float Dt)
 		else { Say(C->InTray() < 1 ? FString(TEXT("The sorting tray is empty. Roll over some more.")) : FString::Printf(TEXT("[Hold E] Help the machine sort     %s waiting"), *FText::AsNumber(int64(C->InTray())).ToString())); C->bHandSort = bHold && C->InTray() > 1; if (C->bHandSort) GunBusy = 0; }
 		break;
 	case ECityThing::Hopper:
-		if (BoxN > 0) { const bool bFit = T.R == Box || (T.N < 1 && !T.bBelt) || T.R == Round::Count; Say(bFit ? FString::Printf(TEXT("[E] Tip in %d %s"), BoxN, *Rn(Box)) : FString::Printf(TEXT("This one is for %s. You are holding %s."), *Rn(T.R), *Rn(Box)), !bFit); if (bE && bFit) { if (T.R != Box) { T.R = Box; ++C->Version; if (T.Sign) T.Sign->SetText(FText::FromString(Rn(Box).ToUpper())); } const int32 n = FMath::Min(BoxN, int32(400 - T.N)); T.N += n; BoxN -= n; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } }
-		else Say(FString::Printf(TEXT("%s hopper  %d / 400     %s"), T.R == Round::Count ? TEXT("Empty") : *Rn(T.R), int32(T.N), T.R == Round::Count ? TEXT("Takes its caliber from the nearest gun") : T.bBelt ? TEXT("On the belt") : TEXT("No room for a belt. Move it, or carry.")), T.R != Round::Count && !T.bBelt);
+		if (BoxN > 0) { const bool bFit = T.R == Box || T.N < 1 || T.R == Round::Count; Say(bFit ? FString::Printf(TEXT("[E] Tip in %d %s"), BoxN, *Rn(Box)) : FString::Printf(TEXT("This one is for %s. You are holding %s."), *Rn(T.R), *Rn(Box)), !bFit); if (bE && bFit) { if (T.R != Box) { T.R = Box; ++C->Version; if (T.Sign) T.Sign->SetText(FText::FromString(Rn(Box).ToUpper())); } const int32 n = FMath::Min(BoxN, int32(400 - T.N)); T.N += n; BoxN -= n; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } }
+		else Say(FString::Printf(TEXT("%s hopper  %d / 400     %s"), T.R == Round::Count ? TEXT("Empty") : *Rn(T.R), int32(T.N), T.R == Round::Count ? TEXT("Takes its caliber from the nearest gun") : TEXT("Fill it by bucket, or end a belt against it")));
 		break;
 	case ECityThing::Gun:
 	{
 		const int32 h = C->HopperFor(LookAt); if (BoxN > 0 && Box == T.R) { Say(TEXT("[E] Load it by hand")); if (bE) { const int32 n = FMath::Min(BoxN, kTurretDefs[int(T.R)].magazine * 2 - T.Mag); T.Mag += n; BoxN -= n; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } break; }
 		int32 Tn = 0, On = 0; for (int32 k = 1; k < int32(ECityTrigger::Count); ++k) Tn += C->Triggers[k]; for (int32 k = 1; k < int32(ECityOddity::Count); ++k) On += C->Oddities[k];
-		FString S = FString::Printf(TEXT("%s turret  %d kills     %s"), *Rn(T.R), T.Kills, h >= 0 ? *(FString(C->TriggerName(T.Trigger)) + TEXT(", ") + FString(C->OddityName(T.Oddity)).ToLower()) : TEXT("No matching hopper within reach")); if (Tn || int(T.Trigger)) S += TEXT("     [T] Trigger"); if (On || int(T.Oddity)) S += TEXT("     [G] Muzzle"); Say(S, h < 0 && T.Mag < 1); if (Pressed(EKeys::T)) C->Fit(LookAt, false); if (Pressed(EKeys::G)) C->Fit(LookAt, true); break;
+		FString S = FString::Printf(TEXT("%s turret  %d kills     %s"), *Rn(T.R), T.Kills, h >= 0 ? *(FString(C->TriggerName(T.Trigger)) + TEXT(", ") + FString(C->OddityName(T.Oddity)).ToLower()) : C->Line.EdgeNear(T.P) >= 0 ? *FString::Printf(TEXT("On the edge lane, %d waiting"), int32(T.N)) : TEXT("Nothing feeds this one. Edge lane, hopper or bucket")); if (Tn || int(T.Trigger)) S += TEXT("     [T] Trigger"); if (On || int(T.Oddity)) S += TEXT("     [G] Muzzle"); Say(S, h < 0 && T.Mag < 1 && T.N < 1); if (Pressed(EKeys::T)) C->Fit(LookAt, false); if (Pressed(EKeys::G)) C->Fit(LookAt, true); break;
 	}
 	case ECityThing::Heavy: if (BoxN > 0 && Box == Round::R762) { Say(TEXT("[E] Load the belt")); if (bE) { T.Mag += BoxN; BoxN = 0; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } } else { Say(FString::Printf(TEXT("[E] Man the water-cooled gun     %d loaded"), T.Mag)); if (bE && BoxN == 0) { Where = ECityWhere::Gun; Look(C->Frame().Yaw + T.Yaw, -3); } } break;
 	case ECityThing::House: Say(C->Lock > 0 ? TEXT("Resetting the breaker") : C->bGo ? TEXT("[E] Take the wheel     [F] Hold here     [Q] Plan the route") : TEXT("[E] Take the wheel     [Q] Plan the route     [F] Roll out")); if (bE && C->Lock <= 0 && BoxN == 0) TakeWheel(true); break;
+	case ECityThing::Skip: { double W = 0; const double n = C->Surplus(&W); Say(FString::Printf(TEXT("What lands here is counted and sold. %s spare, about $%.0f     [C] Courier"), *FText::AsNumber(int64(n)).ToString(), W)); break; }
 	case ECityThing::Bench: Say(TEXT("[E] Requisitions and spare parts")); if (bE) SetShop(true); break;
 	case ECityThing::Pad: { double W = 0; const double n = C->Surplus(&W); if (C->Skiff != ECitySkiff::Away) Say(TEXT("Courier skiff. Mind the fans.")); else if (n < 200) Say(TEXT("Nothing spare to sell. It buys anything over 400 of a caliber.")); else { Say(FString::Printf(TEXT("[E] Call the courier     %s spare rounds, about $%.0f"), *FText::AsNumber(int64(n)).ToString(), W)); if (bE) C->CallSkiff(); } break; }
 	default: Say(FString::Printf(TEXT("%s  %d%%"), kCityThings[int(T.Kind)].Name, int32(100 * T.HP / C->PanelMax()))); if (T.HP > C->PanelMax() * .97f) Prompt.Reset(); else Prompt += TEXT("     It is mending"); break;
@@ -240,7 +255,7 @@ void AWCCityPlayer::SetBuild(bool b) { if (b && (Where != ECityWhere::Aboard || 
 void AWCCityPlayer::SetGhost()
 {
 	const FCityPick K = !bBuild ? FCityPick() : Held >= 0 && GM->City->Things.IsValidIndex(Held) ? FCityPick{GM->City->Things[Held].Kind, GM->City->Things[Held].R, 1} : Kit.IsValidIndex(Slot) ? Kit[Slot] : FCityPick(); const int32 Key = K.Kind == ECityThing::Count ? -1 : int32(K.Kind) * 10 + int32(K.R); if (Key == GhostKey) return;
-	GhostKey = Key; AWCCity::DropParts(GhostT); if (Key < 0) return; if (!GhostRoot) { GhostRoot = NewObject<USceneComponent>(GM->City); GhostRoot->SetMobility(EComponentMobility::Movable); GhostRoot->SetupAttachment(GM->City->GetRootComponent()); GhostRoot->RegisterComponent(); if (auto* M = WCA::Mat(TEXT("M_Ghost"))) GhostMat = UMaterialInstanceDynamic::Create(M, this); }
+	GhostKey = Key; DragFrom = -1; GM->City->Line.NoGhost(); AWCCity::DropParts(GhostT); if (Key < 0) return; if (!GhostRoot) { GhostRoot = NewObject<USceneComponent>(GM->City); GhostRoot->SetMobility(EComponentMobility::Movable); GhostRoot->SetupAttachment(GM->City->GetRootComponent()); GhostRoot->RegisterComponent(); if (auto* M = WCA::Mat(TEXT("M_Ghost"))) GhostMat = UMaterialInstanceDynamic::Create(M, this); }
 	GhostT = FCityThing(); GhostT.Kind = K.Kind; GhostT.R = K.R; GM->City->MakeParts(GhostT, GhostRoot, true); if (GhostMat) for (auto* Ls : {&GhostT.Parts, &GhostT.Rig.Parts}) for (auto& Pa : *Ls) if (auto* M = Cast<UStaticMeshComponent>(Pa)) for (int32 i = 0; i < M->GetNumMaterials(); ++i) M->SetMaterial(i, GhostMat);
 }
 bool AWCCityPlayer::Place()
@@ -248,17 +263,34 @@ bool AWCCityPlayer::Place()
 	AWCCity* C = GM->City; if (!bPutOk) return false; if (Held >= 0) { C->Move(Held, PutAt, Turn); Held = -1; } else { if (!Kit.IsValidIndex(Slot)) return false; const FCityPick K = Kit[Slot]; if (K.Kind == ECityThing::Gun) --C->SpareGun[int(K.R)]; else --C->Spare[int(K.Kind)]; const int32 i = C->Put(K.Kind, PutAt, Turn, K.R); if (K.Kind == ECityThing::Heavy) { const int32 n = FMath::Min(150, int32(C->Bins[int(Round::R762)])); C->Things[i].Mag = n; C->Bins[int(Round::R762)] -= n; } ListKit(); }
 	GM->Mobs->Forget(); GM->Fx->Play(TEXT("Wall_Hit"), 3, C->Frame().Out(FVector(PutAt, 430)), .5f, .05f, 3000); GM->Fx->Dust(C->Frame().Out(FVector(PutAt, 430)), 60); SetGhost(); return true;
 }
+void AWCCityPlayer::BuildLine(float Dt, const FVector2D& G)
+{
+	AWCCity* C = GM->City; FCityLine& Ln = C->Line; const bool bBelt = Kit[Slot].Kind == ECityThing::Belt; const int32 q = AimedCell(900), At = Aimed(900), i = q >= 0 ? q : bBelt && DragFrom >= 0 && At >= 0 && !C->Things[At].Is(ECityThing::Pad) ? FCityLine::At(C->Things[At].P) : FCityLine::At(G); if (Down(EKeys::LeftShift) == false && FMath::Abs(FRotator::NormalizeAxis(Turn / 90 - FMath::RoundToFloat(Turn / 90))) > .01f) Turn = 90 * FMath::RoundToFloat(Turn / 90 + (Pressed(EKeys::MouseScrollUp) ? .45f : Pressed(EKeys::MouseScrollDown) ? -.45f : 0)); const int32 d = FMath::RoundToInt32(Turn / 90) & 3; PutWhy.Reset();
+	if (Pressed(EKeys::X) && q >= 0) { Ln.Take(q); DragFrom = -1; ListKit(); SetGhost(); GM->Fx->PlayUI(TEXT("XP_Tick"), .3f); return; } if (Pressed(EKeys::RightMouseButton)) { if (DragFrom >= 0) DragFrom = -1; else SetBuild(false); return; }
+	if (!bBelt)
+	{
+		bPutOk = Ln.CanPick(i, &PutWhy); const int32 o = Ln.Is(i) ? Ln.C[i].Out : 0, Side = d == (o + 1 & 3) ? 1 : -1; if (GhostRoot && i >= 0) { GhostRoot->SetRelativeLocationAndRotation(FVector(FCityLine::Mid(i), C->Body().DeckZ + 1), FRotator(0, 90 * o + (Side > 0 ? 0 : 180), 0)); if (GhostMat) GhostMat->SetVectorParameterValue(TEXT("Color"), bPutOk ? FLinearColor(.35f, .9f, .6f, .35f) : FLinearColor(1, .2f, .1f, .4f)); }
+		Prompt = bPutOk ? FString(TEXT("[Wheel] Which side it drops to. Set its caliber afterwards with E")) : PutWhy; if (!bPutOk) PromptColor = CWarn; if (Pressed(EKeys::LeftMouseButton)) { if (bPutOk) { Ln.PutPicker(i, Mine(), Side); --C->Spare[int(ECityThing::Picker)]; GM->Fx->Play(TEXT("Wall_Hit"), 3, C->Frame().Out(FVector(FCityLine::Mid(i), 460)), .5f, .05f, 3000); ListKit(); SetGhost(); } else GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); } return;
+	}
+	if (Pressed(EKeys::R)) bBend = !bBend; if (Pressed(EKeys::LeftMouseButton)) DragFrom = i; const bool bDrag = DragFrom >= 0; TArray<int32> Way = bDrag ? Ln.Path(DragFrom, i, bBend) : TArray<int32>{i};
+	// Dragging away from a picker leads off a branch on that side.
+	int32 Side = 0, Lead = d; if (bDrag && i != DragFrom && Ln.C[DragFrom].bPicker) { auto Of = [&] { const int32 e = Way[1] - Way[0], s = e == 1 ? 0 : e == -1 ? 2 : e > 0 ? 1 : 3; Lead = s; return s == (Ln.C[DragFrom].Out + 1 & 3) ? 1 : s == (Ln.C[DragFrom].Out + 3 & 3) ? -1 : 0; }; Side = Of(); if (!Side) { Way = Ln.Path(DragFrom, i, !bBend); Side = Of(); } if (Side) Way.RemoveAt(0); }
+	const bool bJust = Side && Way.Num() == 1 && Ln.Is(Way[0]); while (Way.Num() > 1 && Ln.OnThing(Way.Last())) Way.Pop(); bPutOk = i >= 0 && (bJust || Ln.Can(Way, &PutWhy)); Ln.Ghost(Way, Lead, bPutOk, GhostMat); if (GhostMat) GhostMat->SetVectorParameterValue(TEXT("Color"), bPutOk ? FLinearColor(.35f, .9f, .6f, .35f) : FLinearColor(1, .2f, .1f, .4f));
+	const int32 n = Ln.Cost(Way), Left = C->Spare[int(ECityThing::Belt)]; Prompt = !bPutOk ? PutWhy : bDrag ? FString::Printf(TEXT("%d of %d metres     [R] Bend the other way     Let go to lay it"), n, Left) : i == FCityLine::Outlet(0) || i == FCityLine::Outlet(1) ? FString(TEXT("The depot lets mixed rounds out here. Hold and drag.")) : FString::Printf(TEXT("Hold and drag to lay belt. %d metres left"), Left); if (!bPutOk && (bDrag || !Ln.Is(i))) PromptColor = CWarn;
+	if (bDrag && !Down(EKeys::LeftMouseButton)) { if (bPutOk) { if (Side) Ln.C[DragFrom].Side = int8(Side); if (bJust) Ln.Join(); else Ln.Lay(Way, Lead); GM->Mobs->Forget(); GM->Fx->Play(TEXT("Wall_Hit"), 3, C->Frame().Out(FVector(FCityLine::Mid(i), 440)), .5f, .05f, 3000); } else GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); DragFrom = -1; ListKit(); SetGhost(); }
+}
 void AWCCityPlayer::Build(float Dt)
 {
-	AWCCity* C = GM->City; const FCityFrame& F = C->Frame(); if (Where != ECityWhere::Aboard) { SetBuild(false); return; } static const FKey Num[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine}; for (int32 i = 0; i < 9; ++i) if (Pressed(Num[i]) && i < Kit.Num()) { Slot = i; Held = -1; }
+	AWCCity* C = GM->City; const FCityFrame& F = C->Frame(); if (Where != ECityWhere::Aboard) { SetBuild(false); return; } static const FKey Num[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero}; for (int32 i = 0; i < 10; ++i) if (Pressed(Num[i]) && i < Kit.Num()) { Slot = i; Held = -1; }
 	const float Whl = float(Pressed(EKeys::MouseScrollUp)) - float(Pressed(EKeys::MouseScrollDown)); if (Whl != 0) Turn = Norm(Turn + Whl * 15); FVector At; LookAt = Aimed(900, &At); const bool bNone = Held < 0 && !Kit.IsValidIndex(Slot);
-	// Free placement, on a quarter-metre rhythm unless you hold Shift.
+	// Free placement, on a quarter-metre rhythm unless you hold Shift. Belts keep to their own grid.
 	const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float DZ = C->Body().DeckZ; FVector G = D.Z < -.02 ? E + D * FMath::Min((DZ - E.Z) / D.Z, 900.) : E + D * 900; PutAt = FVector2D(G); if (!Down(EKeys::LeftShift)) { PutAt.X = FMath::RoundToDouble(PutAt.X / 25) * 25; PutAt.Y = FMath::RoundToDouble(PutAt.Y / 25) * 25; }
-	SetGhost(); if (!bNone) { const ECityThing K = Held >= 0 ? C->Things[Held].Kind : Kit[Slot].Kind;
+	SetGhost(); if (!bNone && Held < 0 && (Kit[Slot].Kind == ECityThing::Belt || Kit[Slot].Kind == ECityThing::Picker)) { BuildLine(Dt, FVector2D(G)); return; }
+	if (!bNone) { const ECityThing K = Held >= 0 ? C->Things[Held].Kind : Kit[Slot].Kind;
 		// Guns step up to the rail and face the street by themselves.
 		if ((K == ECityThing::Gun || K == ECityThing::Heavy) && Ship::OnWalk(PutAt)) { const float ex = C->Body().HalfL - FMath::Abs(float(PutAt.X)), ey = C->Body().HalfW - FMath::Abs(float(PutAt.Y)), Edge = K == ECityThing::Gun ? Ship::RimGun : 82.f; if (ex < ey) { PutAt.X = FMath::Sign(PutAt.X) * (C->Body().HalfL - Edge); Turn = PutAt.X > 0 ? 0 : 180; } else { PutAt.Y = FMath::Sign(PutAt.Y) * (C->Body().HalfW - Edge); Turn = PutAt.Y > 0 ? 90 : -90; } } const FVector2D H = kCityThings[int(K)].Half; const float s = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Turn))), c = FMath::Abs(FMath::Cos(FMath::DegreesToRadians(Turn))); const double ex = C->Body().HalfL - 8 - H.X * c - H.Y * s, ey = C->Body().HalfW - 8 - H.X * s - H.Y * c; PutAt.X = FMath::Clamp(PutAt.X, -ex, ex); PutAt.Y = FMath::Clamp(PutAt.Y, -ey, ey); bPutOk = C->CanPut(K, PutAt, Turn, Held, &PutWhy); if (GhostRoot) { GhostRoot->SetRelativeLocationAndRotation(FVector(PutAt, DZ + 1), FRotator(0, Turn, 0)); if (GhostMat) GhostMat->SetVectorParameterValue(TEXT("Color"), bPutOk ? FLinearColor(.35f, .9f, .6f, .35f) : FLinearColor(1, .2f, .1f, .4f)); } }
 	const bool bCan = LookAt >= 0 && Held < 0 && !C->Things[LookAt].Is(ECityThing::Depot) && !C->Things[LookAt].Is(ECityThing::Pad); if (bPutOk || bNone) Prompt = bCan ? FString::Printf(TEXT("[E] Move the %s     [X] Pack it away"), *FString(kCityThings[int(C->Things[LookAt].Kind)].Name).ToLower()) : bNone ? FString(TEXT("Nothing left to place. Look at something to move it, or buy more  [Tab]")) : FString(); else { Prompt = PutWhy; PromptColor = CWarn; if (bCan) Prompt += TEXT("     [E] Move it     [X] Pack it away"); }
-	if (Pressed(EKeys::LeftMouseButton) && !bNone && !Place()) GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); if (Pressed(EKeys::E)) { if (Held >= 0) Place(); else if (bCan) { Held = LookAt; Turn = C->Things[Held].Yaw; } } if (Pressed(EKeys::X) && bCan && !C->Things[LookAt].Is(ECityThing::House)) { C->Pack(LookAt); LookAt = -1; ListKit(); GM->Fx->PlayUI(TEXT("XP_Tick"), .3f); } if (Pressed(EKeys::RightMouseButton)) { if (Held >= 0) Held = -1; else SetBuild(false); }
+	if (Pressed(EKeys::LeftMouseButton) && !bNone && !Place()) GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); if (Pressed(EKeys::E)) { if (Held >= 0) Place(); else if (bCan) { Held = LookAt; Turn = C->Things[Held].Yaw; } } if (const int32 q = AimedCell(900); q >= 0 && LookAt < 0 && Held < 0 && C->Line.C[q].K == FLineCell::Belt) { if (Prompt.IsEmpty() || bNone) Prompt = C->Line.C[q].bPicker ? TEXT("[X] Take the picker off") : TEXT("[X] Take up this metre of belt"); if (Pressed(EKeys::X)) { C->Line.Take(q); ListKit(); GM->Fx->PlayUI(TEXT("XP_Tick"), .3f); } } if (Pressed(EKeys::X) && bCan && !C->Things[LookAt].Is(ECityThing::House)) { C->Pack(LookAt); LookAt = -1; ListKit(); GM->Fx->PlayUI(TEXT("XP_Tick"), .3f); } if (Pressed(EKeys::RightMouseButton)) { if (Held >= 0) Held = -1; else SetBuild(false); }
 }
 
 // ---------------------------------------------------------------- every frame

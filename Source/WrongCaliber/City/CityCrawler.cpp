@@ -12,7 +12,7 @@
 using namespace wc;
 
 const FCityThingDef kCityThings[int(ECityThing::Count)] = {{TEXT("Turret"), {42, 42}, 190}, {TEXT("Ammo hopper"), {98, 98}, 130}, {TEXT("Armour panel"), {17, 150}, 145}, {TEXT("Water-cooled gun"), {62, 62}, 120},
-	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}};
+	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}, {TEXT("Sale skip"), {72, 62}, 84}, {TEXT("Belt"), {48, 44}, 50}, {TEXT("Caliber picker"), {50, 50}, 130}};
 static const TCHAR* Txt(ECityTrigger T) { static const TCHAR* N[] = {TEXT("Direct trigger"), TEXT("Line-up trigger"), TEXT("Two-beat trigger")}; return N[int(T)]; }
 static const TCHAR* Txt(ECityOddity T) { static const TCHAR* N[] = {TEXT("Plain muzzle"), TEXT("Arc coil"), TEXT("Long glass")}; return N[int(T)]; }
 // Centreline of the starboard intake tread, from the art. Port is its mirror.
@@ -37,7 +37,7 @@ bool FCityDrive::Step(const TArray<FCityStake>& Route, float Cap, float Dt)
 AWCCity::AWCCity() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); Rng.Initialize(7); }
 wc::Round AWCCity::BinRound(int32 k) { static const Round R[] = {Round::R556, Round::R9mm, Round::Slug, Round::R762, Round::R50}; return R[k]; }
 double AWCCity::Price(Round R) { static const double P[] = {.045, .035, .06, .13, .42, .55, 25, .012}; return P[int(R)]; }
-double AWCCity::SortRate() const { return 115 * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
+double AWCCity::SortRate() const { return 70 * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
 const TCHAR* AWCCity::TriggerName(ECityTrigger T) const { return Txt(T); }
 const TCHAR* AWCCity::OddityName(ECityOddity T) const { return Txt(T); }
 
@@ -68,9 +68,8 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 	for (int32 r = 0; r < 8; ++r) { auto* C = WCA::AddInstanced(this, RootComponent, WCA::Mesh(FString(TEXT("Rounds_")) + WCA::RoundId(Round(r))), false, false); C->SetCullDistances(5000, 6000); RoundSets.Add(C); RoundPool[r].Comp = C; }
 	auto Lamp = [&](const FVector& At, float Cd, const FLinearColor& C) { auto* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetRelativeLocation(At); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetLightColor(C); L->SetAttenuationRadius(900); L->SetCastShadows(false); L->RegisterComponent(); AddInstanceComponent(L); };
 	Lamp(FVector(290, 0, DZ + 230), 30, FLinearColor(1, .7f, .38f)); Lamp(FVector(-1040, 420, DZ + 190), 22, FLinearColor(1, .7f, .38f)); Lamp(FVector(-900, 0, 330), 34, FLinearColor(1, .62f, .3f)); for (float X : {-Ship::BogieX, Ship::BogieX}) for (float Y : {-880.f, 880.f}) Lamp(FVector(X, Y, 330), 16, FLinearColor(1, .72f, .42f)); Lamp(FVector(-430, 0, DZ + 290), 26, FLinearColor(1, .8f, .55f));
-	BeltSet = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("BeltTile"))); BeltTop = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("BeltTile_Surface")), false, false);
-	for (auto& B : {BeltSet, BeltTop}) B->SetHasPerInstancePrevTransforms(false);
-	Put(ECityThing::House, FVector2D(Ship::HouseX, 0), 0); Put(ECityThing::Depot, FVector2D(Ship::DepotX, 0), 0); Put(ECityThing::Bench, FVector2D(-230, -395), 90); Put(ECityThing::Pad, FVector2D(Ship::PadX, 0), 90);
+	FeedSet = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("BW_Feed"))); FeedGlass = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("BW_Feed_Window")), false, false); for (auto& B : {FeedSet, FeedGlass}) B->SetHasPerInstancePrevTransforms(false); Line.Setup(this);
+	Put(ECityThing::House, FVector2D(Ship::HouseX, 0), 0); Put(ECityThing::Depot, FVector2D(Ship::DepotX, 0), 0); Put(ECityThing::Bench, FVector2D(-230, -395), 90); Put(ECityThing::Pad, FVector2D(Ship::PadX, 0), 90); Put(ECityThing::Skip, FVector2D(-650, 90), 0);
 	// Where the road comes aboard. Rounds ride along this line; people walk round it.
 	for (int32 s = 0; s < 2; ++s)
 	{
@@ -95,7 +94,7 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 	for (const FVector& At : {FVector(220, 100, 112), FVector(220, -100, 112), FVector(-220, 100, 112), FVector(-220, -100, 112)}) if (WCA::Mesh(TEXT("Courier_Fan"))) Fans.Add(Mesh(TEXT("Courier_Fan"), SkiffRoot, At));
 	for (float X : {-69.f, 69.f}) { if (WCA::Mesh(TEXT("Courier_Bin"))) Mesh(TEXT("Courier_Bin"), SkiffRoot, FVector(X, 0, 38)); auto* L = WCA::AddMesh(this, SkiffRoot, TEXT("Pile_L0"), FTransform(FQuat::Identity, FVector(X, 0, 74), FVector(.95f))); SkiffLoad.Add(L); }
 	SkiffRoot->SetVisibility(false, true);
-	Spare[int(ECityThing::Panel)] = 6; Spare[int(ECityThing::Hopper)] = 1; SpareGun[Cal] = 2; Bins[Cal] = 300; Oddities[0] = Triggers[0] = 99; for (int32& b : BinShown) b = 0; BuildShop(); Draw(0);
+	Spare[int(ECityThing::Panel)] = 6; Spare[int(ECityThing::Hopper)] = 1; Spare[int(ECityThing::Belt)] = 14; Spare[int(ECityThing::Picker)] = 1; SpareGun[Cal] = 2; Bins[Cal] = 300; for (int32 r = 0; r < 3; ++r) Tray[r] = 420; Tray[int(Round::Junk)] = 60; Oddities[0] = Triggers[0] = 99; for (int32& b : BinShown) b = 0; BuildShop(); Draw(0);
 }
 
 bool AWCCity::AddStake(const FCityStake& S) { if (Route.Num() - Drive.Leg >= 4) return false; if (Drive.Leg >= Route.Num()) { Route.Reset(); Drive.Leg = 0; Drive.bFacing = false; } Route.Add(S); return true; }
@@ -223,15 +222,32 @@ void AWCCity::ClearLane(float Dt)
 	if (bAny && (LaneIn -= Dt) <= 0) { LaneIn = .15f; Field->Settle(cx - R - 3, cy - R - 3, cx + R + 3, cy + R + 3); }
 }
 
+void AWCCity::Stock(int32 r, double m)
+{
+	Sorted += m; Xp += m * kRoundDefs[r].xp * .1; if (Round(r) == Round::Junk) { Money += m * Price(Round::Junk); return; } Bins[r] += m; if (Bins[r] < 60 || Known[r]) return;
+	Known[r] = true; Fx->PlayUI(TEXT("Unlock_Chime"), .4f); if (Round(r) == Round::R762) Spare[int(ECityThing::Heavy)] = 1;
+	if (Announce) { if (Round(r) == Round::R762) Announce(TEXT("7.62 FOUND"), TEXT("A water-cooled gun came up with it, 1917. Place it on deck  [B]")); else Announce(WCA::RoundName(Round(r)).ToString().ToUpper() + TEXT(" FOUND"), TEXT("Deep rounds. The courier pays well for these.")); }
+}
+bool AWCCity::Tip(const FVector2D& P, Round R, float N)
+{
+	// The end of a belt. Whatever stands there takes what it can use, and the belt waits if it cannot.
+	for (auto& T : Things)
+	{
+		if (T.Is(ECityThing::Pad) || !CityOverlap({P, FVector2D(18, 18), 0}, Foot(T))) continue;
+		if (T.Is(ECityThing::Skip)) { Stock(int(R), N); return true; }
+		if (T.Is(ECityThing::Hopper)) { if (R == Round::Junk || (T.R != R && T.R != Round::Count && T.N >= 1) || T.N + N > 400) return false; if (T.R != R) { T.R = R; T.N = 0; if (T.Heap) T.Heap->DestroyComponent(); T.Heap = nullptr; if (T.Sign) T.Sign->SetText(FText::FromString(WCA::RoundName(R).ToString().ToUpper())); ++Version; } T.N += N; Sorted += N; Xp += N * kRoundDefs[int(R)].xp * .1; return true; }
+		if (T.Is(ECityThing::Gun) && T.R == R && T.N < kTurretDefs[int(R)].magazine * 2) { T.N += N; return true; } if (T.Is(ECityThing::Heavy) && R == Round::R762 && T.Mag < 300) { T.Mag += int32(N); return true; } return false;
+	}
+	return false;
+}
+int32 AWCCity::EdgeRoom(Round R) const { int32 n = 0; for (auto& T : Things) if (((T.Is(ECityThing::Gun) && T.R == R) || (T.Is(ECityThing::Heavy) && R == Round::R762)) && Line.EdgeNear(T.P) >= 0) ++n; return FMath::Min(54, n * 12); }
 void AWCCity::Sort(float Dt)
 {
-	const double Have = InTray(); if (Have < .01) return; const double f = FMath::Min(Have, SortRate() * Dt) / Have; const float DZ = Body().DeckZ;
+	// Belts are served first. With one running, the machine only takes what they leave behind.
+	const double Have = InTray() - (Line.Live() && !bHandSort ? 900 : 0); if (Have < .01) return; const double f = FMath::Min(Have, SortRate() * Dt) / InTray(); const float DZ = Body().DeckZ;
 	for (int32 r = 0; r < kRounds; ++r)
 	{
-		const double m = Tray[r] * f; if (m <= 0) continue; Tray[r] -= m; Sorted += m; Xp += m * kRoundDefs[r].xp * .1; if (Round(r) == Round::Junk) { Money += m * Price(Round::Junk); continue; }
-		Bins[r] += m; if (Bins[r] < 60 || Known[r]) continue;
-		Known[r] = true; Fx->PlayUI(TEXT("Unlock_Chime"), .4f); if (Round(r) == Round::R762) Spare[int(ECityThing::Heavy)] = 1;
-		if (Announce) { if (Round(r) == Round::R762) Announce(TEXT("7.62 FOUND"), TEXT("A water-cooled gun came up with it, 1917. Place it on deck  [B]")); else Announce(WCA::RoundName(Round(r)).ToString().ToUpper() + TEXT(" FOUND"), TEXT("Deep rounds. The courier pays well for these.")); }
+		const double m = Tray[r] * f; if (m <= 0) continue; Tray[r] -= m; Stock(r, m);
 	}
 	// A few of them, for show.
 	TossAcc += Dt * FMath::Min(26.f, float(SortRate()) / 12);
@@ -277,6 +293,7 @@ bool AWCCity::CanPut(ECityThing K, const FVector2D& P, float Yaw, int32 Skip, FS
 	if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(80, 80), 0})) return No(TEXT("Keep the garage hatch clear"));
 	for (auto& X : Fixed) if (CityOverlap(B, X)) return No(TEXT("The intake belts run here"));
 	if (CityOverlap(B, {FVector2D(Ship::DepotX - 295, 0), FVector2D(45, 230), 0})) return No(TEXT("Leave room in front of the bins"));
+	for (int32 i = 0; i < FCityLine::Cells; ++i) if (Line.Is(i) && CityOverlap(B, {FCityLine::Mid(i), FVector2D(47, 41), 0})) return No(TEXT("There is a belt there"));
 	for (int32 i = 0; i < Things.Num(); ++i) if (i != Skip && CityOverlap(B, Foot(Things[i], -2))) return No(FString::Printf(TEXT("In the way: %s"), kCityThings[int(Things[i].Kind)].Name));
 	return true;
 }
@@ -301,6 +318,11 @@ void AWCCity::MakeParts(FCityThing& T, USceneComponent* Parent, bool bGhost)
 	case ECityThing::Heavy: T.Rig.BuildEmplacement(this, N, FTransform::Identity, 0); break;
 	case ECityThing::Depot: if (Add(TEXT("City_Depot"))) break; Box(FVector(0, 0, 120), FVector(240, 460, 240)); Box(FVector(160, 0, 35), FVector(120, 270, 70)); for (int32 k = 0; k < 5; ++k) Box(FVector(-195, -180 + 90 * k, 17), FVector(86, 86, 34)); break;
 	case ECityThing::House: if (!Add(TEXT("City_House"))) Box(FVector(0, 0, 150), FVector(400, 320, 300)); break;
+	case ECityThing::Skip:
+	{
+		if (!Add(TEXT("Courier_Bin"))) Box(FVector(0, 0, 40), FVector(130, 120, 80)); if (bGhost) break; break;
+	}
+	case ECityThing::Picker: Add(TEXT("BW_Picker")); if (WCA::Mesh(TEXT("BW_Picker_Head"))) T.Parts.Add(WCA::AddMesh(this, N, TEXT("BW_Picker_Head"), FTransform(FVector(0, 0, 101)))); break;
 	case ECityThing::Bench: if (!Add(TEXT("City_Bench"))) Box(FVector(0, 0, 47), FVector(90, 220, 95)); break;
 	case ECityThing::Pad: if (!Add(TEXT("City_Pad"))) Box(FVector(0, 0, 4), FVector(660, 440, 8), TEXT("M_Hazard")); break;
 	default: break;
@@ -316,7 +338,7 @@ void AWCCity::Pack(int32 i)
 {
 	FCityThing& T = Things[i]; if (T.Is(ECityThing::Gun)) ++SpareGun[int(T.R)]; else ++Spare[int(T.Kind)];
 	if (T.Is(ECityThing::Hopper) && T.R != Round::Count) Bins[int(T.R)] += T.N; if (T.Is(ECityThing::Heavy)) Bins[int(Round::R762)] += T.Mag;
-	if (T.Is(ECityThing::Gun)) { Bins[int(T.R)] += T.Mag; if (int(T.Trigger)) ++Triggers[int(T.Trigger)]; if (int(T.Oddity)) ++Oddities[int(T.Oddity)]; }
+	if (T.Is(ECityThing::Gun)) { Bins[int(T.R)] += T.Mag + T.N; if (int(T.Trigger)) ++Triggers[int(T.Trigger)]; if (int(T.Oddity)) ++Oddities[int(T.Oddity)]; }
 	DropParts(T); Things.RemoveAt(i); ++Version; Mobs->Forget();
 }
 void AWCCity::Fit(int32 g, bool bOdd)
@@ -356,43 +378,21 @@ bool AWCCity::ClearShot(const FVector& A, const FVector& B, int32 Skip) const
 	return true;
 }
 
-void AWCCity::Lay(int32 h)
-{
-	// Straight if it can be, one corner if it must.
-	FCityThing& H = Things[h]; H.Belt.Reset(); H.bBelt = false; if (H.R == Round::Count) return; int32 k = 0; while (k < 5 && BinRound(k) != H.R) ++k; if (k == 5) return;
-	const float X0 = BinAt(k).X - 61; const FVector2D A(X0, BinAt(k).Y), Off(X0 - 60 - 24 * k, A.Y);
-	auto Ok = [&](const TArray<FVector2D>& L)
-	{
-		for (int32 s = 1; s < L.Num(); ++s) { const FVector2D D = L[s] - L[s - 1]; if (D.Size() < 20) continue; const FCityBlock B{(L[s] + L[s - 1]) / 2, FVector2D(D.Size() / 2, 40), float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)))};
-			for (int32 i = 0; i < Things.Num(); ++i) if (i != h && !Things[i].Is(ECityThing::Depot) && !Things[i].Is(ECityThing::Pad) && CityOverlap(B, Foot(Things[i], -3))) return false; }
-		return true;
-	};
-	auto Edge = [&](const FVector2D& From) { return H.P + (From - H.P).GetSafeNormal() * 105; }; TArray<TArray<FVector2D>> Try; Try.Add({A, Off, Edge(Off)});
-	{ const FVector2D C(H.P.X, A.Y), D(Off.X, H.P.Y), E(H.P.X < X0 - 290 ? H.P.X + 220 : X0 - 320, A.Y), F(E.X, H.P.Y); if (H.P.X < X0 - 85) Try.Add({A, C, Edge(C)}); Try.Add({A, Off, D, Edge(D)}); Try.Add({A, E, F, Edge(F)}); }
-	for (auto& L : Try) if (Ok(L)) { H.Belt = L; H.bBelt = true; return; }
-}
-
 void AWCCity::Feed(float Dt)
 {
-	if (BeltVersion != Version)
+	Line.Advance(Dt); for (auto& H : Things)
 	{
-		BeltVersion = Version; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Hopper)) Lay(i); TArray<FTransform> T; const float DZ = Body().DeckZ;
-		// Whole metre pieces at their true size. The last one slides under its neighbour, as on a real extending conveyor.
-		auto Run = [&](const FVector2D& A, const FVector2D& B) { const FVector2D D = B - A; const double L = D.Size(); if (L < 15) return; const FVector2D U = D / L; const int32 n = FMath::Max(1, FMath::CeilToInt32(L / 100 - .02)); for (int32 i = 0; i < n; ++i) { const bool bEnd = i == n - 1 && n > 1; T.Add(FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0), FVector(A + U * (bEnd ? L - 50 : 50 + 100. * i), DZ - (bEnd ? .6 : 0)))); } };
-		if (!WCA::Mesh(TEXT("BW_Intake_R"))) for (auto& X : Fixed) { const FVector2D U = CityTurn(FVector2D(X.Half.X, 0), X.Yaw); Run(X.C - U, X.C + U); }
-		for (auto& H : Things) if (H.bBelt) for (int32 s = 1; s < H.Belt.Num(); ++s) Run(H.Belt[s - 1], H.Belt[s]);
-		for (auto& B : {BeltSet, BeltTop}) { B->ClearInstances(); B->AddInstances(T, false, false, false); }
-	}
-	for (auto& H : Things) if (H.Is(ECityThing::Hopper))
-	{
-		if (H.R == Round::Count)
+		if (H.Is(ECityThing::Hopper) && H.R == Round::Count)
 		{
 			// An empty hopper takes its caliber from the nearest gun.
 			int32 g = -1; double Bd = FeedReach; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Gun)) if (const double d = FVector2D::Distance(Things[i].P, H.P); d < Bd) { Bd = d; g = i; }
 			if (g >= 0) { H.R = Things[g].R; if (H.Sign) H.Sign->SetText(FText::FromString(WCA::RoundName(H.R).ToString().ToUpper())); ++Version; } continue;
 		}
-		const double n = H.bBelt ? FMath::Min(FMath::Min(26. * Dt, 400 - H.N), Bins[int(H.R)]) : 0; H.N += n; Bins[int(H.R)] -= n; H.Flow = FMath::FInterpTo(H.Flow, n > 0 ? 1.f : 0.f, Dt, 1.f);
+		// Guns at the rail help themselves from the edge lane as it goes by.
+		const bool bGun = H.Is(ECityThing::Gun), bHeavy = H.Is(ECityThing::Heavy); if (!bGun && !bHeavy) continue; if (bGun ? H.N >= kTurretDefs[int(H.R)].magazine * 2 : H.Mag >= 300) continue; const int32 e = Line.EdgeNear(H.P); if (e < 0) continue;
+		if (const float n = Line.Tap(e, bGun ? H.R : Round::R762); n > 0) { if (bGun) H.N += n; else H.Mag += int32(n); Sorted += n; Xp += n * kRoundDefs[int(bGun ? H.R : Round::R762)].xp * .1; Fx->Play(TEXT("Round_Bin"), 8, Frame().Out(FVector(H.P, Body().DeckZ + 60)), .12f, .1f, 1200); }
 	}
+	if (const int32 Key = Version * 1000 + Line.Version; Key != FeedKey) { FeedKey = Key; TArray<FTransform> F; for (auto& T : Things) if (T.Is(ECityThing::Gun) || T.Is(ECityThing::Heavy)) { FVector2D At; float Yw = 0; if (Line.EdgeNear(T.P, &At, &Yw) >= 0) F.Add(FTransform(FRotator(0, Yw, 0), FVector(At, Body().DeckZ))); } for (auto& B : {FeedSet, FeedGlass}) { B->ClearInstances(); if (F.Num()) B->AddInstances(F, false, false, false); } }
 }
 
 // ---------------------------------------------------------------- guns
@@ -417,6 +417,7 @@ void AWCCity::Guns(float Dt)
 	{
 		FCityThing& T = Things[i]; T.Rig.Advance(Dt); if (!T.Is(ECityThing::Gun)) continue; const GunDef& D = kTurretDefs[int(T.R)]; T.Cool -= Dt; const float Range = D.range * (T.Oddity == ECityOddity::Glass ? 1.7f : 1.f);
 		if (T.Reload > 0 && (T.Reload -= Dt) <= 0) if (const int32 h = HopperFor(i); h >= 0) { const int32 n = FMath::Min(D.magazine - T.Mag, FMath::FloorToInt32(Things[h].N)); T.Mag += n; Things[h].N -= n; }
+		if (T.Mag < D.magazine && T.Reload <= 0 && T.N >= 1) { const int32 n = FMath::Min(D.magazine - T.Mag, FMath::FloorToInt32(T.N)); T.Mag += n; T.N -= n; }
 		if (T.Mag <= D.magazine / 8 && T.Reload <= 0) if (const int32 h = HopperFor(i); h >= 0 && Things[h].N >= 1) T.Reload = T.Mag > 0 ? .3f : 1.1f;
 		T.bDry = T.Mag <= 0 && T.Reload <= 0; const FVector Eye = Frame().Out(FVector(T.P, Body().DeckZ + 185));
 		if ((T.Think -= Dt) <= 0 || !Mobs->Live(T.Target)) { T.Think = .22f + Rng.FRand() * .12f; T.Target = T.bDry ? -1 : Mobs->Find(Eye, Range, T.Seed, [&](const FVector& P) { return ClearShot(Eye, P, i); }); }
@@ -453,14 +454,7 @@ void AWCCity::Draw(float Dt)
 			float u = (h & 255) / 255.f; int32 r = 0; for (; r < 7 && (u -= AWCField::Mix[bInBank ? 1 : 0][r]) > 0; ++r) {} if (TrunkR[s][i] != r) { TrunkR[s][i] = r; Sl[i] = -1; } RoundPool[r].Add(Sl[i], FTransform(FRotator(0, h % 360, 0), P + FVector(-D.Y, D.X, 0) * (float(h >> 16 & 63) - 31), FVector(Sz[r] * 1.2f)) * W);
 		}
 	}
-	if (Ride.Num() < Things.Num()) Ride.SetNum(Things.Num());
-	for (int32 i = 0; i < Ride.Num(); ++i)
-	{
-		if (!Things.IsValidIndex(i) || !Things[i].bBelt || Things[i].Flow < .05f || RideR.FindOrAdd(i, Round::Count) != Things[i].R) { Ride[i].Reset(); if (Things.IsValidIndex(i)) RideR.Add(i, Things[i].R); continue; }
-		const FCityThing& H = Things[i]; TArray<FVector> L; double Len = 0; for (auto& Q : H.Belt) { L.Add(FVector(Q, DZ + 53)); if (L.Num() > 1) Len += FVector::Dist(L.Last(), L[L.Num() - 2]); }
-		const int32 n = FMath::Min(90, int32(Len / 24)); while (Ride[i].Num() < n) Ride[i].Add(-1); Ride[i].SetNum(n);
-		for (int32 k = 0; k < n; ++k) { if (float(k) / n > H.Flow || !Along(L, FMath::Fmod(k * 24. + BeltT, n * 24.), P, D)) { Ride[i][k] = -1; continue; } RoundPool[int(H.R)].Add(Ride[i][k], FTransform(FRotator(0, D.Rotation().Yaw + 90, 0), P, FVector(Sz[int(H.R)])) * W); }
-	}
+	Line.Draw(RoundPool, W, Dt);
 	for (int32 i = Flights.Num() - 1; i >= 0; --i) { FFlight& f = Flights[i]; f.T += Dt; const float a = f.T / f.Dur; if (a >= 1) { Flights.RemoveAtSwap(i, EAllowShrinking::No); continue; } RoundPool[int(f.R)].Add(f.Slot, FTransform(FRotator(a * 700, a * 300, 0), FMath::Lerp(f.A, f.B, a) + FVector(0, 0, FMath::Sin(a * PI) * f.Arc), FVector(Sz[int(f.R)])) * W); }
 	for (auto& Q : RoundPool) Q.End();
 	if ((HeapIn -= Dt) <= 0) { HeapIn = .3f; Heaps(); }
@@ -539,7 +533,13 @@ void AWCCity::BuildShop()
 	static const double GC[] = {240, 200, 280, 700, 1900}; static const int32 GXp[] = {0, 0, 0, 1500, 9000}; static const TCHAR* GN[] = {TEXT("Long, steady, one at a time"), TEXT("Quick and quiet, short reach"), TEXT("Goes through three of them"), TEXT("A machine gun with nobody behind it"), TEXT("Through people and their plans")};
 	for (int32 r = 0; r < 5; ++r) Item(1, WCA::RoundName(Round(r)).ToString() + TEXT(" turret"), GN[r], GC[r], GXp[r], [this, r] { return Known[r]; }, [this, r] { ++SpareGun[r]; });
 	Lvl(1, 2, 4, 380, 1.8, 2000, TEXT("Turret works"), TEXT("Every turret hits harder and fires faster"));
-	Item(2, TEXT("Armour panel"), TEXT("Three metres. Put it at any angle"), 60, 0, Yes, [this] { ++Spare[int(ECityThing::Panel)]; }); Item(2, TEXT("Ammo hopper"), TEXT("Feeds matching guns within six and a half metres"), 110, 0, Yes, [this] { ++Spare[int(ECityThing::Hopper)]; }); Lvl(2, 4, 3, 300, 2.2, 1600, TEXT("Your own gun"), TEXT("The next one up in your caliber"));
+	Item(2, TEXT("Armour panel"), TEXT("Three metres. Put it at any angle"), 60, 0, Yes, [this] { ++Spare[int(ECityThing::Panel)]; }); Item(2, TEXT("Ammo hopper"), TEXT("Feeds matching guns within six and a half metres"), 110, 0, Yes, [this] { ++Spare[int(ECityThing::Hopper)]; }); Item(2, TEXT("Belt, ten metres"), TEXT("Drag it where the rounds should go"), 45, 0, Yes, [this] { Spare[int(ECityThing::Belt)] += 10; });
+	Item(2, TEXT("Caliber picker"), TEXT("Stands over a belt and takes one kind out of the mix"), 150, 0, Yes, [this] { ++Spare[int(ECityThing::Picker)]; }); Item(2, TEXT("Sale skip"), TEXT("Where a belt can end. What lands in it is counted and sold"), 90, 0, Yes, [this] { ++Spare[int(ECityThing::Skip)]; });
+	{
+		FCityShopItem I; I.Column = 2; I.Shown = Yes; I.Name = [this] { return FString(Line.EdgeKind ? TEXT("Edge lane, all the way round") : TEXT("Edge lane, starboard")); }; I.Note = [this] { return FString(Line.EdgeKind ? TEXT("Any gun, anywhere on the rail") : TEXT("Runs behind the guns. They take what they need")); };
+		I.Price = [this] { return Line.EdgeKind > 1 ? FString(TEXT("Fitted")) : Line.EdgeKind && Xp < 1200 ? FString(TEXT("1,200 XP")) : Cash(Line.EdgeKind ? 620 : 190); }; I.Can = [this] { return Line.EdgeKind < 2 && (!Line.EdgeKind || Xp >= 1200) && Money >= (Line.EdgeKind ? 620 : 190); }; I.Buy = [this] { Money -= Line.EdgeKind ? 620 : 190; Line.SetEdge(Line.EdgeKind + 1); ++Version; if (Announce) Announce(Line.EdgeKind > 1 ? TEXT("FULL CIRCLE") : TEXT("THE FIRST LINE"), TEXT("Guns at the rail beside it feed themselves")); }; Shop.Add(I);
+	}
+	Lvl(0, 6, 3, 420, 1.9, 2200, TEXT("Picker heads"), TEXT("Twice the hands on every picker")); Lvl(2, 4, 3, 300, 2.2, 1600, TEXT("Your own gun"), TEXT("The next one up in your caliber"));
 	auto Has = [this](int32 k) { return [this, k] { return (Found >> k & 1) != 0; }; };
 	Item(3, TEXT("Line-up trigger"), TEXT("Waits for two in a row, then hits harder"), 420, 0, Has(0), [this] { ++Triggers[1]; }); Item(3, TEXT("Two-beat trigger"), TEXT("Two quick shots, then a pause"), 320, 0, Has(1), [this] { ++Triggers[2]; });
 	Item(3, TEXT("Arc coil"), TEXT("Hits jump to the next three. Slower"), 900, 0, Has(2), [this] { ++Oddities[1]; }); Item(3, TEXT("Long glass"), TEXT("Sees much further. A little slower"), 500, 0, Has(3), [this] { ++Oddities[2]; });

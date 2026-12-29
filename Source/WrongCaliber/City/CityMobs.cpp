@@ -57,6 +57,7 @@ void AWCMobs::DeckMap()
 	{
 		const FCityBlock Me{FVector2D((c % DX + .5) * 50 - 1200, (c / DX + .5) * 50 - 800), FVector2D(22, 22), 0};
 		for (int32 i = 0; i < City->Things.Num(); ++i) { const FCityThing& T = City->Things[i]; if (T.Is(ECityThing::Pad)) continue; const bool b = CityOverlap(Me, City->Foot(T, 4)); if (T.Is(ECityThing::House)) { if (!b && CityOverlap(Me, City->Foot(T, 55))) { DeckFar[c] = 0; Q.HeapPush({0, c}); } if (b) Bad[c] = 1; } else if (b) { if (T.Is(ECityThing::Panel)) DeckWall[c] = int16(i); else Bad[c] = 1; } }
+		if (const int32 i = FCityLine::At(Me.C); City->Line.Is(i) && City->Line.C[i].bPicker) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 		for (auto& X : City->Fixed) if (CityOverlap(Me, X)) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 	}
 	while (Q.Num())
@@ -181,7 +182,7 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 			if (DeckFar[c] <= 0) { m.S = HitHouse; m.Next = float(Now) + .6f; return; } float Bd = DeckFar[c]; int32 B = -1; for (int32 b = -1; b < 2; ++b) for (int32 a = -1; a < 2; ++a) { const int32 X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= DX || Y >= DY) continue; const int32 n = Y * DX + X; if (DeckFar[n] < Bd) { Bd = DeckFar[n]; B = n; } }
 			if (B < 0) D = -P.GetSafeNormal(); else { if (DeckWall[B] >= 0 && City->Things.IsValidIndex(DeckWall[B])) { m.S = HitWall; m.Prey = DeckWall[B]; m.Next = float(Now) + .6f; return; } D = (FVector2D((B % DX + .5) * 50 - 1200, (B / DX + .5) * 50 - 800) - P).GetSafeNormal(); }
 		}
-		m.L += FVector(D * m.Speed * .9f * Dt, 0); m.L.X = FMath::Clamp(m.L.X, -1190., 1190.); m.L.Y = FMath::Clamp(m.L.Y, -785., 785.); Turn(D); return;
+		m.L += FVector(D * m.Speed * .9f * Dt, 0); m.L.X = FMath::Clamp(m.L.X, -1190., 1190.); m.L.Y = FMath::Clamp(m.L.Y, -785., 785.); m.L.Z = FMath::FInterpTo(float(m.L.Z), DZ + City->Line.Top(FVector2D(m.L)), Dt, 11); Turn(D); return;
 	}
 	case HitWall: if (!City->Things.IsValidIndex(m.Prey) || !City->Things[m.Prey].Is(ECityThing::Panel)) { m.S = m.L.Z < DZ - 5 ? Climb : Deck; return; } Turn(City->Things[m.Prey].P - FVector2D(m.L)); if (Now >= m.Next) { m.Next = float(Now) + 1.5f + m.Phase * .6f; City->HurtPanel(m.Prey, 14 * Tough); } return;
 	case HitHouse: { const FCityThing* H = nullptr; for (auto& T : City->Things) if (T.Is(ECityThing::House)) H = &T; if (H) Turn(H->P - FVector2D(m.L)); if (PlayerWhere == 2 && FVector2D::Distance(FVector2D(m.L), FVector2D(F.In(PlayerAt))) < 180) { m.S = Deck; return; } if (Now >= m.Next) { m.Next = float(Now) + 1.4f + m.Phase * .6f; City->HurtHouse(6 * Tough); } return; }
