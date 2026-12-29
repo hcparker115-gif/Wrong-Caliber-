@@ -19,9 +19,12 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Misc/FileHelper.h"
+#include "Widgets/SWindow.h"
 using namespace wc;
 
-AWCCityMode::AWCCityMode() { PrimaryActorTick.bCanEverTick = true; DefaultPawnClass = AWCCityPlayer::StaticClass(); }
+AWCCityMode::AWCCityMode() { PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.bTickEvenWhenPaused = true; DefaultPawnClass = AWCCityPlayer::StaticClass(); }
 AWCCityMode* AWCCityMode::Get(const UObject* W) { return W && W->GetWorld() ? W->GetWorld()->GetAuthGameMode<AWCCityMode>() : nullptr; }
 AWCCityPlayer* AWCCityMode::Player() const { return Cast<AWCCityPlayer>(UGameplayStatics::GetPlayerPawn(this, 0)); }
 const TCHAR* AWCCityMode::HeatName(float H) { return H < 8 ? TEXT("QUIET") : H < 25 ? TEXT("NOTICED") : H < 45 ? TEXT("TALKED ABOUT") : H < 65 ? TEXT("CROWDED") : H < 85 ? TEXT("CONGESTED") : TEXT("STANDING ROOM ONLY"); }
@@ -119,7 +122,7 @@ void AWCCityMode::Guide()
 
 void AWCCityMode::Tick(float Dt)
 {
-	Super::Tick(Dt); if (!City || !City->Things.Num()) return; const float Real = float(FApp::GetDeltaTime()); BannerAge += Real; ToastAge += Real; auto* P = Player(); const FVector Eye = P && P->GetController() ? P->Camera->GetComponentLocation() : City->Frame().Out(FVector(0, 0, 600));
+	Super::Tick(Dt); if (!City || !City->Things.Num()) return; if (UGameplayStatics::IsGamePaused(this)) { Shots(float(FApp::GetDeltaTime())); return; } const float Real = float(FApp::GetDeltaTime()); BannerAge += Real; ToastAge += Real; auto* P = Player(); const FVector Eye = P && P->GetController() ? P->Camera->GetComponentLocation() : City->Frame().Out(FVector(0, 0, 600));
 	const int32 N = FMath::Clamp(FMath::CeilToInt32(Dt / .05f), 1, 8); const float H = Dt / N; const double Clock = GetWorld()->GetTimeSeconds() - Dt; const bool bLive = Page == ECityPage::None || Page == ECityPage::Report;
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -132,15 +135,39 @@ void AWCCityMode::Tick(float Dt)
 }
 
 // ---------------------------------------------------------------- unattended checks
+namespace
+{
+	// The packaged game keeps no log, so unattended runs leave their numbers in a file.
+	void Note(const FString& S) { UE_LOG(LogWC, Display, TEXT("%s"), *S); static const bool b = FString(FCommandLine::Get()).Contains(TEXT("wcquit=")); if (!b) return; FString Set = TEXT("run"); FParse::Value(FCommandLine::Get(), TEXT("wcset="), Set); FFileHelper::SaveStringToFile(S + LINE_TERMINATOR, *(FPaths::ProjectSavedDir() / TEXT("Checks") / Set + TEXT(".txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append); }
+	// Real pointer and key events, sent through the same door the operating system uses. x and y are fractions of the window.
+	void ClickAt(float x, float y)
+	{
+		auto W = GEngine->GameViewport->GetWindow(); if (!W) { Note(TEXT("CLICK no window")); return; } auto& S = FSlateApplication::Get(); const FSlateRect R = W->GetClientRectInScreen(); const FVector2D P(R.Left + (R.Right - R.Left) * x, R.Top + (R.Bottom - R.Top) * y); const FModifierKeysState K; const TSet<FKey> D{EKeys::LeftMouseButton};
+		S.ProcessMouseMoveEvent(FPointerEvent(0, P, P - FVector2D(4, 0), TSet<FKey>(), EKeys::Invalid, 0, K)); S.ProcessMouseButtonDownEvent(W->GetNativeWindow(), FPointerEvent(0, P, P, D, EKeys::LeftMouseButton, 0, K)); S.ProcessMouseButtonUpEvent(FPointerEvent(0, P, P, TSet<FKey>(), EKeys::LeftMouseButton, 0, K));
+	}
+	void Key(const FKey& K, bool bDown) { const FKeyEvent E(K, FModifierKeysState(), 0, false, 0, 0); auto& S = FSlateApplication::Get(); if (bDown) S.ProcessKeyDownEvent(E); else S.ProcessKeyUpEvent(E); }
+}
+void AWCCityMode::Clicks(float Real)
+{
+	static const bool b = FParse::Param(FCommandLine::Get(), TEXT("wcclick")); if (!b) return; static float At = 0; static double Money0 = 0; static FVector L0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return;
+	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("INPUT %s %s (page %d)"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, int32(Page))); Snap(FString(TEXT("k_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); };
+	if (On(5)) ClickAt(.17f, .612f); if (On(6)) Is(TEXT("start button"), Page == ECityPage::Pick); if (On(7)) ClickAt(.5f, .92f); if (On(8)) Is(TEXT("ammo card"), Page == ECityPage::None && City->SpareGun[1] == 2);
+	if (On(9)) { L0 = P->L; Key(EKeys::W, true); } if (On(10)) { Key(EKeys::W, false); Is(TEXT("walk"), FVector::Dist2D(L0, P->L) > 80); }
+	if (On(10.3f)) ClickAt(.5f, .5f); if (On(11)) { City->Money = 900; Key(EKeys::Tab, true); } if (On(11.2f)) Key(EKeys::Tab, false); if (On(12)) { Is(TEXT("shop opens"), P->bShop); Money0 = City->Money; ClickAt(.18f, .38f); } if (On(13)) Is(TEXT("shop buys"), City->Money < Money0 - 100); if (On(13.5f)) Key(EKeys::Tab, true); if (On(13.7f)) Key(EKeys::Tab, false); if (On(14.5f)) Is(TEXT("shop closes"), !P->bShop);
+	if (On(15)) Key(EKeys::B, true); if (On(15.2f)) Key(EKeys::B, false); if (On(16)) Is(TEXT("build opens"), P->bBuild); if (On(16.3f)) P->Look(City->Frame().Yaw + 175, -22); if (On(17)) Money0 = City->Things.Num(); if (On(17.1f)) ClickAt(.5f, .5f); if (On(18)) Is(TEXT("build places"), City->Things.Num() > Money0); if (On(18.3f)) Key(EKeys::B, true); if (On(18.5f)) Key(EKeys::B, false);
+	if (On(19.5f)) Key(EKeys::Q, true); if (On(19.7f)) Key(EKeys::Q, false); if (On(21)) ClickAt(.5f, .5f); if (On(22)) Is(TEXT("beacon placed"), P->bPlan && City->Route.Num() > 0); if (On(22.3f)) Key(EKeys::Q, true); if (On(22.5f)) Key(EKeys::Q, false); if (On(23)) Key(EKeys::F, true); if (On(23.2f)) Key(EKeys::F, false); if (On(26)) Is(TEXT("city rolls"), City->Moving());
+	if (On(27)) Key(EKeys::Escape, true); if (On(27.2f)) Key(EKeys::Escape, false); if (On(28)) Is(TEXT("pause"), Page == ECityPage::Pause); if (On(29)) ClickAt(.16f, .484f); if (On(30)) Is(TEXT("resume button"), Page == ECityPage::None);
+}
 void AWCCityMode::Snap(const FString& N) { if (!bPics) return; FString Set = TEXT("city"); FParse::Value(FCommandLine::Get(), TEXT("wcset="), Set); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Shots2") / Set / N + TEXT(".png"), true, false); }
 void AWCCityMode::Shots(float Real)
 {
+	Clicks(Real);
 	// -wcpages walks through the screens instead of playing.
 	static const bool bPages = FParse::Param(FCommandLine::Get(), TEXT("wcpages")); static float At = 0; if (bPages) { const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (On(6)) Snap(TEXT("p1_title")); if (On(7)) OpenPage(ECityPage::Settings); if (On(8)) Snap(TEXT("p2_settings")); if (On(9)) OpenPage(ECityPage::Pick); if (On(11)) Snap(TEXT("p3_pick")); if (On(12)) { Pick(1); Resume(); City->Money = 900; City->Xp = 4000; City->Found = 7; } if (On(14)) P->SetShop(true); if (On(15)) Snap(TEXT("p4_shop")); if (On(16)) { P->SetShop(false); OpenPage(ECityPage::Pause); UGameplayStatics::SetGamePaused(this, false); } if (On(17)) Snap(TEXT("p5_pause")); if (On(18)) { Resume(); OpenPage(ECityPage::Report); } if (On(20)) Snap(TEXT("p6_report")); }
 	PerfT += Real; PerfWorst = FMath::Max(PerfWorst, double(Real)); ++PerfN; if ((PerfIn -= Real) <= 0)
 	{
 		PerfIn = 10; double W = 0; const double Sp = City->Surplus(&W); int32 G = 0, Kl = 0; for (auto& T : City->Things) if (T.Is(ECityThing::Gun)) { ++G; Kl += T.Kills; }
-		UE_LOG(LogWC, Display, TEXT("PERF %.1f fps avg, worst %.1f ms, mem %.0f MB | t %.1f min x %.0f y %.0f v %.0f hold %d fuel %.0f tray %.0f sorted %.0f sold %.0f spare %.0f($%.0f) money %.0f xp %.0f heat %.0f alive %d aboard %d kills %d (guns %d by %d, crushed %d) dry %d house %.0f hp %.0f over %.0f"), PerfN / PerfT, PerfWorst * 1000, FPlatformMemory::GetStats().UsedPhysical / 1048576., Played / 60, City->Frame().P.X, City->Frame().P.Y, City->Drive.V, int32(City->Hold), City->Fuel, City->InTray(), City->Sorted, City->Sold, Sp, W, City->Money, City->Xp, City->Heat, Mobs->Alive(), Mobs->Aboard(), Kills, Kl, G, Mobs->Crushed, City->DryGuns(), City->HouseHP, Player() ? Player()->HP : 0, City->Overboard);
+		Note(FString::Printf(TEXT("PERF %.1f fps avg, worst %.1f ms, mem %.0f MB | t %.1f min x %.0f y %.0f v %.0f hold %d fuel %.0f tray %.0f sorted %.0f sold %.0f spare %.0f($%.0f) money %.0f xp %.0f heat %.0f alive %d aboard %d kills %d (guns %d by %d, crushed %d) dry %d house %.0f hp %.0f over %.0f"), PerfN / PerfT, PerfWorst * 1000, FPlatformMemory::GetStats().UsedPhysical / 1048576., Played / 60, City->Frame().P.X, City->Frame().P.Y, City->Drive.V, int32(City->Hold), City->Fuel, City->InTray(), City->Sorted, City->Sold, Sp, W, City->Money, City->Xp, City->Heat, Mobs->Alive(), Mobs->Aboard(), Kills, Kl, G, Mobs->Crushed, City->DryGuns(), City->HouseHP, Player() ? Player()->HP : 0, City->Overboard));
 		PerfT = 0; PerfN = 0; PerfWorst = 0;
 	}
 	if (QuitAt > 0 && (QuitAt -= Real) <= 0) { QuitAt = 0; UE_LOG(LogWC, Display, TEXT("WC RUN COMPLETE")); FPlatformMisc::RequestExit(false); }
@@ -150,7 +177,7 @@ void AWCCityMode::Tour(float Dt)
 {
 	// Plays the whole demo with the player's own keys where it can: build, plan, roll, sort, fetch fuel, break the bank, reach the pump.
 	auto* P = Player(); if (!P || !P->GetController()) return; TourT += Dt; if (StepWas != Step) { StepWas = Step; StepT = 0; } StepT += Dt; P->Ghost.Reset(); AWCCity* C = City; const FCityFrame& F = C->Frame(); auto Once = [&](float a) { return StepT >= a && StepT - Dt < a; };
-	auto Next = [&](const TCHAR* W, bool bOk) { Snap(FString::Printf(TEXT("%02d"), Step)); UE_LOG(LogWC, Display, TEXT("TOUR %02d %s %s (%.1f s) x %.0f y %.0f goal '%s' prompt '%s'"), Step, bOk ? TEXT("ok  ") : TEXT("FAIL"), W, StepT, F.P.X, F.P.Y, *Goal, *P->Prompt); ++Step; }; auto Tap = [&](const FKey& K) { P->GhostTap.Add(K); };
+	auto Next = [&](const TCHAR* W, bool bOk) { Snap(FString::Printf(TEXT("%02d"), Step)); Note(FString::Printf(TEXT("TOUR %02d %s %s (%.1f s) x %.0f y %.0f goal '%s' prompt '%s'"), Step, bOk ? TEXT("ok  ") : TEXT("FAIL"), W, StepT, F.P.X, F.P.Y, *Goal, *P->Prompt)); ++Step; }; auto Tap = [&](const FKey& K) { P->GhostTap.Add(K); };
 	auto Face = [&](const FVector& W) { const FRotator R = (W - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }; auto Local = [&](float x, float y, float z) { return F.Out(FVector(x, y, z)); };
 	auto GoTo = [&](const FVector2D& L, float Near) { const FVector2D D = L - FVector2D(P->L); if (D.Size() < Near) return true; P->Look(F.Yaw + float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))), 0); P->Ghost.Add(EKeys::W); return false; };
 	auto PutThing = [&](ECityThing K, Round R, const FVector2D& L, float Yaw) { if (!P->bBuild) P->SetBuild(true); P->ListKit(); for (int32 i = 0; i < P->Kit.Num(); ++i) if (P->Kit[i].Kind == K && P->Kit[i].R == R) { P->Slot = i; FString Why; P->PutAt = L; P->Turn = Yaw; P->Held = -1; P->bPutOk = C->CanPut(K, L, Yaw, -1, &Why); const bool b = P->Place(); if (!b) UE_LOG(LogWC, Display, TEXT("TOUR could not place: %s"), *Why); return b; } return false; };

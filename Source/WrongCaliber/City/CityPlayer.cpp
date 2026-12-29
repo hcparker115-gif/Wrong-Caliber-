@@ -1,4 +1,5 @@
 #include "City/CityPlayer.h"
+#include "Framework/Application/SlateApplication.h"
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
 #include "Game/WCFx.h"
@@ -45,7 +46,7 @@ void AWCCityPlayer::BeginPlay()
 void AWCCityPlayer::Start() { if (!GM) GM = AWCCityMode::Get(this); Where = ECityWhere::Aboard; L = FVector(560, -430, 420); LastYaw = GM->City->Frame().Yaw; Look(160, -4); HP = 100; Mag = Hand().magazine; Pocket = PocketMax(); HandShown = -1; bShop = bPlan = bBuild = false; SyncCursor(); }
 bool AWCCityPlayer::Down(const FKey& K) const { auto* PC = Cast<APlayerController>(GetController()); return Ghost.Contains(K) || (PC && PC->IsInputKeyDown(K)); }
 bool AWCCityPlayer::Pressed(const FKey& K) const { auto* PC = Cast<APlayerController>(GetController()); return GhostTap.Contains(K) || (PC && PC->WasInputKeyJustPressed(K)); }
-void AWCCityPlayer::SyncCursor() { if (!GM) GM = AWCCityMode::Get(this); auto* PC = Cast<APlayerController>(GetController()); if (!PC) return; const bool b = bShop || GM->Page != ECityPage::None; PC->bShowMouseCursor = b; if (b) PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)); else PC->SetInputMode(FInputModeGameOnly()); }
+void AWCCityPlayer::SyncCursor() { if (!GM) GM = AWCCityMode::Get(this); auto* PC = Cast<APlayerController>(GetController()); if (!PC) return; const bool b = bShop || GM->Page != ECityPage::None; PC->bShowMouseCursor = b; if (b) { PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)); if (FSlateApplication::IsInitialized()) FSlateApplication::Get().ReleaseAllPointerCapture(); /* or the first click is swallowed */ } else PC->SetInputMode(FInputModeGameOnly()); }
 void AWCCityPlayer::SetShop(bool b) { bShop = b; if (b) { SetPlan(false); SetBuild(false); } SyncCursor(); }
 float AWCCityPlayer::Yaw() const { return GetController() ? float(GetController()->GetControlRotation().Yaw) : 0; }
 void AWCCityPlayer::Look(float Y, float Pi) { if (GetController()) GetController()->SetControlRotation(FRotator(Pi, Y, 0)); }

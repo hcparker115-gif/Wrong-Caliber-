@@ -38,7 +38,7 @@ public:
 	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0;
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
-	void Guide(); void DrawWay(float Dt); void Shots(float Real); void Tour(float Dt); void Snap(const FString& N);
+	void Guide(); void DrawWay(float Dt); void Shots(float Real); void Clicks(float Real); void Tour(float Dt); void Snap(const FString& N);
 	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;
 };
