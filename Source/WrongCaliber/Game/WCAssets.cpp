@@ -22,6 +22,14 @@ namespace WCA
 		return Obj;
 	}
 	UStaticMesh* Mesh(const FString& Name) { return Find<UStaticMesh>(TEXT("Meshes"), TEXT("SM_") + Name); }
+	FString Best(std::initializer_list<const TCHAR*> Names) { for (auto* N : Names) if (Mesh(N)) return N; return *Names.begin(); }
+	UStaticMeshComponent* AddBox(AActor* Owner, USceneComponent* Parent, const FVector& At, const FRotator& Turn, const FVector& Size, const TCHAR* M, bool bShow, bool bCollide)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); C->SetupAttachment(Parent); C->SetRelativeTransform(FTransform(Turn, At, Size / 100));
+		if (bCollide) C->SetCollisionProfileName(TEXT("BlockAll")); else C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (auto* X = Mat(M)) C->SetMaterial(0, X);
+		C->SetVisibility(bShow); C->RegisterComponent(); Owner->AddInstanceComponent(C); return C;
+	}
 	USkeletalMesh* Skel(const FString& Name) { return Find<USkeletalMesh>(TEXT("Characters"), TEXT("SK_") + Name); }
 	UAnimSequence* Anim(const FString& Name) { return Find<UAnimSequence>(TEXT("Characters"), TEXT("A_") + Name); }
 	USoundBase* Sound(const FString& Name) { return Find<USoundBase>(TEXT("Audio"), Name); }

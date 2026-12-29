@@ -22,6 +22,8 @@ public:
 	void Dig(const FVector& World, float Rounds, const wc::Rules& Rules);
 	bool Trace(const FVector& From, const FVector& Dir, float Range, FVector& Hit) const;
 	FVector FindDigSpot(const wc::Rules& Rules, FRandomStream& Rng, int32 WantLayer, const FVector& Around = FVector::ZeroVector, float MinR = 0, float MaxR = 1e6f) const;   // for the crane, within its reach
+	void Reconcile(const wc::Rules& Rules);                            // keeps what you see equal to what is left to sort, to the last round
+	bool HasRoundsNear(const FVector& Around, float MinR, float MaxR, const wc::Rules& Rules) const;
 	void Save(TArray<float>& Out) const { Out = H; }
 	void Load(const TArray<float>& In);
 

@@ -39,7 +39,7 @@ def run(files, dest, options=None, names=None):
 # ------------------------------------------------------------------ textures
 def small(name):
     # Repeated or tiny parts never fill the screen, so they do not get a full-size texture.
-    return bool(re.search(r'_Kit\d|_Mag|_Bolt|_Pump|_Strut|Ammo_|_Handle|_Gate|_MotorWeight|_Beacon|_Lens|_Glass|_Screen|Pallet|Barrel$|Grass_|Crane_Cable|Rock_|DeadTree|Pylon', name))
+    return bool(re.search(r'_Kit\d|_Mag|_Bolt|_Pump|_Strut|Ammo_|_Handle|_Gate|_MotorWeight|_Slide|_Plate|_Arm|_Beacon|_Lens|_Glass|_Screen|Pallet|Barrel$|Grass_|Crane_Cable|Rock_|DeadTree|Pylon', name))
 
 
 def textures(folder, base, tile=False):
@@ -93,6 +93,49 @@ def defaults():
     return b, n, r
 
 
+# Three octaves of cheap noise, shared by every surface. h: hash, n: smooth noise at p.
+NOISE = """struct F { float h(float3 p) { p = frac(p * .1031); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
+float n(float3 p) { float3 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(lerp(h(i), h(i + float3(1,0,0)), f.x), lerp(h(i + float3(0,1,0)), h(i + float3(1,1,0)), f.x), f.y), lerp(lerp(h(i + float3(0,0,1)), h(i + float3(1,0,1)), f.x), lerp(h(i + float3(0,1,1)), h(i + float3(1,1,1)), f.x), f.y), f.z); } } f;
+"""
+# Painted steel, wood, rubber, brass after a wet week. Out: rgb color, a roughness.
+WEAR = NOISE + """float3 q = P + 71; float big = f.n(q / 190), mid = f.n(q / 47 + 9), fine = f.n(q / 5.5); float up = smoothstep(.55, .95, V.z), side = 1 - abs(V.z);
+float cav = saturate((1 - N.z) * 2.6); float metal = M.g, r = M.r; float3 c = C * T;
+c *= lerp(1, .72 + .56 * lerp(mid, big, .55), Grime); c *= lerp(float3(1,1,1), lerp(float3(1.05, .99, .90), float3(.93, 1.0, 1.07), big), Grime);
+float soot = Grime * saturate(cav * .75 + smoothstep(.52, .85, mid * .6 + fine * .4) * .34) * (.45 + .55 * mid); c = lerp(c, c * float3(.42, .36, .30), soot); r = lerp(r, .86, soot * .6);
+float run = Grime * side * smoothstep(.60, .86, f.n(float3(q.xy / 6, q.z / 85)) * .75 + .25 * mid); c = lerp(c, c * float3(.62, .50, .40), run * .55);
+float dust = Dust * up * smoothstep(.25, .75, mid * .65 + fine * .35); c = lerp(c, float3(.20, .175, .14), dust * .42 * (1 - metal * .35)); r = lerp(r, .88, dust * .6);
+float wet = Wet * up * smoothstep(.50, .62, big * .55 + mid * .35 + fine * .10); c *= lerp(1, .66, wet); r = lerp(r, .09, wet * .9); r += (fine - .5) * .14 * Grime;
+return float4(c, clamp(r, .05, .97));"""
+
+
+def custom_node(m, x, y, code, inputs, typ=unreal.CustomMaterialOutputType.CMOT_FLOAT4):
+    cu = ex(m, unreal.MaterialExpressionCustom, x, y, code=code, output_type=typ); ci = []
+    for nm, _, _ in inputs:
+        i = unreal.CustomInput(); i.set_editor_property('input_name', nm); ci.append(i)
+    cu.set_editor_property('inputs', ci)
+    for nm, src, pin in inputs: L.connect_material_expressions(src, pin, cu, nm)
+    return cu
+
+
+def mask(m, src, x, y, ch):
+    k = ex(m, unreal.MaterialExpressionComponentMask, x, y, r='r' in ch, g='g' in ch, b='b' in ch, a='a' in ch); L.connect_material_expressions(src, '', k, ''); return k
+
+
+def wear(m, c, r, n, tint, pos, plain=None):
+    """Adds the weathering to a texture set and wires color and roughness."""
+    vn = ex(m, unreal.MaterialExpressionVertexNormalWS, -1000, 900); s = [ex(m, unreal.MaterialExpressionScalarParameter, -1000, 1000 + i * 90, parameter_name=k, default_value=v) for i, (k, v) in enumerate((('Grime', .8), ('Dust', .6), ('Wet', .7)))]
+    w = custom_node(m, -350, 0, WEAR, [('C', c, 'RGB'), ('T', tint, ''), ('M', r, 'RGB'), ('N', n, 'RGB'), ('P', pos, ''), ('V', vn, ''), ('Grime', s[0], ''), ('Dust', s[1], ''), ('Wet', s[2], '')])
+    col, ro = mask(m, w, -150, -100, 'rgb'), mask(m, w, -150, 100, 'a')
+    if plain:                                                      # small and countless things skip all of it
+        a = ex(m, unreal.MaterialExpressionStaticSwitchParameter, 0, -100, parameter_name='Worn', default_value=True); b = ex(m, unreal.MaterialExpressionStaticSwitchParameter, 0, 100, parameter_name='Worn', default_value=True)
+        rr = mask(m, ex_pass(m, r), -150, 220, 'r'); L.connect_material_expressions(col, '', a, 'True'); L.connect_material_expressions(plain, '', a, 'False'); L.connect_material_expressions(ro, '', b, 'True'); L.connect_material_expressions(rr, '', b, 'False'); col, ro = a, b
+    L.connect_material_property(col, '', MP.MP_BASE_COLOR); L.connect_material_property(ro, '', MP.MP_ROUGHNESS)
+
+
+def ex_pass(m, t):
+    a = ex(m, unreal.MaterialExpressionMultiply, -300, 260, const_b=1.0); L.connect_material_expressions(t, 'RGB', a, 'A'); return a
+
+
 def masters():
     B, N, R = defaults()
     mel = unreal
@@ -108,7 +151,8 @@ def masters():
         c = tex(m, 'BaseColor', -700, -200, ST.SAMPLERTYPE_COLOR, B); r = tex(m, 'RM', -700, 100, ST.SAMPLERTYPE_MASKS, R); n = tex(m, 'Normal', -700, 400, ST.SAMPLERTYPE_NORMAL, N)
         t = ex(m, mel.MaterialExpressionVectorParameter, -700, -400, parameter_name='Tint', default_value=unreal.LinearColor(1, 1, 1, 1))
         x = ex(m, mel.MaterialExpressionMultiply, -350, -250); L.connect_material_expressions(c, 'RGB', x, 'A'); L.connect_material_expressions(t, '', x, 'B')
-        L.connect_material_property(x, '', MP.MP_BASE_COLOR); L.connect_material_property(r, 'R', MP.MP_ROUGHNESS); L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
+        lp = ex(m, mel.MaterialExpressionLocalPosition, -1000, 750); wear(m, c, r, n, t, lp, x)
+        L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
         done(m, 'M_WC')
 
     if FORCE and wanted('M_Grass') or not have('/Game/WC/Materials/M_Grass'):
@@ -171,6 +215,12 @@ def masters():
         ro = ex(m, mel.MaterialExpressionConstant, -300, 400, r=1.0)
         L.connect_material_property(c, '', MP.MP_BASE_COLOR); L.connect_material_property(d, '', MP.MP_OPACITY); L.connect_material_property(ro, '', MP.MP_ROUGHNESS); done(m, 'M_Puff')
 
+    if FORCE and wanted('M_Ghost') or not have('/Game/WC/Materials/M_Ghost'):
+        m = base('M_Ghost', nanite=False); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
+        cl = ex(m, mel.MaterialExpressionVectorParameter, -700, 0, parameter_name='Color', default_value=unreal.LinearColor(.3, .9, .5, .4)); fr = ex(m, mel.MaterialExpressionFresnel, -700, 250, exponent=2.0, base_reflect_fraction=.35)
+        k = ex(m, mel.MaterialExpressionMultiply, -350, 0, const_b=.9); L.connect_material_expressions(cl, 'RGB', k, 'A'); o = ex(m, mel.MaterialExpressionMultiply, -350, 200); L.connect_material_expressions(cl, 'A', o, 'A'); L.connect_material_expressions(fr, '', o, 'B')
+        o2 = ex(m, mel.MaterialExpressionMultiply, -200, 200, const_b=1.8); L.connect_material_expressions(o, '', o2, 'A'); L.connect_material_property(k, '', MP.MP_EMISSIVE_COLOR); L.connect_material_property(o2, '', MP.MP_OPACITY); done(m, 'M_Ghost')
+
     if FORCE and wanted('M_Hazard') or not have('/Game/WC/Materials/M_Hazard'):
         m = base('M_Hazard'); wp = ex(m, mel.MaterialExpressionWorldPosition, -700, 0)
         c = custom(m, -400, 0, 'float s = frac((P.x + P.z) / 26.0); float3 y = float3(.42, .27, .035), k = float3(.022, .021, .02); float g = frac(sin(dot(floor(P.xy / 3), float2(12.9, 78.2))) * 43758.5); return lerp(k, y, step(.5, s)) * (.65 + .35 * g);', [('P', wp, '')], F3)
@@ -186,23 +236,34 @@ def ground_mats():
         m = new_mat(name); m.set_editor_property('used_with_spline_meshes', True); m.set_editor_property('used_with_nanite', True)
         ld = lambda k: E.load_asset(t[k])
         c = tex(m, 'BaseColor', -700, -200, ST.SAMPLERTYPE_COLOR, ld('BaseColor')); r = tex(m, 'RM', -700, 100, ST.SAMPLERTYPE_MASKS, ld('RM')); n = tex(m, 'Normal', -700, 400, ST.SAMPLERTYPE_NORMAL, ld('Normal'))
-        if kind == 'world':
-            wp = ex(m, unreal.MaterialExpressionWorldPosition, -1300, 0); k = ex(m, unreal.MaterialExpressionComponentMask, -1150, 0, r=True, g=True, b=False, a=False); L.connect_material_expressions(wp, '', k, '')
-            d = ex(m, unreal.MaterialExpressionDivide, -1000, 0, const_b=200.0); L.connect_material_expressions(k, '', d, 'A')
-            for q in (c, r, n): L.connect_material_expressions(d, '', q, 'UVs')
+        if kind == 'world': wp = ex(m, unreal.MaterialExpressionWorldPosition, -1300, 0)
         if kind == 'hose':
             uv = ex(m, unreal.MaterialExpressionTextureCoordinate, -1100, 0, u_tiling=1.0, v_tiling=1.0)
             for q in (c, r, n): L.connect_material_expressions(uv, '', q, 'UVs')
-        src, pin = c, 'RGB'
-        if kind == 'uv':
-            uv = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, -400, u_tiling=.137, v_tiling=.137); c2 = tex(m, 'BaseColor2', -1000, -450, ST.SAMPLERTYPE_COLOR, ld('BaseColor')); L.connect_material_expressions(uv, '', c2, 'UVs')
-            de = ex(m, unreal.MaterialExpressionDesaturation, -800, -500); L.connect_material_expressions(c2, 'RGB', de, ''); k = ex(m, unreal.MaterialExpressionMultiply, -600, -450, const_b=1.5); L.connect_material_expressions(de, '', k, 'A')
-            a = ex(m, unreal.MaterialExpressionAdd, -480, -450, const_b=.62); L.connect_material_expressions(k, '', a, 'A'); x = ex(m, unreal.MaterialExpressionMultiply, -350, -300); L.connect_material_expressions(c, 'RGB', x, 'A'); L.connect_material_expressions(a, '', x, 'B')
-            tn = ex(m, unreal.MaterialExpressionVectorParameter, -350, -550, parameter_name='Tint', default_value=unreal.LinearColor(*((.17, .215, .115, 1) if 'Field' in name else (.62, .62, .60, 1)))); z = ex(m, unreal.MaterialExpressionMultiply, -200, -350)
-            L.connect_material_expressions(x, '', z, 'A'); L.connect_material_expressions(tn, '', z, 'B'); src, pin = z, ''
-        L.connect_material_property(src, pin, MP.MP_BASE_COLOR); L.connect_material_property(r, 'R', MP.MP_ROUGHNESS); L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
-        if name == 'M_Ground_Field':                          # wet soil, not wet sand: keep the low sun from turning it white
-            sp = ex(m, unreal.MaterialExpressionConstant, -300, 600, r=.05); L.connect_material_property(sp, '', MP.MP_SPECULAR); ro = ex(m, unreal.MaterialExpressionConstant, -300, 700, r=.96); L.connect_material_property(ro, '', MP.MP_ROUGHNESS)
+        if kind == 'world':
+            vn = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 150); d = custom_node(m, -1000, 0, 'float3 a = abs(V); return (a.z > .6 ? P.xy : a.x > a.y ? P.yz : P.xz) / 170.0;', [('P', wp, ''), ('V', vn, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+            for q in (c, r, n): L.connect_material_expressions(d, '', q, 'UVs')
+            tn = ex(m, unreal.MaterialExpressionVectorParameter, -700, -400, parameter_name='Tint', default_value=unreal.LinearColor(1, 1, 1, 1)); wear(m, c, r, n, tn, wp)
+            L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
+        elif kind == 'uv':
+            wp = ex(m, unreal.MaterialExpressionWorldPosition, -1300, 900); uv = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, -400, u_tiling=.237, v_tiling=.237); c2 = tex(m, 'BaseColor2', -1000, -450, ST.SAMPLERTYPE_COLOR, ld('BaseColor')); L.connect_material_expressions(uv, '', c2, 'UVs')
+            io = [('C', c, 'RGB'), ('C2', c2, 'RGB'), ('M', r, 'RGB'), ('P', wp, '')]
+            # mask: how deep the water stands here. Pools gather in broad hollows and find the low, dark parts of the surface first.
+            pool = """float3 q = float3(P.xy, 0) + 5000; float a = f.n(q / 620), b = f.n(q / 210 + 7), d = f.n(q / 46 + 3); float low = 1 - saturate(dot(C, float3(.35, .4, .25)) * LOW); float w = a * .60 + b * .30 + d * .06 + low * .10;"""
+            if 'Yard' in name:
+                code = NOISE + pool.replace('LOW', '3.0') + """float damp = smoothstep(.44, .60, w), water = smoothstep(.605, .635, w); float3 c = lerp(C, C2, .35 * b) * lerp(float3(.50, .50, .49), float3(.60, .66, .71), a) * (.74 + .5 * f.n(q / 90 + 40));
+float oil = smoothstep(.66, .80, f.n(q / 130 + 90)) * smoothstep(.4, .7, d); c = lerp(c, c * float3(.45, .40, .36), oil); float rust = smoothstep(.62, .82, f.n(q / 330 + 60)); c = lerp(c, c * float3(1.22, .93, .68), rust * .55);
+c *= lerp(1, .60, damp); c = lerp(c, c * float3(.55, .58, .60), water); return float4(c, WHAT);"""
+                rough = 'lerp(lerp(clamp(M.r + .06 * (d - .5), .55, .95), .36, damp * .85), .055, water)'; keep = '1 - .93 * water'; spec = .5
+            else:
+                code = NOISE + pool.replace('LOW', '4.0') + """float near = (1 - smoothstep(300, 2600, P.x)) * step(0, P.x); float track = smoothstep(.45, .75, f.n(float3(P.x / 900, P.y / 160, 2)) * .7 + b * .3) ; float mud = saturate(near * .75 + track * .55 + smoothstep(.55, .75, a) * .4 - .15); float water = smoothstep(.62, .66, w + near * .05) * mud * near;
+float3 tex = lerp(C, C2, .4); float l = dot(tex, float3(.3, .5, .2)); tex = lerp(float3(l, l, l), tex, .25) * 1.15; float3 grass = tex * lerp(float3(.62, .78, .36), float3(1.45, 1.30, .74), b) * (.7 + .6 * d), soil = tex * lerp(float3(.72, .60, .46), float3(.46, .40, .33), b) * (.75 + .5 * d); float3 c = lerp(grass, soil, smoothstep(.35, .65, mud + (l - .3) * .5)); c = lerp(c, c * .5, water); return float4(c, WHAT);"""
+                rough = 'lerp(lerp(.93, .70, mud * (.4 + .6 * a)), .08, water)'; keep = '1 - .9 * water'; spec = .22
+            A = custom_node(m, -350, -100, code.replace('WHAT', rough), io); B = custom_node(m, -350, 300, code.replace('WHAT', keep), io); L.connect_material_property(mask(m, A, -150, -100, 'rgb'), '', MP.MP_BASE_COLOR); L.connect_material_property(mask(m, A, -150, 50, 'a'), '', MP.MP_ROUGHNESS)
+            fl = ex(m, unreal.MaterialExpressionConstant3Vector, -350, 500, constant=unreal.LinearColor(0, 0, 1, 0)); nl = ex(m, unreal.MaterialExpressionLinearInterpolate, -50, 400); L.connect_material_expressions(fl, '', nl, 'A'); L.connect_material_expressions(n, 'RGB', nl, 'B'); L.connect_material_expressions(mask(m, B, -150, 300, 'a'), '', nl, 'Alpha'); L.connect_material_property(nl, '', MP.MP_NORMAL)
+            sp = ex(m, unreal.MaterialExpressionConstant, -300, 650, r=spec); L.connect_material_property(sp, '', MP.MP_SPECULAR)
+        else:
+            L.connect_material_property(c, 'RGB', MP.MP_BASE_COLOR); L.connect_material_property(r, 'R', MP.MP_ROUGHNESS); L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
         done(m, name)
 
     if all(os.path.exists(f'{EXP}PileGround_L{i}/T_PileGround_L{i}_BaseColor.png') for i in range(3)) and (not have('/Game/WC/Materials/M_Pile') or FORCE and wanted('M_Pile')):
@@ -211,14 +272,40 @@ def ground_mats():
             s = [tex(m, f'{kind}{i}', -700, k * 750 + i * 250 - 200, typ, E.load_asset(ts[i][kind])) for i in range(3)]
             a = ex(m, unreal.MaterialExpressionLinearInterpolate, -350, k * 750); b = ex(m, unreal.MaterialExpressionLinearInterpolate, -200, k * 750)
             L.connect_material_expressions(s[0], 'RGB', a, 'A'); L.connect_material_expressions(s[1], 'RGB', a, 'B'); L.connect_material_expressions(vc, 'R', a, 'Alpha'); L.connect_material_expressions(a, '', b, 'A'); L.connect_material_expressions(s[2], 'RGB', b, 'B'); L.connect_material_expressions(vc, 'G', b, 'Alpha')
+            if kind == 'BaseColor':
+                wp = ex(m, unreal.MaterialExpressionWorldPosition, -900, 200); b = custom_node(m, -50, -200, NOISE + 'float a = f.n(P / 160), d = f.n(P / 34), e = f.n(P / 90 + 7), l = dot(C, float3(.3, .5, .2)); C = lerp(float3(l, l, l), C, .84); C *= lerp(.58, 1.12, smoothstep(.03, .22, l)); C = lerp(C, l * float3(.62, .66, .52), .55 * smoothstep(.56, .74, e)); return C * (.62 + .5 * a + .28 * d) * lerp(float3(1.08, .98, .84), float3(.92, 1.0, 1.06), a);', [('C', b, ''), ('P', wp, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
             if prop: L.connect_material_property(b, '', prop)
             else:
                 for ch, p in (('r', MP.MP_ROUGHNESS), ('g', MP.MP_METALLIC)):
-                    q = ex(m, unreal.MaterialExpressionComponentMask, -50, k * 750 + (0 if ch == 'r' else 100), r=ch == 'r', g=ch == 'g', b=False, a=False); L.connect_material_expressions(b, '', q, ''); L.connect_material_property(q, '', p)
+                    q = ex(m, unreal.MaterialExpressionComponentMask, -50, k * 750 + (0 if ch == 'r' else 100), r=ch == 'r', g=ch == 'g', b=False, a=False); L.connect_material_expressions(b, '', q, '')
+                    pd = ex(m, unreal.MaterialExpressionPixelDepth, -250, k * 750 + 200); q = custom_node(m, 60, k * 750 + (0 if ch == 'r' else 100), 'float far = smoothstep(500, 3200, D); return ' + ('lerp(V, .72, far * .8);' if ch == 'r' else 'V * (1 - .45 * far);'), [('V', q, ''), ('D', pd, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT1); L.connect_material_property(q, '', p)      # single glints average out with distance
         done(m, 'M_Pile')
 
 
-GLOW = {'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7)}
+GLOW = {'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7)}
+
+
+def parent_of(base): return 'M_Glow' if base in GLOW else 'M_Grass' if base.startswith('Grass_') else 'M_BeltTop' if base.endswith('_Surface') else 'M_WC'
+
+
+def weather(mi, base):
+    if parent_of(base) == 'M_WC':
+        tiny = bool(re.match(r'(Ammo|Case|Rounds)_', base)); held = bool(re.match(r'(H9|H556|H12|Bare|Rifle|SMG|Shotgun|Hand)', base)); gun = bool(re.match(r'(Auto|Emp|MG762|HeavyGun|Rail|GL40)', base))
+        L.set_material_instance_static_switch_parameter_value(mi, 'Worn', not tiny)
+        for k, v in zip(('Grime', 'Dust', 'Wet'), (.35, 0, 0) if held else (.6, .3, .25) if gun else (.85, .55, .75)): L.set_material_instance_scalar_parameter_value(mi, k, v)
+        L.update_material_instance(mi)
+
+
+def relink():
+    """After a master material is rebuilt its instances have to be told who their parent is again."""
+    n = 0
+    for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_path('/Game/WC/Materials'):
+        name = str(a.asset_name)
+        if not name.startswith('MI_') or name.startswith('MI_Crowd'): continue
+        mi = a.get_asset(); base = name[3:]
+        if mi.get_editor_property('parent') and not (FORCE and wanted('M_WC')): continue
+        L.set_material_instance_parent(mi, E.load_asset('/Game/WC/Materials/' + parent_of(base))); weather(mi, base); E.save_loaded_asset(mi); n += 1
+    log('RELINKED', n)
 
 
 def instance(base, folder=None):
@@ -234,6 +321,7 @@ def instance(base, folder=None):
             if a: L.set_material_instance_texture_parameter_value(mi, k, a)
         if base in GLOW:
             c, s = GLOW[base]; L.set_material_instance_vector_parameter_value(mi, 'Glow', unreal.LinearColor(*c, 1)); L.set_material_instance_scalar_parameter_value(mi, 'Strength', s)
+        weather(mi, base)
         E.save_loaded_asset(mi); made.append(p)
     return p
 
@@ -247,7 +335,7 @@ def static_options():
     return o
 
 
-WALKED_AROUND = r'^(Bay|Belt|BeltCorner|BeltIncline|Hopper|Sorter|ReadyRack|Lift|Container|Shed|Barrel|Pallet|LightMast|Terminal|Crane_Base|Wall_T\d|Platform)$'
+WALKED_AROUND = r'^(Bay|AmmoHopper|ScrapBin|Belt|BeltCorner|BeltIncline|Hopper|Sorter|ReadyRack|Lift|Container|Shed|Barrel|Pallet|LightMast|Terminal|Crane_Base|Wall_T\d|Platform)$'
 
 
 def meshes():
@@ -331,8 +419,10 @@ def crowd():
         for nm, s in ins:
             if not L.connect_material_expressions(s, '', cu, nm): problems.append('crowd input ' + nm)
         vn = ex(m, unreal.MaterialExpressionVertexInterpolator, -600, 300); vt = ex(m, unreal.MaterialExpressionVertexInterpolator, -600, 450); L.connect_material_expressions(cu, 'WorldNormal', vn, ''); L.connect_material_expressions(cu, 'Tint', vt, '')
-        nn = ex(m, unreal.MaterialExpressionNormalize, -400, 300); L.connect_material_expressions(vn, '', nn, ''); gr = ex(m, unreal.MaterialExpressionMultiply, -500, -300, const_b=.92); L.connect_material_expressions(c, 'RGB', gr, 'A'); x = ex(m, unreal.MaterialExpressionMultiply, -300, -300); L.connect_material_expressions(gr, '', x, 'A'); L.connect_material_expressions(vt, '', x, 'B')
-        L.connect_material_property(cu, 'return', MP.MP_WORLD_POSITION_OFFSET); L.connect_material_property(nn, '', MP.MP_NORMAL); L.connect_material_property(x, '', MP.MP_BASE_COLOR); L.connect_material_property(r, 'R', MP.MP_ROUGHNESS); L.connect_material_property(r, 'G', MP.MP_METALLIC); done(m, 'M_Crowd')
+        nn = ex(m, unreal.MaterialExpressionNormalize, -400, 300); L.connect_material_expressions(vn, '', nn, ''); gr = ex(m, unreal.MaterialExpressionMultiply, -500, -300, const_b=1.0); L.connect_material_expressions(c, 'RGB', gr, 'A'); x = ex(m, unreal.MaterialExpressionMultiply, -300, -300); L.connect_material_expressions(gr, '', x, 'A'); L.connect_material_expressions(vt, '', x, 'B')
+        L.connect_material_property(cu, 'return', MP.MP_WORLD_POSITION_OFFSET); L.connect_material_property(nn, '', MP.MP_NORMAL); L.connect_material_property(x, '', MP.MP_BASE_COLOR); L.connect_material_property(r, 'R', MP.MP_ROUGHNESS); L.connect_material_property(r, 'G', MP.MP_METALLIC)
+        # A thin cool edge, so a body reads as a body against the grass.
+        fr = ex(m, unreal.MaterialExpressionFresnel, -400, 700, exponent=2.6, base_reflect_fraction=.0); pd = ex(m, unreal.MaterialExpressionPixelDepth, -400, 850); rim = custom_node(m, -150, 700, 'return F * float3(.34, .42, .50) * smoothstep(2200, 7000, D);', [('F', fr, ''), ('D', pd, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3); L.connect_material_property(rim, '', MP.MP_EMISSIVE_COLOR); done(m, 'M_Crowd')
     o = static_options()
     for e in man['meshes']:
         n = e['mesh'][3:-4]; p = '/Game/WC/Meshes/SM_' + n; v = n[6]
@@ -372,7 +462,7 @@ def level():
 unreal.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
 t0 = time.time()
 textures(EXP + 'Belt', 'Belt')
-for step in (masters, ground_mats, meshes, characters, crowd, sounds, level):
+for step in (masters, ground_mats, relink, meshes, characters, crowd, sounds, level):
     try: step(); log('STEP', step.__name__, 'done at %.0f s' % (time.time() - t0))
     except Exception as e:
         import traceback; problems.append(step.__name__ + ': ' + traceback.format_exc().replace('\n', ' | '))

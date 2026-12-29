@@ -30,7 +30,9 @@ public:
 
 	int32 Alive() const { return NumAlive; }
 	int32 AtWall() const { return NumAtWall; }
-	bool Spawn(float Health, float Speed, bool bBrute = false);
+	bool Spawn(float Health, float Speed, bool bBrute, float GoalY, float FromX = SpawnX);      // GoalY: the stretch of wall that made the noise
+	void Follow(TFunctionRef<float()> PickY, float Share);         // some of those still far off turn toward whatever is loud now
+	float WallMinY = -600, WallMaxY = 600;                         // where there is a wall to walk up to
 	void Clear(float PushBackX);                                  // after a breach the front ranks fall back
 
 	int32 FindTarget(const FVector2D& From, float MaxRange, float HalfArc, float Jitter) const;
@@ -43,7 +45,7 @@ public:
 	bool Damage(int32 i, float Amount, const FVector& PushFrom);
 
 	TFunction<void(const FVector&, bool)> OnKill;                       // one call per death
-	float WallHits = 0;                                           // blows landed this frame, read by the game mode
+	float SectionHits[12] = {};                                   // blows landed this step on each four metres of wall
 	TArray<float> PX, PY;
 	TArray<uint8> State;
 	FString DebugLine() const;
@@ -51,7 +53,7 @@ public:
 private:
 	void Fall(int32 i);
 	void Draw(double PlayTime);
-	TArray<float> Speed, HP, Yaw, Phase, StateAt, Wobble, NextBlow, Scale;
+	TArray<float> Goal, Speed, HP, Yaw, Phase, StateAt, Wobble, NextBlow, Scale;
 	TArray<int32> FreeSlots;
 	TArray<uint8> Grid, Brute;
 	int32 NumAlive = 0, NumAtWall = 0;

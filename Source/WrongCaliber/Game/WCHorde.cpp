@@ -27,7 +27,7 @@ void AWCHorde::BeginPlay()
 {
 	Super::BeginPlay();
 	Rng.Initialize(9417);
-	for (auto* A : {&PX, &PY, &Speed, &HP, &Yaw, &Phase, &StateAt, &Wobble, &NextBlow, &Scale}) A->SetNumZeroed(MaxSlots);
+	for (auto* A : {&PX, &PY, &Goal, &Speed, &HP, &Yaw, &Phase, &StateAt, &Wobble, &NextBlow, &Scale}) A->SetNumZeroed(MaxSlots);
 	State.SetNumZeroed(MaxSlots); Brute.SetNumZeroed(MaxSlots);
 	Grid.SetNumZeroed(GX * GY);
 	for (int32 i = MaxSlots - 1; i >= 0; --i) FreeSlots.Add(i);
@@ -48,12 +48,12 @@ void AWCHorde::BeginPlay()
 	}
 }
 
-bool AWCHorde::Spawn(float Health, float Spd, bool bBrute)
+bool AWCHorde::Spawn(float Health, float Spd, bool bBrute, float GoalY, float FromX)
 {
 	if (FreeSlots.IsEmpty()) return false;
 	const int32 i = FreeSlots.Pop(EAllowShrinking::No);
-	PX[i] = SpawnX + Rng.FRandRange(-250.f, 900.f);
-	PY[i] = Rng.FRandRange(-HalfWidth, HalfWidth);
+	PX[i] = FromX + Rng.FRandRange(-250.f, 900.f);
+	Goal[i] = GoalY; PY[i] = FMath::Clamp(GoalY + Rng.FRandRange(-1900.f, 1900.f), -HalfWidth - 700, HalfWidth + 700);
 	Speed[i] = Spd * Rng.FRandRange(.8f, 1.3f);
 	HP[i] = Health * Rng.FRandRange(.85f, 1.2f);
 	Phase[i] = Rng.FRand(); Wobble[i] = Rng.FRandRange(-1.f, 1.f); Yaw[i] = 180; Scale[i] = bBrute ? Rng.FRandRange(1.36f, 1.46f) : Rng.FRandRange(.93f, 1.08f); Brute[i] = bBrute;
@@ -68,6 +68,8 @@ void AWCHorde::Clear(float PushBackX)
 		PX[i] = PushBackX + Rng.FRandRange(0.f, 1800.f); State[i] = Walk;
 	}
 }
+
+void AWCHorde::Follow(TFunctionRef<float()> PickY, float Share) { for (int32 i = 0; i < MaxSlots; ++i) if (State[i] == Walk && PX[i] > 3000 && Rng.FRand() < Share) Goal[i] = PickY(); }
 
 void AWCHorde::Fall(int32 i)
 {
@@ -143,7 +145,7 @@ void AWCHorde::Warm(float MinX) { for (int32 i = 0; i < MaxSlots; ++i) if (State
 void AWCHorde::Advance(float Dt, double PlayTime, bool bDraw)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCHorde_Advance);
-	Now = PlayTime; WallHits = 0; NumAtWall = 0;
+	Now = PlayTime; FMemory::Memzero(SectionHits); NumAtWall = 0;
 	FMemory::Memzero(Grid.GetData(), Grid.Num());
 	for (int32 i = 0; i < MaxSlots; ++i) if (State[i] == Walk || State[i] == Attack) { uint8& G = Grid[CellOf(PX[i], PY[i])]; if (G < 255) ++G; }
 
@@ -156,23 +158,26 @@ void AWCHorde::Advance(float Dt, double PlayTime, bool bDraw)
 			if (PX[i] <= WallX + 6) { State[i] = Attack; StateAt[i] = float(Now); NextBlow[i] = float(Now) + .7f; break; }
 			const float Step = Speed[i] * Dt, Look = Cell * .9f;
 			const int32 Here = CellOf(PX[i], PY[i]), Ahead = CellOf(PX[i] - Look, PY[i]);
-			float DirY = FMath::Sin(float(Now) * .35f + Wobble[i] * 9) * .22f;
+			// Wander, with a pull toward the noise that grows as the wall gets close. Nobody slides sideways once they are there.
+			const float Aim = FMath::Clamp(Goal[i], WallMinY, WallMaxY), Off = Aim - PY[i];
+			float DirY = FMath::Sin(float(Now) * .35f + Wobble[i] * 9) * .22f + FMath::Clamp(Off / FMath::Max(300.f, PX[i] * .55f), -1.1f, 1.1f);
+			if (PX[i] < 700 && (PY[i] < WallMinY - 40 || PY[i] > WallMaxY + 40)) DirY = Off > 0 ? 1.2f : -1.2f;
 			if (Ahead == Here || Grid[Ahead] < 2) { PX[i] -= Step; PY[i] += DirY * Step; }
 			else
 			{
 				// The queue is full. Shuffle toward whichever side is emptier.
 				const uint8 Lf = Grid[CellOf(PX[i] - Look, PY[i] - Cell)], Rt = Grid[CellOf(PX[i] - Look, PY[i] + Cell)];
-				DirY = Lf == Rt ? (Wobble[i] < 0 ? -1.f : 1.f) : Lf < Rt ? -1.f : 1.f;
+				DirY = Lf == Rt ? (Wobble[i] < 0 ? -1.f : 1.f) : Lf < Rt ? -1.f : 1.f; if (PX[i] < 900) { if (PY[i] < WallMinY) DirY = 1; else if (PY[i] > WallMaxY) DirY = -1; }
 				PY[i] += DirY * Step * .6f; PX[i] -= Step * .12f;
 			}
-			PY[i] = FMath::Clamp(PY[i], -HalfWidth - 60, HalfWidth + 60);
+			PY[i] = FMath::Clamp(PY[i], -HalfWidth - 760, HalfWidth + 760);
 			PX[i] = FMath::Max(PX[i], WallX);
-			Yaw[i] = FMath::FInterpTo(Yaw[i], 180 - DirY * 40 + Wobble[i] * 6, Dt, 3.f);
+			Yaw[i] = FMath::FInterpTo(Yaw[i], 180 - FMath::Clamp(DirY, -1.2f, 1.2f) * 40 + Wobble[i] * 6, Dt, 3.f);
 			break;
 		}
 		case Attack:
 			++NumAtWall;
-			if (Now >= NextBlow[i]) { WallHits += Brute[i] ? 5 : 1; NextBlow[i] = float(Now) + 1.6f + Phase[i] * .8f; }
+			if (Now >= NextBlow[i]) { SectionHits[FMath::Clamp(int32((PY[i] + 2400) / 400), 0, 11)] += Brute[i] ? 5 : 1; NextBlow[i] = float(Now) + 1.6f + Phase[i] * .8f; }
 			break;
 		case Dying:
 			if (Now - StateAt[i] > FallSeconds + BodyStays) { State[i] = Free; FreeSlots.Add(i); }
@@ -205,7 +210,9 @@ void AWCHorde::Draw(double PlayTime)
 		if (Last[v].Num() != PerVariant) Last[v] = Xf[v];
 		for (int32 k = 0; k < PerVariant; ++k) if (FVector::DistSquared(Last[v][k].GetLocation(), Xf[v][k].GetLocation()) > 40000) Last[v][k] = Xf[v][k];     // spawned or freed, not moved
 	}
-	for (int32 v = 0; v < Variants; ++v) for (auto* Set : {&Near, &Far})
+	// An empty field costs nothing: skip a set with nobody in it, once it has been cleared.
+	bool bAny[Variants] = {}; for (int32 i = 0; i < MaxSlots; ++i) bAny[i % Variants] |= State[i] != Free; static bool bWas[Variants] = {true, true, true, true}; bool bSkip[Variants]; for (int32 v = 0; v < Variants; ++v) { bSkip[v] = !bAny[v] && !bWas[v]; bWas[v] = bAny[v]; }
+	for (int32 v = 0; v < Variants; ++v) if (!bSkip[v]) for (auto* Set : {&Near, &Far})
 	{
 		UInstancedStaticMeshComponent* C = (*Set)[v];
 		C->BatchUpdateInstancesTransforms(0, Xf[v], Last[v], true, false, false);

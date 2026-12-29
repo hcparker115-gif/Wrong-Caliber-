@@ -5,7 +5,7 @@
 #include "GameFramework/SaveGame.h"
 #include "Rules/WCRules.h"
 #include "WCGameMode.generated.h"
-class AWCHorde; class AWCPile; class AWCYard; class AWCFx; class AWCScenery; class AWCPlayer; class SWCHud; class UAudioComponent;
+class AWCHorde; class AWCPile; class AWCYard; class AWCFx; class AWCScenery; class AWCPlayer; class SWCHud;
 
 UCLASS()
 class UWCSave : public USaveGame
@@ -17,12 +17,14 @@ public:
 	UPROPERTY() TArray<float> Pile;
 };
 
-// One line in the requisitions screen. Everything is asked of the rules at the moment it is drawn.
+enum class EWCPage : uint8 { None, Title, Choose, Pause, Settings, Report };
+
+// One line in the requisitions screen: upgrades only. Anything with a footprint is bought by placing it.
 struct FWCShopItem
 {
 	int32 Column = 0;
-	TFunction<FString()> Name, Note, Price;          // Price also says why not: "14,000 XP", "Fully fitted"
-	TFunction<bool()> Can, Shown;
+	TFunction<FString()> Name, Note, Price;          // Price also says why not: "14,000 XP", "Fitted"
+	TFunction<bool()> Can, Shown, Done;
 	TFunction<wc::Result()> Buy;
 };
 
@@ -39,25 +41,32 @@ public:
 
 	wc::Rules Rules;
 	UPROPERTY() TObjectPtr<AWCHorde> Horde; UPROPERTY() TObjectPtr<AWCPile> Pile; UPROPERTY() TObjectPtr<AWCYard> Yard; UPROPERTY() TObjectPtr<AWCFx> Fx; UPROPERTY() TObjectPtr<AWCScenery> Scenery;
-	TArray<FWCShopItem> Shop;
-	bool Buy(int32 Item);
-	void Say(const FString& Category, float MinGap = 6);         // public address, captions only
-	void SaveNow(); void StartOver();
-	bool ShiftOver() const { return bWon; }
 
-	FString Caption; float CaptionAge = 100; double XpFlash = 0, MoneyFlash = 0; FString Banner, BannerNote; float BannerAge = 100;
-	int64 RoundsSorted = 0;
+	// ---- screens
+	EWCPage Page = EWCPage::None; int32 PickHover = -1;
+	void OpenPage(EWCPage P); void Back(); void Resume(); void NewShift(); void Pick(int32 Caliber); void ClockIn(); void ToTitle(); void SaveNow(); bool MaySave() const;
+	bool HasSave() const { return bHasSave; }
+	bool CineOn() const { return bTour || (bCine && Page != EWCPage::None); }
+	FVector CineAt = FVector::ZeroVector; FRotator CineLook = FRotator::ZeroRotator; float CineFov = 70;
+
+	TArray<FWCShopItem> Shop; bool Buy(int32 Item); bool AnyToBuy() const;
+	void Say(const FString& Category, float MinGap = 6);         // depot notices, on screen only
+	void Toast(const FString& T) { ToastText = T; ToastAge = 0; }
+	void Announce(const FString& Big, const FString& Small) { Banner = Big; BannerNote = Small; BannerAge = 0; }
+	static const TCHAR* HeatName(int32 Level); static const TCHAR* HeatNote(int32 Level);
+
+	FString Caption, ToastText, Banner, BannerNote; float CaptionAge = 100, ToastAge = 100, BannerAge = 100; double XpFlash = -10, MoneyFlash = -10, HeatFlash = -10;
+	FString Goal; FVector GoalAt = FVector::ZeroVector; bool bGoalMark = false;     // what to do next
 	bool bBot = false;
 
 private:
-	void BuildShop(); void LoadLines(); void Bot(float Dt); void Ghost(float Dt); void Shots(float Dt); void Announce(); void Guide();
-public:
-	FString Goal; FVector GoalAt = FVector::ZeroVector; bool bGoalMark = false;     // what the guide suggests next
-private:
+	void BuildShop(); void LoadLines(); void Watch(); void Guide(); void Listen(); void MarkGround(); void SpawnOne(float FromX = 0); float PickY(); void Stock(int32 Give); AWCPlayer* Player() const;
+	void Bot(float Dt); void Ghost(float Dt); void Shots(float Dt);
 	TMap<FString, TArray<FString>> Lines; TMap<FString, int32> LastLine; TMap<FString, double> LastSaid; double LastAny = -100;
-	float SpawnAcc = 0, SaveIn = 45, MoneyTick = 0; int32 LastSurge = 0; bool bWon = false, bWarned = false, bWasSurging = false, bLowWall = false; int64 KnownXp = 0; int32 KnownLayer = 0; bool KnownGun[wc::kGuns] = {};
-	FRandomStream Rng; float BotThink = 0, BotCarry = 0, ShotEvery = 0, ShotIn = 0, QuitAt = 0; float WinShotIn = 0; int32 Spawned = 0, NextMode = 0, ShotIndex = 0, StressTest = 0; double PerfTime = 0, PerfWorst = 0; int32 PerfFrames = 0; float PerfIn = 10; int32 GhostStep = -1; float GhostTime = 0; FVector GhostWas = FVector::ZeroVector;
-	FVector BotDig = FVector::ZeroVector; int32 BotDigIn = 0, NextView = -1; FVector NextAt = FVector::ZeroVector; FRotator NextLook = FRotator::ZeroRotator; bool bMoveView = false;
+	void Remember(); std::array<int32, wc::kRounds> KeptBucket{}; bool bKeptSorted = false, bLoaded = false, bDemo = false; int32 KeptMag = -1, KeptPocket = 0, KeptBox = 0;
+	bool bHasSave = false, bCine = false, bTour = false, bDone = false, bLowWall = false; EWCPage SettingsFrom = EWCPage::Title; int32 BuildStep = -1;
+	float SpawnAcc = 0, SaveIn = 45, SlowTick = 0, Turning = 0; int32 Spawned = 0, KnownLayer = 0; bool KnownKind[wc::kKinds] = {}; int32 KnownWall = -1; TArray<bool> Fixed;
+	FRandomStream Rng; float BotThink = 0, BotCarry = 0, ShotEvery = 0, ShotIn = 0, QuitAt = 0; int32 NextMode = 0, ShotIndex = 0, StressTest = 0; double PerfTime = 0, PerfWorst = 0; int32 PerfFrames = 0; float PerfIn = 10; int32 GhostStep = -1; float GhostTime = 0; double GhostWas = 0;
+	FVector BotDig = FVector::ZeroVector; int32 BotDigIn = 0; bool bMoveView = false;
 	TSharedPtr<SWCHud> Hud;
-	UPROPERTY() TObjectPtr<UAudioComponent> Wind;
 };

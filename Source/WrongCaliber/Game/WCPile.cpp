@@ -77,13 +77,13 @@ int32 AWCPile::LayerOfColumn(int32 i) const
 	return f > GLayerTop[1] ? 0 : f > GLayerTop[2] ? 1 : 2;
 }
 int32 AWCPile::LayerAt(const FVector& W) const { int32 x, y; return LayerOfColumn(CellIndex(*this, W, x, y)); }
-float AWCPile::FloorOf(int32 i, int32 Deepest) const { return Deepest >= 2 || H0[i] < 30 ? 0.f : H0[i] * GLayerTop[Deepest + 1] + 1.f; }
+float AWCPile::FloorOf(int32 i, int32 Deepest) const { return Deepest >= 2 || H0[i] < 30 || H[i] < 14 ? 0.f : H0[i] * GLayerTop[Deepest + 1] + 1.f; }
 
 bool AWCPile::CanDig(const FVector& W, const wc::Rules& R) const
 {
 	int32 cx, cy; CellIndex(*this, W, cx, cy); const int32 D = R.DeepestLayer();
 	for (int32 y = FMath::Max(0, cy - 1); y <= FMath::Min(N - 1, cy + 1); ++y) for (int32 x = FMath::Max(0, cx - 1); x <= FMath::Min(N - 1, cx + 1); ++x)
-		if (H[I(x, y)] - FloorOf(I(x, y), D) > 3) return true;
+		if (H[I(x, y)] - FloorOf(I(x, y), D) > 1) return true;
 	return false;
 }
 
@@ -106,6 +106,30 @@ void AWCPile::Dig(const FVector& W, float Rounds, const wc::Rules& R)
 		}
 	}
 	bDirty = bBlockerDirty = bSettling = true;
+}
+
+void AWCPile::Reconcile(const wc::Rules& R)
+{
+	const double Want = double(R.PileLeft()) * VolumePerRound; double Have = 0; for (float h : H) Have += h * Cell * Cell;
+	if (Want <= 0) { if (Have > 0) { for (float& h : H) h = 0; bDirty = bBlockerDirty = true; } return; }
+	// Never leave a dusting nobody can pick up: gather it into one heap.
+	const int32 D = R.DeepestLayer(); bool bAny = false; for (int32 i = 0; i < H.Num() && !bAny; ++i) bAny = H[i] - FloorOf(i, D) > 1.5f; if (!bAny) { for (float& h : H) h = 0; Have = 0; }
+	if (Have < Want * .5)
+	{
+		// Rounds came back after their spot was cleared: a small heap in the middle of the slab.
+		const double Add = Want - Have; const int32 Reach = FMath::Clamp(int32(FMath::Sqrt(Add / (Cell * Cell * 18.))), 1, 8), c = N / 2; double Sum = 0;
+		auto W = [&](int32 x, int32 y) { return FMath::Max(0., 1.05 - FMath::Sqrt(double((x - c) * (x - c) + (y - c) * (y - c))) / (Reach + .5)); };
+		for (int32 y = c - Reach; y <= c + Reach; ++y) for (int32 x = c - Reach; x <= c + Reach; ++x) Sum += W(x, y);
+		for (int32 y = c - Reach; y <= c + Reach; ++y) for (int32 x = c - Reach; x <= c + Reach; ++x) H[I(x, y)] += float(Add * W(x, y) / Sum / (Cell * Cell));
+		bDirty = bBlockerDirty = bSettling = true; return;
+	}
+	const double Ratio = Want / Have; if (FMath::Abs(Ratio - 1) < .004) return;
+	for (float& h : H) h *= float(FMath::Clamp(Ratio, .9, 1.1)); bDirty = bBlockerDirty = true;
+}
+bool AWCPile::HasRoundsNear(const FVector& Around, float MinR, float MaxR, const wc::Rules& R) const
+{
+	const int32 D = R.DeepestLayer(); for (int32 y = 0; y < N; ++y) for (int32 x = 0; x < N; ++x) { const float Free = H[I(x, y)] - FloorOf(I(x, y), D); if (Free < 5) continue; const FVector P = GetActorLocation() + FVector((x - (N - 1) * .5) * Cell, (y - (N - 1) * .5) * Cell, 0); const double d = FVector::Dist2D(P, Around); if (d >= MinR && d <= MaxR) return true; }
+	return false;
 }
 
 void AWCPile::Relax(int32 Deepest)
@@ -189,19 +213,19 @@ bool AWCPile::Trace(const FVector& From, const FVector& Dir, float Range, FVecto
 	{
 		const FVector P = From + Dir * t; const FVector L = P - GetActorLocation();
 		if (FMath::Abs(L.X) > N * Cell * .5 || FMath::Abs(L.Y) > N * Cell * .5) continue;
-		const float Z = HeightAt(P); if (Z > 3 && P.Z <= Z) { Hit = FVector(P.X, P.Y, Z); return true; }
+		const float Z = HeightAt(P); if (Z > 1 && P.Z <= Z) { Hit = FVector(P.X, P.Y, Z); return true; }
 	}
 	return false;
 }
 
 FVector AWCPile::FindDigSpot(const wc::Rules& R, FRandomStream& Rng, int32 Want, const FVector& Around, float MinR, float MaxR) const
 {
-	FVector Best = GetActorLocation(); float BestScore = -1;
-	for (int32 k = 0; k < 160; ++k)
+	FVector Best = FVector::ZeroVector; float BestScore = -1;                  // zero: nothing in reach
+	for (int32 k = 0; k < 600 && (k < 120 || BestScore < 0); ++k)
 	{
 		const FVector P = GetActorLocation() + FVector(Rng.FRandRange(-Radius, Radius), Rng.FRandRange(-Radius, Radius), 0);
-		const float Z = HeightAt(P); if (Z < 10 || !CanDig(P, R)) continue;
-		const float Off = float(FVector::Dist2D(P, Around)); if ((Off < MinR || Off > MaxR) && k < 130) continue;       // out of reach, unless nothing else is left
+		const float Z = HeightAt(P); if (Z < 2 || !CanDig(P, R)) continue;
+		const float Off = float(FVector::Dist2D(P, Around)); if (Off < MinR || Off > MaxR) continue;
 		const float S = Z / Height + (LayerAt(P) == Want ? 2.f : 0.f) + Rng.FRand() * .5f;
 		if (S > BestScore) { BestScore = S; Best = FVector(P.X, P.Y, Z); }
 	}

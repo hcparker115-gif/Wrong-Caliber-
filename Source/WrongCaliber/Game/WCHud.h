@@ -1,6 +1,7 @@
-// The whole screen layer: status, captions, requisitions, pause. Reads the rules, never changes them.
+// Every screen: title, kit choice, planning, the shift, requisitions, pause, settings and the report. Reads the rules, never changes them.
 #pragma once
 #include "CoreMinimal.h"
+#include "Rules/WCRules.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
 class AWCGameMode;
@@ -16,8 +17,9 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
 private:
 	AWCPlayer* Player() const;
-	TSharedRef<SWidget> ShopPanel();
-	TSharedRef<SWidget> MenuPanel();
+	// A flat, square button. Bright when it can be used, a pointer when hovered.
+	TSharedRef<SWidget> Button(TFunction<FString()> Label, TFunction<void()> Do, TFunction<bool()> Can = {}, float Width = 340, TFunction<FString()> Sub = {});
+	TSharedRef<SWidget> TitlePanel(); TSharedRef<SWidget> ChoosePanel(); TSharedRef<SWidget> BuildPanel(); TSharedRef<SWidget> ShopPanel(); TSharedRef<SWidget> PausePanel(); TSharedRef<SWidget> SettingsPanel(); TSharedRef<SWidget> ReportPanel();
 	TWeakObjectPtr<AWCGameMode> GM;
 	double SureUntil = 0;
 };
