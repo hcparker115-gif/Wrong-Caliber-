@@ -44,7 +44,7 @@ struct FCityThing
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
 
-enum class ECityHold : uint8 { None, NoOrder, Waiting, LastBite, Corner, NoFuel, Lockdown };
+enum class ECityHold : uint8 { None, NoOrder, Waiting, LastBite, Corner, NoFuel, Lockdown, Reverse };
 enum class ECitySkiff : uint8 { Away, Coming, Loading, Leaving };
 
 UCLASS()
@@ -59,9 +59,9 @@ public:
 	static constexpr float ShoeX = 1200, ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 10000, FeedReach = 650;
 
 	// ---- driving
-	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
+	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false, bBack = false, bGarageOpen = false; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
 	const FCityFrame& Frame() const { return Drive.F; }
-	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return Drive.V > 5; }
+	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return FMath::Abs(Drive.V) > 5; } float LaneHigh() const;
 	void Preview(const FCityStake* Extra, FCityPreview& Out) const;
 	FVector2D Tail() const { return Route.Num() ? Route.Last().P : Drive.F.P; }
 	double Range() const { return Fuel; } float Thick = 0; bool bInBank = false;
@@ -89,15 +89,15 @@ public:
 	int32 Level[6] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank
 	TArray<FCityShopItem> Shop; bool Buy(int32 i); void BuildShop(); void GiveFuel(double N) { Fuel = FMath::Min(FuelMax, Fuel + N); }
 	uint8 Found = 0;                         // salvaged parts brought home at least once
-	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
+	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; TFunction<void(int32)> OnCrush; static constexpr float Crushable = 300; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
 	const TArray<FCityBlock>& Walls() const { return Blocks; } FCityBlock HullBlock(const FCityFrame& F, float Grow = 0) const { return {F.P, FVector2D(Body().HalfL + Grow, Body().HalfW + Grow), F.Yaw, Body().DeckZ}; }
 	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> RampPart;
 private:
-	void Roll(float Dt); void Scoop(float Dt); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Lay(int32 Hopper); void Draw(float Dt); void Heaps();
+	void Roll(float Dt); void Scoop(float Dt); void ClearLane(float Dt); void Flatten(const FCityBlock& Hull); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Lay(int32 Hopper); void Draw(float Dt); void Heaps();
 	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltTop;
 	FWCInstPool RoundPool[8]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
-	TArray<TArray<int32>> Ride; TMap<int32, wc::Round> RideR; TArray<int32> TrunkRide[2], TrunkR[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0; int32 BinShown[8] = {}, BeltVersion = -1; double Acc = 0; float Rumble = 0;
+	TArray<TArray<int32>> Ride; TMap<int32, wc::Round> RideR; TArray<int32> TrunkRide[2], TrunkR[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0, LaneIn = 0; int32 BinShown[8] = {}, BeltVersion = -1; double Acc = 0; float Rumble = 0;
 };

@@ -99,7 +99,7 @@ void AWCCity::Preview(const FCityStake* Extra, FCityPreview& Out) const
 	const double From = D.Gone; TSet<int32> Been; FCityFrame Last = D.F; Out.Line.Add(D.F);
 	for (int32 i = 0; i < 9000 && D.Step(R, Body().Speed, .2f); ++i)
 	{
-		if (i % 2 == 0) { const FCityBlock Hull = HullBlock(D.F, 10); for (auto& B : Blocks) if (CityOverlap(Hull, B)) { Out.Blocked = Out.Line.Num(); break; } }
+		if (i % 2 == 0) { const FCityBlock Hull = HullBlock(D.F, 10); for (auto& B : Blocks) if (B.High > Crushable && CityOverlap(Hull, B)) { Out.Blocked = Out.Line.Num(); break; } }
 		if (Out.Blocked >= 0) { Out.Line.Add(D.F); break; }
 		if (Out.DryAt < 0 && D.Gone - From > Fuel) Out.DryAt = Out.Line.Num();
 		if (FVector2D::Distance(D.F.P, Last.P) < 95 && FMath::Abs(Norm(D.F.Yaw - Last.Yaw)) < 4) continue;
@@ -116,6 +116,13 @@ void AWCCity::Preview(const FCityStake* Extra, FCityPreview& Out) const
 void AWCCity::Roll(float Dt)
 {
 	if (Lock > 0) { Hold = ECityHold::Lockdown; Drive.V = 0; return; }
+	if (bBack)
+	{
+		// Back out the way it came. A wall it is already touching never stops it leaving.
+		if (Hold != ECityHold::Reverse) { Hold = ECityHold::Reverse; Drive.V = 0; bGo = false; Drive.bFacing = false; } Drive.V = FMath::Max(-130.f, Drive.V - 110 * Dt); FCityFrame To = Drive.F; To.P += CityTurn(FVector2D(1, 0), To.Yaw) * Drive.V * Dt;
+		Flatten(HullBlock(To)); for (auto& B : Blocks) if (CityOverlap(HullBlock(To), B) && !CityOverlap(HullBlock(Drive.F), B)) { Drive.V = 0; return; } if (To.P.X < AWCField::X0 + 1800) { Drive.V = 0; return; } Drive.F = To; Noise(Dt * 1.5f); return;
+	}
+	if (Hold == ECityHold::Reverse) Drive.V = 0;
 	if (!Route.IsValidIndex(Drive.Leg)) { Hold = ECityHold::NoOrder; Drive.V = 0; bGo = false; return; }
 	if (!bGo) { Hold = ECityHold::Waiting; Drive.V = FMath::Max(0.f, Drive.V - 260 * Dt); return; }
 	if (Fuel <= 0) { if (Hold != ECityHold::NoFuel && Announce) Announce(TEXT("OUT OF FUEL"), TEXT("Bring a drum home, or have one delivered  [Tab]")); Hold = ECityHold::NoFuel; Drive.V = 0; return; }
@@ -139,14 +146,20 @@ void AWCCity::Roll(float Dt)
 	double Deep = 0; int32 n = 0; for (float X = 1450; X < 1700; X += 80) for (float Y = -750; Y <= 750; Y += 100) { const FVector P = Drive.F.Out(FVector(X, Y, 0)); Deep += Field->HeightAt(P.X, P.Y); ++n; } Deep /= n;
 	const double Bite = 1600 * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]));
 	FCityDrive D = Drive; D.Step(Route, Cap, Dt); const FCityBlock Hull = HullBlock(D.F, 6);
-	for (auto& B : Blocks) if (CityOverlap(Hull, B)) { if (Announce) Announce(TEXT("CORNER BLOCKED"), TEXT("That building was here first. Place the beacon somewhere else.")); Hold = ECityHold::Corner; Drive.V = 0; bGo = false; Route.SetNum(Drive.Leg); return; }
+	Flatten(Hull); for (auto& B : Blocks) if (CityOverlap(Hull, B)) { if (Announce) Announce(TEXT("CORNER BLOCKED"), TEXT("That building was here first. Hold V to back out, then plan again.")); Hold = ECityHold::Corner; Drive.V = 0; bGo = false; Route.SetNum(Drive.Leg); return; }
 	Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; Hold = ECityHold::None; Noise(Dt * 2.3f);
+}
+
+// Cars and buses are not buildings.
+void AWCCity::Flatten(const FCityBlock& Hull)
+{
+	for (int32 i = 0; i < Blocks.Num(); ++i) if (FCityBlock& B = Blocks[i]; B.High <= Crushable && B.High > 0 && CityOverlap(Hull, B)) { Fx->Dust(FVector(B.C, 80), 260); Fx->Play(TEXT("Wall_Hit"), 3, FVector(B.C, 80), 1.f, .1f, 9000); B.High = 0; B.C = FVector2D(-1e6, -1e6); if (OnCrush) OnCrush(i); }
 }
 
 void AWCCity::Scoop(float Dt)
 {
 	// The two shoes take what they pass over. Everything else in front of the hull is shoved to the sides.
-	Intake = FMath::FInterpTo(Intake, 0, Dt, 3); bShoesUp = InTray() > TrayMax() * .97; const FCityFrame& F = Drive.F; const bool bRoll = Drive.V > 2; if (!bRoll && !Drive.bFacing && Time > 1) return;
+	Intake = FMath::FInterpTo(Intake, 0, Dt, 3); bShoesUp = InTray() > TrayMax() * .97; const FCityFrame& F = Drive.F; const bool bRoll = FMath::Abs(Drive.V) > 2; ClearLane(Dt); if (!bRoll && !Drive.bFacing && Time > 1) return;
 	const FVector2D C(F.Out(FVector(150, 0, 0))); const int32 R = 20, cx = AWCField::IX(C.X), cy = AWCField::IY(C.Y); bool bAny = false; double Room = FMath::Max(0., TrayMax() - InTray());
 	for (int32 y = cy - R; y <= cy + R; ++y) for (int32 x = cx - R; x <= cx + R; ++x)
 	{
@@ -170,6 +183,21 @@ void AWCCity::Scoop(float Dt)
 	}
 	if (bAny && (SettleIn -= Dt) <= 0) { SettleIn = .15f; Field->Settle(cx - R - 4, cy - R - 4, cx + R + 4, cy + R + 4); }
 	if (bAny && bRoll) { Noise(Dt * .8f); if (Rng.FRand() < Dt * 9) { const FVector P = F.Out(FVector(1600, Rng.FRandRange(-750.f, 750.f), 40)); Fx->Dust(P, 90); Fx->Play(TEXT("Rounds_Pour"), 4, P, .5f, .22f, 5000); } }
+}
+
+// The way into the garage. Whatever the hull pushed out there is pushed on, clear of the ramp.
+static constexpr float LaneX = -100, LaneHalf = 210; static float LaneCap(double Y) { return 14 + FMath::Max(0.f, float(Y) - 1330) * .34f; }
+float AWCCity::LaneHigh() const { float h = 0; for (float X = LaneX - 100; X <= LaneX + 100; X += 100) for (float Y = 890; Y <= 1330; Y += 100) { const FVector P = Drive.F.Out(FVector(X, Y, 0)); h = FMath::Max(h, Field->HeightAt(P.X, P.Y)); } return h; }
+void AWCCity::ClearLane(float Dt)
+{
+	if (Moving() && !bGarageOpen) return; const FCityFrame& F = Drive.F; const FVector2D C(F.Out(FVector(LaneX, 1500, 0))); const int32 R = 9, cx = AWCField::IX(C.X), cy = AWCField::IY(C.Y); bool bAny = false;
+	for (int32 y = cy - R; y <= cy + R; ++y) for (int32 x = cx - R; x <= cx + R; ++x)
+	{
+		if (!Field->In(x, y)) continue; const FVector L = F.In(FVector(AWCField::Mid(x, y), 0)); if (FMath::Abs(float(L.X) - LaneX) > LaneHalf || L.Y < 780 || L.Y > 2250) continue; const float Over = Field->Raw(x, y) - LaneCap(L.Y); if (Over < 4) continue;
+		int32 tx = 0, ty = 0; float Low = 1e9f; for (int32 k = 0; k < 7; ++k) { const FVector To = F.Out(FVector(LaneX + (k & 1 ? 1 : -1) * Rng.FRandRange(380.f, 1000.f), Rng.FRandRange(900.f, 2100.f), 0)); const int32 qx = AWCField::IX(To.X), qy = AWCField::IY(To.Y); if (Field->In(qx, qy) && Field->Raw(qx, qy) < Low) { Low = Field->Raw(qx, qy); tx = qx; ty = qy; } }
+		if (Low < 620) { Field->Pour(tx, ty, float(Field->Take(x, y, FMath::Min(Over, Over * Dt * 7 + 2), nullptr))); bAny = true; }
+	}
+	if (bAny && (LaneIn -= Dt) <= 0) { LaneIn = .15f; Field->Settle(cx - R - 3, cy - R - 3, cx + R + 3, cy + R + 3); }
 }
 
 void AWCCity::Sort(float Dt)

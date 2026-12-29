@@ -25,7 +25,7 @@ float AWCCityWorld::Shape(float X, float Y)
 void AWCCityWorld::Build(AWCField* Field)
 {
 	WCSky(this); FRandomStream R(77);
-	auto Block = [&](const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); if (WCA::Mesh(N)) WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, 0)), false, true); else WCA::AddBox(this, RootComponent, FVector(X, Y, Half.Z), FRotator(0, Yaw, 0), Half * 2, TEXT("M_Metal"), true, false); };
+	auto Block = [&](const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); USceneComponent* Part = nullptr; if (WCA::Mesh(N)) Part = WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, 0)), false, true); else WCA::AddBox(this, RootComponent, FVector(X, Y, Half.Z), FRotator(0, Yaw, 0), Half * 2, TEXT("M_Metal"), true, false); BlockParts.Add(Part); };
 	const FVector A(1200, 700, 750), B(900, 800, 450), C(1500, 700, 1000);
 	Block(TEXT("Ruin_A"), 4300, 3450, 0, A); Block(TEXT("Ruin_C"), 7150, 3500, 0, C); Block(TEXT("Ruin_B"), 10650, 3500, 180, B); Block(TEXT("Ruin_A"), 13000, 3450, 180, A);
 	Block(TEXT("Ruin_C"), 4500, -3500, 180, C); Block(TEXT("Ruin_B"), 7450, -3600, 0, B); Block(TEXT("Ruin_A"), 9950, -3450, 180, A); Block(TEXT("Ruin_C"), 13000, -3500, 0, C);

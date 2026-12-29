@@ -19,7 +19,7 @@ class AWCCityWorld : public AActor
 public:
 	AWCCityWorld() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
 	void Build(AWCField* Field); static float Shape(float X, float Y);
-	TArray<FCityBlock> Blocks; UPROPERTY() TArray<FCityLoot> Loot; static FVector Pump() { return FVector(24500, 1250, 0); } static FVector2D BankAt() { return FVector2D(17000, 0); }
+	TArray<FCityBlock> Blocks; UPROPERTY() TArray<TObjectPtr<USceneComponent>> BlockParts; void Crush(int32 i) { if (BlockParts.IsValidIndex(i) && BlockParts[i]) { BlockParts[i]->SetMobility(EComponentMobility::Movable); BlockParts[i]->SetRelativeScale3D(FVector(1.06f, 1.12f, .14f)); } } UPROPERTY() TArray<FCityLoot> Loot; static FVector Pump() { return FVector(24500, 1250, 0); } static FVector2D BankAt() { return FVector2D(17000, 0); }
 };
 
 UCLASS()
