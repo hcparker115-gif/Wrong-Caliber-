@@ -75,8 +75,8 @@ bool AWCMobs::SpawnFar(const FVector& Eye, const FVector& Look)
 	// They come up out of the ammunition, a long way off, and by preference behind you.
 	for (int32 k = 0; k < 14; ++k)
 	{
-		const float a = Rng.FRandRange(0.f, 360.f), d = Rng.FRandRange(5200.f, 9500.f); const FVector2D P = City->Frame().P + CityTurn(FVector2D(d, 0), a); const int32 c = CellAt(P); if (c < 0 || Shut[c] || Far[c] < 15 || Far[c] > 90) continue;
-		const FVector To = FVector(P, 100) - Eye; if (k < 9 && (To.GetSafeNormal() | Look) > .55 && To.Size() < 8000) continue; return Spawn(P, true);
+		const float V = City->Drive.V, a = City->Frame().Yaw * (V > 60 && k < 9 ? 1 : 0) + (V > 60 && k < 9 && Rng.FRand() < .75f ? Rng.FRandRange(-62.f, 62.f) : Rng.FRandRange(0.f, 360.f)), d = Rng.FRandRange(4200.f, 8800.f); const FVector2D P = City->Frame().P + CityTurn(FVector2D(d, 0), a); const int32 c = CellAt(P); if (c < 0 || Shut[c] || Far[c] < 13 || Far[c] > 90) continue;
+		const FVector To = FVector(P, 100) - Eye; if (k < 9 && V < 60 && (To.GetSafeNormal() | Look) > .55 && To.Size() < 8000) continue; return Spawn(P, true);
 	}
 	return false;
 }
@@ -183,7 +183,7 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 		m.L += FVector(D * m.Speed * .9f * Dt, 0); m.L.X = FMath::Clamp(m.L.X, -1190., 1190.); m.L.Y = FMath::Clamp(m.L.Y, -785., 785.); Turn(D); return;
 	}
 	case HitWall: if (!City->Things.IsValidIndex(m.Prey) || !City->Things[m.Prey].Is(ECityThing::Panel)) { m.S = m.L.Z < DZ - 5 ? Climb : Deck; return; } Turn(City->Things[m.Prey].P - FVector2D(m.L)); if (Now >= m.Next) { m.Next = float(Now) + 1.5f + m.Phase * .6f; City->HurtPanel(m.Prey, 14 * Tough); } return;
-	case HitHouse: { const FCityThing* H = nullptr; for (auto& T : City->Things) if (T.Is(ECityThing::House)) H = &T; if (H) Turn(H->P - FVector2D(m.L)); if (PlayerWhere == 2 && FVector2D::Distance(FVector2D(m.L), FVector2D(F.In(PlayerAt))) < 180) { m.S = Deck; return; } if (Now >= m.Next) { m.Next = float(Now) + 1.4f + m.Phase * .6f; City->HurtHouse(11 * Tough); } return; }
+	case HitHouse: { const FCityThing* H = nullptr; for (auto& T : City->Things) if (T.Is(ECityThing::House)) H = &T; if (H) Turn(H->P - FVector2D(m.L)); if (PlayerWhere == 2 && FVector2D::Distance(FVector2D(m.L), FVector2D(F.In(PlayerAt))) < 180) { m.S = Deck; return; } if (Now >= m.Next) { m.Next = float(Now) + 1.4f + m.Phase * .6f; City->HurtHouse(6 * Tough); } return; }
 	default: return;
 	}
 }

@@ -7,7 +7,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 //                                       5.56  9mm   slug  7.62  .50   40mm  rail    junk
-const float AWCField::Mix[3][wc::kRounds] = {{.36f, .33f, .19f, .02f, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}};
+const float AWCField::Mix[3][wc::kRounds] = {{.37f, .35f, .18f, 0, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}};
 static constexpr float GDeep[2] = {110, 320};              // where the second and third layers begin, below the original surface
 
 FVector2D CityTurn(const FVector2D& V, float Deg) { float S, C; FMath::SinCos(&S, &C, FMath::DegreesToRadians(Deg)); return FVector2D(V.X * C - V.Y * S, V.X * S + V.Y * C); }
@@ -34,7 +34,7 @@ void AWCField::Fill(TFunctionRef<float(float, float)> Shape)
 		const FVector2D O(X0 + (c % CX) * Chunk * Cell, Y0 + (c / CX) * Chunk * Cell); constexpr float Gap = 82;
 		for (float y = Gap / 2; y < Chunk * Cell; y += Gap) for (float x = Gap / 2; x < Chunk * Cell; x += Gap) Clumps[c].Add({FVector2f(float(O.X + x) + R.FRandRange(-34.f, 34.f), float(O.Y + y) + R.FRandRange(-34.f, 34.f)), float(R.FRandRange(0.f, 360.f)), float(R.FRandRange(1.05f, 1.5f))});
 		TArray<FTransform> No; No.Init(FTransform(FQuat::Identity, FVector(O.X, O.Y, -300), FVector::ZeroVector), Clumps[c].Num());
-		for (int32 L = 0; L < 3; ++L) { auto* I = WCA::AddInstanced(this, RootComponent, WCA::Mesh(FString::Printf(TEXT("Pile_L%d"), L)), false, true); I->SetHasPerInstancePrevTransforms(false); I->SetCullDistances(9000, 11000); I->bDisableCollision = true; I->AddInstances(No, false, true, false); Sets.Add(I); }
+		for (int32 L = 0; L < 3; ++L) { auto* I = WCA::AddInstanced(this, RootComponent, WCA::Mesh(FString::Printf(TEXT("Pile_L%d"), L)), false, true); I->SetHasPerInstancePrevTransforms(false); I->SetCullDistances(15000, 18000); I->bDisableCollision = true; I->AddInstances(No, false, true, false); Sets.Add(I); }
 		Redraw(c);
 	}
 }
@@ -63,7 +63,7 @@ double AWCField::Take(int32 x, int32 y, float Most, FCityLot* Out)
 void AWCField::Pour(int32 x, int32 y, float Much) { if (!In(x, y) || Much <= 0) return; const int32 i = y * NX + x; H[i] += Much; Top[i] = FMath::Max(Top[i], H[i]); Touch(x, y); }
 void AWCField::Settle(int32 x0, int32 y0, int32 x1, int32 y1)
 {
-	constexpr float Steep = 150; x0 = FMath::Max(0, x0); y0 = FMath::Max(0, y0); x1 = FMath::Min(NX - 2, x1); y1 = FMath::Min(NY - 2, y1);
+	constexpr float Steep = 115; x0 = FMath::Max(0, x0); y0 = FMath::Max(0, y0); x1 = FMath::Min(NX - 2, x1); y1 = FMath::Min(NY - 2, y1);
 	for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) for (int32 k = 0; k < 2; ++k)
 	{
 		const int32 a = y * NX + x, b = k ? a + NX : a + 1; const float d = H[a] - H[b]; if (FMath::Abs(d) <= Steep) continue; const int32 Hi = d > 0 ? a : b, Lo = d > 0 ? b : a;

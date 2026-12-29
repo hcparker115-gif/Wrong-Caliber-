@@ -10,7 +10,7 @@ class AWCField; class AWCMobs; class AWCFx; class UTextRenderComponent; class UI
 
 // What the base stands on. The first is built; the walker and the street are meant to slot in here with their own numbers and meshes.
 struct FCityChassis { const TCHAR* Name; float HalfL, HalfW, DeckZ, Speed, Turn, Sweep; };
-constexpr FCityChassis kChassis[] = {{TEXT("Breakwater"), 1200, 800, 420, 220, 8, .03f}};
+constexpr FCityChassis kChassis[] = {{TEXT("Breakwater"), 1200, 800, 420, 150, 8, .03f}};
 
 // Where the city is. Local: +X ahead, +Y to the right, Z from the ground.
 struct FCityFrame
@@ -99,5 +99,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltTop;
 	FWCInstPool RoundPool[8]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
-	TArray<TArray<int32>> Ride; TMap<int32, wc::Round> RideR; TArray<int32> TrunkRide[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0; int32 BinShown[8] = {}, BeltVersion = -1; double Acc = 0; float Rumble = 0;
+	TArray<TArray<int32>> Ride; TMap<int32, wc::Round> RideR; TArray<int32> TrunkRide[2], TrunkR[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0; int32 BinShown[8] = {}, BeltVersion = -1; double Acc = 0; float Rumble = 0;
 };
