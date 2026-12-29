@@ -1,0 +1,127 @@
+{
+  "start": [
+    "Welcome to the depot. The previous shift has left you a bucket.",
+    "Your induction will take place as soon as a second employee arrives.",
+    "The pile was counted on delivery. Please initial here to confirm.",
+    "You are now responsible for the contents of the yard.",
+    "The position advertised as indoor has been reclassified."
+  ],
+  "waveStart": [
+    "A queue has formed at the north wall.",
+    "The public entrance remains closed. Please enforce this.",
+    "We are expecting a large number of walk-ins.",
+    "The next group has arrived ahead of its appointment.",
+    "Please suspend all work on the outside of the wall.",
+    "Visitors are approaching across the staff car park.",
+    "The attendance estimate has been revised upwards.",
+    "Please direct all enquiries to the nearest available gun.",
+    "The field is in use again.",
+    "A further delegation is on its way to the depot.",
+    "The approaching group has declined to nominate a spokesperson.",
+    "Receiving hours have been extended without consultation."
+  ],
+  "waveClear": [
+    "There is currently no one waiting.",
+    "The field is clear. Please leave it as you found it.",
+    "That concludes the public portion of the meeting.",
+    "Normal duties may resume for the time being.",
+    "Thank you. We can take the chairs back in.",
+    "The last visitor has been accounted for.",
+    "The queue has been reduced to the agreed length.",
+    "This interval counts towards your break.",
+    "The north wall is available for inspection.",
+    "Today's figures will look considerably better on a smaller chart.",
+    "The group booking has been closed.",
+    "Please use this opportunity to locate your tools."
+  ],
+  "jam": [
+    "A gun has received an item outside its remit.",
+    "Please take a wrench to the affected post.",
+    "An ammunition discrepancy requires a firm tap.",
+    "One of the guns has stopped accepting deliveries.",
+    "Please check the feed before hitting it a second time.",
+    "A round has been referred to you for manual review.",
+    "The obstruction is on the paid side of the wall.",
+    "A gun is awaiting a qualified person with a wrench.",
+    "The correct round is now waiting behind the incorrect round.",
+    "Maintenance has approved the use of reasonable force."
+  ],
+  "breach": [
+    "The public now has access to the yard.",
+    "An entrance has been created without planning consent.",
+    "Please keep the new opening clear of staff.",
+    "The secure area has been reduced.",
+    "Visitors have progressed beyond reception.",
+    "The distinction between inside and outside is under review."
+  ],
+  "lowWall": [
+    "The wall is approaching its minimum permitted thickness.",
+    "Please avoid leaning on the north wall.",
+    "The wall is no longer suitable for the display of notices.",
+    "An urgent repair would still qualify as preventative.",
+    "Daylight is visible from several new positions.",
+    "The wall may soon require its own incident number."
+  ],
+  "idle": [
+    "The suggestion box is emptied annually, from the bottom.",
+    "Please return the bucket with the handle facing up.",
+    "The clock in the break room is for display purposes only.",
+    "A set of keys has been found. Please describe the building they open.",
+    "The minutes of the safety meeting are available to both attendees.",
+    "Staff parking is free on presentation of a valid vehicle.",
+    "The photograph on your pass must reflect your current level of fatigue.",
+    "Please stop leaving the good wrench in the rain.",
+    "The depot map is accurate up to and including the gate.",
+    "Payroll would like to hear from anyone still receiving payroll.",
+    "The annual stocktake has been brought forward by three years.",
+    "The tap marked cold has been correctly labelled.",
+    "Requests for a second bucket must include the first bucket.",
+    "Please remember that the pile is measured from ground level.",
+    "The lost property office has moved. Details would be appreciated."
+  ],
+  "buyUpgrade": [
+    "Your purchase has been approved retrospectively.",
+    "Please retain the packaging for the life of the depot.",
+    "The equipment register has gained a line.",
+    "This item replaces the one we said was adequate.",
+    "The warranty starts on the date of manufacture.",
+    "A small plaque will be fitted at a later date.",
+    "Your request has been removed from the waiting list.",
+    "Please amend your productivity forecast accordingly.",
+    "The training film for this model is still being cast.",
+    "The new equipment is included in your existing duties."
+  ],
+  "manGun": [
+    "The Complaints Department is now staffed.",
+    "You may deal with callers in any order.",
+    "Please keep both feet inside the department.",
+    "The chair has been adjusted for the previous occupant.",
+    "All incoming complaints will be handled locally.",
+    "Please allow the barrel to finish speaking.",
+    "You are authorised to issue a final response.",
+    "The department will close when you stand up."
+  ],
+  "firstHopper": [
+    "The depot has recorded its first withdrawal.",
+    "Please keep the bucket. We have been through this before.",
+    "The pile is now moving at the bottom."
+  ],
+  "firstSorter": [
+    "We can now confirm that the delivery was mixed.",
+    "One category of ammunition has been given its own exit.",
+    "Please note the arrow. It was added after trials."
+  ],
+  "scrap": [
+    "The proceeds have been credited to the yard.",
+    "A small portion of the delivery has been converted into funding.",
+    "Salvage has accepted the item as described.",
+    "The scrap merchant has waived the usual questions.",
+    "Disposal is now one of our better performing departments."
+  ],
+  "win": [
+    "The final visitor has been dealt with. Please bring in the sign.",
+    "The field is empty. The remaining ammunition is due back in its original boxes.",
+    "Your temporary appointment has ended. Thank you for covering the shift.",
+    "The depot is clear to close. Please leave the bucket by the door."
+  ]
+}
