@@ -1,0 +1,45 @@
+// Visitors to a city that will not stay put: they cross the ammunition, climb the stairs or the sides, and head for the control house.
+// Plain arrays, no actor each. Drawn as instances whose walk is played by the material, like the old horde.
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "CityMobs.generated.h"
+class AWCCity; class AWCField; class UInstancedStaticMeshComponent;
+
+struct FCityHit { FVector Point; bool bHead = false, bKilled = false; int32 I = -1; };
+
+UCLASS()
+class AWCMobs : public AActor
+{
+	GENERATED_BODY()
+public:
+	AWCMobs();
+	virtual void BeginPlay() override;
+	void Setup(AWCCity* InCity, AWCField* InField);
+	void Advance(float Dt, double WorldTime);
+	void Draw();
+
+	static constexpr int32 Max = 720, Variants = 4, Each = Max / Variants, GX = 200, GY = 100; static constexpr float Cell = 200, Body = 30;
+	enum EState : uint8 { Free, Walk, Climb, Deck, HitWall, HitHouse, HitPlayer, Thrown, Dying };
+
+	bool Live(int32 i) const { return i >= 0 && i < Max && M[i].S >= Walk && M[i].S <= HitPlayer; } int32 Alive() const { return NumAlive; } int32 Aboard() const { return NumAboard; }
+	FVector Chest(int32 i) const { return M[i].P + FVector(0, 0, 118 * M[i].Scale); } FVector At(int32 i) const { return M[i].P; }
+	int32 Find(const FVector& Eye, float Range, float Seed, TFunctionRef<bool(const FVector&)> Clear) const;
+	int32 HitRay(const FVector& From, const FVector& Dir, int32 MaxHits, float Dmg, TArray<FCityHit>& Out, float Extra); int32 CountRay(const FVector& Eye, const FVector& Dir, float Extra, float Range) const;
+	int32 HitArea(const FVector& At, float Radius, float Dmg, int32 MaxHits); int32 Nearest(const FVector& P, float Radius, const TArray<int32>& Skip) const; bool Damage(int32 i, float Dmg, const FVector& From);
+	void Evict(float Radius);                                     // everyone aboard leaves by air
+	void Forget() { bDeckOld = true; for (auto& m : M) if (m.S == HitWall) { m.S = m.L.Z < 415 ? Climb : Deck; m.Prey = -1; } }        // the deck was rearranged
+
+	bool Spawn(const FVector2D& P, bool bRise, bool bSleep = false); bool SpawnFar(const FVector& Eye, const FVector& Look); void Clear();
+	bool Reach(const FVector2D& P) const { const int32 c = CellAt(P); return c >= 0 && Far[c] < 60000; }
+
+	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
+	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1; bool bPressure = true; int32 Crushed = 0;
+private:
+	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bStairs = false, bSleep = false, bSide = false; };
+	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
+	static int32 CellAt(const FVector2D& P); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
+	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 48, DY = 32;
+	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away;
+	TArray<FTransform> Xf[Variants], Last[Variants]; TArray<float> Custom[Variants]; bool bWas[Variants] = {true, true, true, true};
+};

@@ -28,8 +28,11 @@ City origin = ground under the middle of the hull. Deck walking surface FLAT at 
 ## B. Ammo ground and world
 | Name | What |
 |---|---|
-| Field_556, Field_9mm, Field_12ga, Field_762 | Clumps made exactly like `Pile_L0` in `pile.py`, but one caliber each (about 95%, a few strays). At a glance: 5.56 thin brass with green tips, 9mm short bright brass, 12ga red, 7.62 larger dark brass with blue-ish tips |
-| FieldGround_556, _9mm, _12ga, _762 | 2 m tiling ground textures to match, like `PileGround_L0` (textures only) |
+| Courier_Skiff | OWNER RULE: ammo in the ground is ALWAYS MIXED, never sorted stripes, so no single-caliber field art (the existing Pile_L0/L1/L2 clumps and ground are used). Surplus rounds are sold in bulk to unmanned drone courier skiffs. Flat cargo drone about 6.0 (x) by 3.6 (y) by 1.6, four ducted fan pods at the corners, open cargo cradle in the middle for two bulk bins, skids, scuffed utilitarian freight look, blank company plate. Origin at skid bottom centre. No fans in the pods |
+| Courier_Fan | One rotor, origin at hub, axis Z, sized to fit the pods. List the four pod hub positions in your report |
+| Courier_Skiff_Lens | Its lamps |
+| Courier_Bin | Bulk bin 1.3 x 1.3 x 0.9, open top (inner bed z 0.15, rim z 0.85), origin at base. Fits the cradle |
+| City_Pad | Deck landing pad for the skiff, 6.6 (x) by 4.4 (y), 0.08 thick, worn hazard paint, edge lamps, origin base centre |
 | Fuel_Drum | 0.6 across, 0.9 high, red, origin at base |
 | Fuel_Pump | Roadside pump, 1.9 high, hose, plus `Fuel_Pump_Lens` lamp |
 | Beacon + Beacon_Lens | Survey stake for a moving city: 2.6 high, red and white, folding tripod foot, crossbar 1.6 along Y, arrow plate pointing +X, lamp on top |

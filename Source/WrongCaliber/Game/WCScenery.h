@@ -5,6 +5,8 @@
 #include "WCScenery.generated.h"
 class UInstancedStaticMeshComponent; class USpotLightComponent; class UPointLightComponent; class UStaticMeshComponent;
 
+void WCSky(AActor* Owner);                                     // sun, clouds, fog and exposure, shared by both games
+
 UCLASS()
 class AWCScenery : public AActor
 {

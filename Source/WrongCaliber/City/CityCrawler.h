@@ -1,0 +1,103 @@
+// The moving city: drives itself along the player's beacons, scoops the road, sorts, feeds its guns and sells what is left.
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "City/CityField.h"
+#include "Game/WCAssets.h"
+#include "Game/WCYard.h"
+#include "CityCrawler.generated.h"
+class AWCField; class AWCMobs; class AWCFx; class UTextRenderComponent; class UInstancedStaticMeshComponent; class UStaticMeshComponent;
+
+// What the base stands on. The first is built; the walker and the street are meant to slot in here with their own numbers and meshes.
+struct FCityChassis { const TCHAR* Name; float HalfL, HalfW, DeckZ, Speed, Turn, Sweep; };
+constexpr FCityChassis kChassis[] = {{TEXT("Breakwater"), 1200, 800, 420, 220, 8, .03f}};
+
+// Where the city is. Local: +X ahead, +Y to the right, Z from the ground.
+struct FCityFrame
+{
+	FVector2D P = FVector2D::ZeroVector; float Yaw = 0;
+	FVector Out(const FVector& L) const { const FVector2D Q = CityTurn(FVector2D(L.X, L.Y), Yaw); return FVector(P.X + Q.X, P.Y + Q.Y, L.Z); }
+	FVector In(const FVector& W) const { const FVector2D Q = CityTurn(FVector2D(W.X, W.Y) - P, -Yaw); return FVector(Q.X, Q.Y, W.Z); }
+	FVector DirOut(const FVector& L) const { const FVector2D Q = CityTurn(FVector2D(L.X, L.Y), Yaw); return FVector(Q.X, Q.Y, L.Z); }
+	FVector DirIn(const FVector& W) const { const FVector2D Q = CityTurn(FVector2D(W.X, W.Y), -Yaw); return FVector(Q.X, Q.Y, W.Z); }
+};
+struct FCityStake { FVector2D P; float Yaw = 0; };
+// Moves by distance, not by time, so the preview and the real thing follow the same line at any speed.
+struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
+struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
+
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Count };
+enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
+struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
+extern const FCityThingDef kCityThings[int(ECityThing::Count)];
+
+USTRUCT()
+struct FCityThing
+{
+	GENERATED_BODY()
+	ECityThing Kind = ECityThing::Panel; FVector2D P = FVector2D::ZeroVector; float Yaw = 0; wc::Round R = wc::Round::Count; double N = 0; float HP = 0;
+	ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; UPROPERTY() FWCGunRig Rig; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Heap; int32 HeapN = 0;
+	int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false; int32 Kills = 0;
+	TArray<FVector2D> Belt; float Flow = 0; bool bBelt = false;                 // hoppers: the conveyor from the depot
+	bool Is(ECityThing K) const { return Kind == K; }
+};
+struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
+
+enum class ECityHold : uint8 { None, NoOrder, Waiting, LastBite, Corner, NoFuel, Lockdown };
+enum class ECitySkiff : uint8 { Away, Coming, Loading, Leaving };
+
+UCLASS()
+class AWCCity : public AActor
+{
+	GENERATED_BODY()
+public:
+	AWCCity();
+	void Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Caliber);
+	void Advance(float Dt);
+	const FCityChassis& Body() const { return kChassis[0]; }
+	static constexpr float ShoeX = 1200, ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 10000, FeedReach = 650;
+
+	// ---- driving
+	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
+	const FCityFrame& Frame() const { return Drive.F; }
+	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return Drive.V > 5; }
+	void Preview(const FCityStake* Extra, FCityPreview& Out) const;
+	FVector2D Tail() const { return Route.Num() ? Route.Last().P : Drive.F.P; }
+	double Range() const { return Fuel; } float Thick = 0; bool bInBank = false;
+
+	// ---- stock
+	FCityLot Tray{InPlace, 0.}, Bins{InPlace, 0.}, Seen{InPlace, 0.}; bool Known[wc::kRounds] = {}; double Sorted = 0, Sold = 0, Overboard = 0; double InTray() const { double n = 0; for (double v : Tray) n += v; return n; }
+	double TrayMax() const { return 3000; } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
+	double Money = 150, Xp = 0, MoneyFlash = -10, XpFlash = -10; int32 Kills = 0; int32 Reserve = 400;
+	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R);
+	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
+
+	// ---- the deck
+	UPROPERTY() TArray<FCityThing> Things; int32 Spare[int(ECityThing::Count)] = {}, SpareGun[wc::kRounds] = {}; int32 Triggers[int(ECityTrigger::Count)] = {}, Oddities[int(ECityOddity::Count)] = {};
+	bool CanPut(ECityThing K, const FVector2D& P, float Yaw, int32 Skip = -1, FString* Why = nullptr) const;
+	int32 Put(ECityThing K, const FVector2D& P, float Yaw, wc::Round R = wc::Round::Count); void Move(int32 i, const FVector2D& P, float Yaw); void Pack(int32 i);
+	void MakeParts(FCityThing& T, USceneComponent* Parent, bool bGhost); static void DropParts(FCityThing& T);
+	FCityBlock Foot(const FCityThing& T, float Grow = 0) const { FVector2D H = kCityThings[int(T.Kind)].Half; return {T.P, H + FVector2D(Grow, Grow), T.Yaw, kCityThings[int(T.Kind)].High}; }
+	int32 HopperFor(int32 Gun) const; int32 DryGuns() const; void Fit(int32 Gun, bool bOddity); const TCHAR* TriggerName(ECityTrigger T) const; const TCHAR* OddityName(ECityOddity T) const;
+	int32 HeavyThing() const { for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Heavy)) return i; return -1; }
+	FVector2D BinAt(int32 k) const { return FVector2D(250 - 195, -180 + 90 * k); } static wc::Round BinRound(int32 k);
+	bool ClearShot(const FVector& From, const FVector& To, int32 Skip) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
+	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
+
+	// ---- upgrades
+	int32 Level[6] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank
+	TArray<FCityShopItem> Shop; bool Buy(int32 i); void BuildShop(); void GiveFuel(double N) { Fuel = FMath::Min(FuelMax, Fuel + N); }
+	uint8 Found = 0;                         // salvaged parts brought home at least once
+	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
+	const TArray<FCityBlock>& Walls() const { return Blocks; } FCityBlock HullBlock(const FCityFrame& F, float Grow = 0) const { return {F.P, FVector2D(Body().HalfL + Grow, Body().HalfW + Grow), F.Yaw, Body().DeckZ}; }
+	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> RampPart;
+private:
+	void Roll(float Dt); void Scoop(float Dt); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Lay(int32 Hopper); void Draw(float Dt); void Heaps();
+	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BeltTop;
+	FWCInstPool RoundPool[8]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
+	TArray<TArray<int32>> Ride; TMap<int32, wc::Round> RideR; TArray<int32> TrunkRide[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0; int32 BinShown[8] = {}, BeltVersion = -1; double Acc = 0; float Rumble = 0;
+};

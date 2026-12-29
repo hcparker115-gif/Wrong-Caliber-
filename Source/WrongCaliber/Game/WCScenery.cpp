@@ -31,16 +31,16 @@ template <class T> static T* Comp(AActor* A, TFunctionRef<void(T*)> Set)
 	T* C = NewObject<T>(A); C->SetMobility(EComponentMobility::Movable); C->SetupAttachment(A->GetRootComponent()); Set(C); C->RegisterComponent(); A->AddInstanceComponent(C); return C;
 }
 
-void AWCScenery::Light()
+void WCSky(AActor* Owner)
 {
 	// Just after rain. One low break of warm sun raking across the yard, cool sky everywhere it does not reach.
-	Comp<USkyAtmosphereComponent>(this, [](USkyAtmosphereComponent* C) {});
-	Comp<UDirectionalLightComponent>(this, [](UDirectionalLightComponent* C)
+	Comp<USkyAtmosphereComponent>(Owner, [](USkyAtmosphereComponent* C) {});
+	Comp<UDirectionalLightComponent>(Owner, [](UDirectionalLightComponent* C)
 	{
 		C->SetRelativeRotation(FRotator(-26, 72, 0)); C->SetIntensity(13.f); C->SetLightColor(FLinearColor(1, .89f, .76f)); C->SetAtmosphereSunLight(true);
 		C->LightSourceAngle = 1.1f; C->DynamicShadowDistanceMovableLight = 14000; C->bCastCloudShadows = false; C->SetVolumetricScatteringIntensity(.45f);
 	});
-	Comp<UVolumetricCloudComponent>(this, [](UVolumetricCloudComponent* C)
+	Comp<UVolumetricCloudComponent>(Owner, [](UVolumetricCloudComponent* C)
 	{
 		if (auto* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")))
 		{
@@ -48,12 +48,12 @@ void AWCScenery::Light()
 		}
 		C->SetLayerBottomAltitude(2.2f); C->SetLayerHeight(4.f); C->SetViewSampleCountScale(.5f); C->SetReflectionViewSampleCountScale(.2f); C->SetShadowViewSampleCountScale(.2f);
 	});
-	Comp<USkyLightComponent>(this, [](USkyLightComponent* C) { C->bRealTimeCapture = true; C->SetIntensity(2.1f); C->SetLightColor(FLinearColor(.70f, .86f, 1)); C->SetLowerHemisphereColor(FLinearColor(.022f, .026f, .032f)); });
-	Comp<UExponentialHeightFogComponent>(this, [](UExponentialHeightFogComponent* C)
+	Comp<USkyLightComponent>(Owner, [](USkyLightComponent* C) { C->bRealTimeCapture = true; C->SetIntensity(2.1f); C->SetLightColor(FLinearColor(.70f, .86f, 1)); C->SetLowerHemisphereColor(FLinearColor(.022f, .026f, .032f)); });
+	Comp<UExponentialHeightFogComponent>(Owner, [](UExponentialHeightFogComponent* C)
 	{
 		C->SetFogDensity(.016f); C->SetFogInscatteringColor(FLinearColor(.17f, .21f, .25f)); C->SetFogHeightFalloff(.2f); C->SetStartDistance(2500); C->SetVolumetricFog(true); C->SetVolumetricFogDistance(9000); C->SetVolumetricFogExtinctionScale(.8f);
 	});
-	Comp<UPostProcessComponent>(this, [](UPostProcessComponent* C)
+	Comp<UPostProcessComponent>(Owner, [](UPostProcessComponent* C)
 	{
 		C->bUnbound = true; FPostProcessSettings& S = C->Settings;
 #define WC_PP(Name, Value) S.bOverride_##Name = true; S.Name = Value
@@ -62,6 +62,11 @@ void AWCScenery::Light()
 		WC_PP(ColorContrast, FVector4(1.06, 1.06, 1.06, 1)); WC_PP(ColorGainShadows, FVector4(.90, .99, 1.12, 1)); WC_PP(ColorGainHighlights, FVector4(1.03, 1, .95, 1)); WC_PP(ColorSaturationMidtones, FVector4(1.06, 1.06, 1.06, 1)); WC_PP(AmbientOcclusionIntensity, .7f);
 #undef WC_PP
 	});
+}
+
+void AWCScenery::Light()
+{
+	WCSky(this);
 	// Work lights along the wall, aimed at the field. They are moved to wherever the wall is.
 	for (int32 k = 0; k < 4; ++k)
 	{

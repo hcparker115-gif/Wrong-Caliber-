@@ -1,0 +1,190 @@
+#include "City/CityMode.h"
+#include "City/CityHud.h"
+#include "City/CityMobs.h"
+#include "City/CityPlayer.h"
+#include "Game/WCFx.h"
+#include "WrongCaliber.h"
+#include "Camera/CameraComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMemory.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+using namespace wc;
+
+AWCCityMode::AWCCityMode() { PrimaryActorTick.bCanEverTick = true; DefaultPawnClass = AWCCityPlayer::StaticClass(); }
+AWCCityMode* AWCCityMode::Get(const UObject* W) { return W && W->GetWorld() ? W->GetWorld()->GetAuthGameMode<AWCCityMode>() : nullptr; }
+AWCCityPlayer* AWCCityMode::Player() const { return Cast<AWCCityPlayer>(UGameplayStatics::GetPlayerPawn(this, 0)); }
+const TCHAR* AWCCityMode::HeatName(float H) { return H < 8 ? TEXT("QUIET") : H < 25 ? TEXT("NOTICED") : H < 45 ? TEXT("TALKED ABOUT") : H < 65 ? TEXT("CROWDED") : H < 85 ? TEXT("CONGESTED") : TEXT("STANDING ROOM ONLY"); }
+const TCHAR* AWCCityMode::PartName(int32 k) { static const TCHAR* N[] = {TEXT("Line-up trigger"), TEXT("Two-beat trigger"), TEXT("Arc coil"), TEXT("Long glass")}; return N[FMath::Clamp(k, 0, 3)]; }
+
+void AWCCityMode::BeginPlay()
+{
+	Super::BeginPlay(); const TCHAR* Cmd = FCommandLine::Get(); Rng.Initialize(int32(FDateTime::Now().GetTicks() & 0x7fffffff)); FParse::Value(Cmd, TEXT("wcquit="), QuitAt); FParse::Value(Cmd, TEXT("wctour="), Bot); bPics = FParse::Param(Cmd, TEXT("wcpics")); float Sp = 1; if (FParse::Value(Cmd, TEXT("wcspeed="), Sp)) UGameplayStatics::SetGlobalTimeDilation(this, Sp);
+	GConfig->GetFloat(TEXT("WrongCaliber"), TEXT("Volume"), AWCFx::MasterVolume, GGameUserSettingsIni); if (FParse::Param(Cmd, TEXT("nosound"))) AWCFx::MasterVolume = 0;
+	UWorld* W = GetWorld(); Fx = W->SpawnActor<AWCFx>(); Field = W->SpawnActor<AWCField>(); Land = W->SpawnActor<AWCCityWorld>(); Land->Build(Field); City = W->SpawnActor<AWCCity>(); Mobs = W->SpawnActor<AWCMobs>(); City->Setup(Field, Mobs, Fx, Land->Blocks, 1); Mobs->Setup(City, Field);
+	City->Announce = [this](const FString& A, const FString& B) { Announce(A, B); }; City->Toast = [this](const FString& T) { Toast(T); }; Mobs->OnBite = [this](float D, const FVector& P) { if (auto* Pl = Player()) Pl->Hurt(D, P); };
+	Mobs->OnKill = [this](const FVector&) { ++Kills; City->Money += 3.5; City->MoneyFlash = GetWorld()->GetTimeSeconds(); Fx->PlayUI(TEXT("Money_Tick"), .08f, .5f); };
+	Bars = WCA::AddInstanced(Land, Land->GetRootComponent(), LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), false, false); Bars->SetNumCustomDataFloats(4); Bars->SetHasPerInstancePrevTransforms(false); if (auto* M = WCA::Mat(TEXT("M_Tracer"))) Bars->SetMaterial(0, M);
+	if (GEngine && GEngine->GameViewport && !FParse::Param(Cmd, TEXT("wcnohud"))) { SAssignNew(Hud, SWCCityHud).Game(this); GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10); }
+	int32 Cal = -1; const bool bStraight = FParse::Value(Cmd, TEXT("wccal="), Cal); if (bStraight || Bot) Pick(FMath::Max(0, Cal < 0 ? 1 : Cal)); else OpenPage(UGameplayStatics::HasOption(OptionsString, TEXT("fresh")) ? ECityPage::Pick : ECityPage::Title);
+}
+void AWCCityMode::EndPlay(const EEndPlayReason::Type Why) { if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); Hud.Reset(); Super::EndPlay(Why); }
+
+// ---------------------------------------------------------------- screens
+void AWCCityMode::OpenPage(ECityPage P)
+{
+	if (P == ECityPage::Settings) From = Page; Page = P; const FCityFrame& F = City->Frame();
+	if (P == ECityPage::Title) { CineAt = F.Out(FVector(3300, 1750, 330)); CineLook = FRotator(3, F.Yaw + 206, 0); CineFov = 62; } if (P == ECityPage::Pick) { CineAt = F.Out(FVector(-900, 420, 640)); CineLook = FRotator(-14, F.Yaw - 14, 0); CineFov = 72; } if (P == ECityPage::Report) { CineAt = F.Out(FVector(-3000, 2300, 1100)); CineLook = FRotator(-13, F.Yaw - 38, 0); CineFov = 70; }
+	if (auto* Pl = Player()) { Pl->SetShop(false); Pl->SyncCursor(); } UGameplayStatics::SetGamePaused(this, P == ECityPage::Pause || (P == ECityPage::Settings && From == ECityPage::Pause));
+}
+void AWCCityMode::Resume() { Page = ECityPage::None; UGameplayStatics::SetGamePaused(this, false); if (auto* P = Player()) P->SyncCursor(); }
+void AWCCityMode::Back() { if (Page == ECityPage::Settings) { GConfig->Flush(false, GGameUserSettingsIni); OpenPage(From); } else if (Page == ECityPage::Pause || Page == ECityPage::Report) Resume(); else if (Page == ECityPage::Pick) OpenPage(ECityPage::Title); }
+void AWCCityMode::Restart() { UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true, TEXT("fresh")); }
+void AWCCityMode::ToTitle() { UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this))); }
+void AWCCityMode::Pick(int32 Cal)
+{
+	City->SpareGun[1] = 0; City->Bins[1] = 0; City->Caliber = Cal; City->SpareGun[Cal] = 2; City->Bins[Cal] = 300; Page = ECityPage::None; if (auto* P = Player()) P->Start(); Announce(TEXT("CONTROL HOUSE OPEN"), TEXT("Everything you own is on this deck")); Fx->PlayUI(TEXT("Purchase_Clunk"), .4f);
+	// The ones behind the bank have been there some time.
+	for (int32 i = 0; i < 95; ++i) { const float X = Rng.FRandRange(20600.f, 22900.f), Y = Rng.FRandRange(-2600.f, 2800.f); if (Field->HeightAt(X, Y) < 140) Mobs->Spawn(FVector2D(X, Y), false, true); }
+}
+
+// ---------------------------------------------------------------- the line on the ground
+void AWCCityMode::Draft(const FCityStake* Extra) { WayIn = .06f; City->Preview(Extra, Way); bWay = Way.Line.Num() > 1; WayKey = 1; }
+void AWCCityMode::DrawWay(float Dt)
+{
+	auto* P = Player(); const bool bPlan = P && P->bPlan; const int32 Left = FMath::Max(0, City->Route.Num() - City->Drive.Leg);
+	if ((WayIn -= Dt) <= 0) { if (bPlan) { const FCityStake S = P->Stake; Draft(Left < 4 ? &S : nullptr); } else { City->Preview(nullptr, Way); bWay = Way.Line.Num() > 1 && Left > 0; WayIn = .5f; WayKey = 1; } if (!bPlan) WayIn = .5f; }
+	if (!WayKey) return; WayKey = 0; TArray<FTransform> T; BarData.Reset(); auto Bar = [&](const FVector& A, const FVector& B, float W, const FLinearColor& C, float I) { const FVector D = B - A; if (D.Size() < 2) return; T.Add(FTransform(D.ToOrientationQuat(), (A + B) / 2, FVector(D.Size() / 100, W / 100, W / 250))); BarData.Append({C.R, C.G, C.B, I}); };
+	const FLinearColor Good(1.f, .56f, .12f), Dry(.25f, .5f, 1.f), Bad(1.f, .08f, .03f); auto Up = [&](const FVector& Q) { return FVector(Q.X, Q.Y, Field->HeightAt(Q.X, Q.Y) + 14); };
+	if (bWay) for (int32 i = 1; i < Way.Line.Num(); ++i)
+	{
+		const FCityFrame& A = Way.Line[i - 1]; const FCityFrame& B = Way.Line[i]; const bool bBad = Way.Blocked >= 0 && i >= Way.Blocked - 1, bDry = Way.DryAt >= 0 && i > Way.DryAt; const FLinearColor C = bBad ? Bad : bDry ? Dry : Good; const float I = bPlan ? 5.f : 1.6f;
+		for (float S : {-1.f, 1.f}) for (float e : {-200.f, 200.f}) Bar(Up(A.Out(FVector(1500, S * AWCCity::ShoeY + e, 0))), Up(B.Out(FVector(1500, S * AWCCity::ShoeY + e, 0))), bPlan ? 16 : 7, C, I);      // what the shoes will take
+		if (bPlan && i % 6 == 0) for (float S : {-1.f, 1.f}) Bar(Up(B.Out(FVector(0, S * 800, 0))), Up(B.Out(FVector(260, S * 800, 0))), 12, C, I * .5f);
+	}
+	if (bWay && bPlan) { const FCityFrame& E = Way.Line.Last(); const FVector Q[] = {FVector(-1200, -800, 0), FVector(1200, -800, 0), FVector(1650, 0, 0), FVector(1200, 800, 0), FVector(-1200, 800, 0)}; for (int32 k = 0; k < 5; ++k) { const FVector a = E.Out(Q[k]), b = E.Out(Q[(k + 1) % 5]); for (int32 s = 0; s < 6; ++s) Bar(Up(FMath::Lerp(a, b, s / 6.f)), Up(FMath::Lerp(a, b, (s + 1) / 6.f)), 22, Way.Blocked >= 0 ? Bad : Way.bDry ? Dry : Good, 6); } }
+	Bars->ClearInstances(); if (T.Num()) { Bars->AddInstances(T, false, true, false); for (int32 i = 0; i < T.Num(); ++i) Bars->SetCustomData(i, MakeArrayView(&BarData[i * 4], 4), false); Bars->MarkRenderStateDirty(); }
+	const int32 Key = City->Route.Num() * 10 + City->Drive.Leg; if (Key != StakesShown) { StakesShown = Key; for (auto& C : StakeParts) if (C) C->DestroyComponent(); StakeParts.Reset(); for (int32 i = City->Drive.Leg; i < City->Route.Num(); ++i) { const FCityStake& S = City->Route[i]; const FTransform At(FRotator(0, S.Yaw, 0), FVector(S.P, Field->HeightAt(S.P.X, S.P.Y) - 8), FVector(1.6f)); for (auto* N : {TEXT("Beacon"), TEXT("Beacon_Lens")}) if (WCA::Mesh(N)) StakeParts.Add(WCA::AddMesh(Land, Land->GetRootComponent(), N, At)); } }
+}
+
+// ---------------------------------------------------------------- salvage
+int32 AWCCityMode::LootNear(const FVector& P, float R) const { int32 B = -1; double Bd = R; for (int32 i = 0; i < Land->Loot.Num(); ++i) if (!Land->Loot[i].bGone) if (const double d = FVector::Dist2D(P, Land->Loot[i].P); d < Bd) { Bd = d; B = i; } return B; }
+void AWCCityMode::TakeLoot(int32 i) { auto& K = Land->Loot[i]; K.bGone = true; for (auto& C : K.Parts) if (C) C->SetVisibility(false, true); Fx->PlayUI(TEXT("Unlock_Chime"), .3f); Toast(K.Kind ? FString::Printf(TEXT("%s. Get it home to use it."), PartName(K.Kind - 1)) : FString(TEXT("One drum of fuel. Get it home."))); }
+void AWCCityMode::GiveBack(const TArray<int32>& Kinds, const FVector& P)
+{
+	for (int32 k : Kinds) for (auto& K : Land->Loot) if (K.bGone && K.Kind == k) { K.bGone = false; const FVector2D Q = FVector2D(P) + CityTurn(FVector2D(160, 0), Rng.FRandRange(0.f, 360.f)); K.P = FVector(Q, Field->HeightAt(Q.X, Q.Y)); for (auto& C : K.Parts) if (C) { C->SetWorldLocation(K.P - FVector(0, 0, 9)); C->SetVisibility(true, true); } break; }
+	Toast(TEXT("Whatever you were carrying is still out there"));
+}
+void AWCCityMode::Bring(const TArray<int32>& Kinds)
+{
+	for (int32 k : Kinds)
+	{
+		if (k == 0) { City->GiveFuel(AWCCity::FuelLeg); Announce(TEXT("ONE MORE LEG"), TEXT("A hundred metres of further decisions")); continue; } const int32 q = k - 1; City->Found |= 1 << q; if (q < 2) ++City->Triggers[q + 1]; else ++City->Oddities[q - 1]; Announce(FString(PartName(q)).ToUpper(), q < 2 ? TEXT("Look at a turret and press T to fit it") : TEXT("Look at a turret and press G to fit it"));
+	}
+	if (Kinds.Num()) Fx->PlayUI(TEXT("Unlock_Chime"), .5f);
+}
+void AWCCityMode::AtPump(float Dt)
+{
+	auto* P = Player(); if (!P || bWon || Page != ECityPage::None) return; const FVector A = AWCCityWorld::Pump(); const double Dc = FVector::Dist2D(FVector(City->Frame().P, 0), A); if (Dc > 2600) { PumpT = 0; return; }
+	if (City->Moving() && Dc > 1600) return; const double D = FVector::Dist2D(P->Feet(), A); if (D > 1900) return; P->Prompt = PumpT > 0 ? FString::Printf(TEXT("Pumping  %d%%"), int32(PumpT / 5 * 100)) : FString(TEXT("[Hold E] Run the hose to the pump")); P->PromptColor = FLinearColor(.86f, .82f, .72f);
+	auto* PC = UGameplayStatics::GetPlayerController(this, 0); if (P->Ghost.Contains(EKeys::E) || (PC && PC->IsInputKeyDown(EKeys::E))) PumpT += Dt; else PumpT = FMath::Max(0.f, PumpT - Dt * 2);
+	if (PumpT > 5) { bWon = true; City->Fuel = City->FuelMax; Fx->PlayUI(TEXT("Unlock_Chime"), .6f); OpenPage(ECityPage::Report); }
+}
+
+// ---------------------------------------------------------------- what to do next
+void AWCCityMode::Guide()
+{
+	Goal.Reset(); bGoalMark = false; auto* P = Player(); if (!P || Page != ECityPage::None) return; AWCCity* C = City; auto Mark = [&](const FVector& At) { GoalAt = At; bGoalMark = !P->bPlan && !P->bBuild; }; auto OnDeck = [&](ECityThing K, float Z) { for (auto& T : C->Things) if (T.Is(K)) return C->Frame().Out(FVector(T.P, C->Body().DeckZ + Z)); return C->Frame().Out(FVector(0, 0, 600)); };
+	int32 Guns = 0, Hop = 0; for (auto& T : C->Things) { Guns += T.Is(ECityThing::Gun); Hop += T.Is(ECityThing::Hopper); } const bool bRoute = C->Route.Num() > C->Drive.Leg; const double X = C->Frame().P.X;
+	if (P->Where == ECityWhere::Cart && !P->bDocked) { if (P->Cargo.Num()) { Goal = P->Drums() ? TEXT("Get the drum home. It is one more leg.") : TEXT("Get the parts home"); Mark(C->Frame().Out(FVector(-100, 1240, 150))); } else { Goal = TEXT("Find fuel and parts. Lamps mark both."); int32 B = -1; double Bd = 1e9; for (int32 i = 0; i < Land->Loot.Num(); ++i) if (!Land->Loot[i].bGone && Mobs->Reach(FVector2D(Land->Loot[i].P))) if (const double d = FVector::Dist2D(P->CartP, Land->Loot[i].P); d < Bd) { Bd = d; B = i; } if (B >= 0) Mark(Land->Loot[B].P + FVector(0, 0, 170)); } return; }
+	if (P->Where == ECityWhere::Ground) { Goal = TEXT("Back aboard by the stern stairs, or hold R and be winched"); Mark(C->Frame().Out(FVector(-1640, 0, 120))); return; }
+	if (!Guns && C->SpareGun[C->Caliber]) { Goal = TEXT("Stand your two turrets on the deck  [B]"); return; } if (!Hop && C->Spare[int(ECityThing::Hopper)]) { Goal = TEXT("Place the hopper within six metres of them  [B]"); return; }
+	if (C->Hold == ECityHold::LastBite) { Goal = TEXT("Guns set? Then break through  [F]"); return; } if (C->Spare[int(ECityThing::Heavy)]) { Goal = TEXT("Place the water-cooled gun  [B]"); return; }
+	if (C->Hold == ECityHold::NoFuel || C->Fuel < 1500) { Goal = P->bDocked ? TEXT("Low on fuel. Take the cart out and find a drum.") : TEXT("Find a drum of fuel"); Mark(C->Frame().Out(FVector(-100, 520, 480))); return; }
+	if (FVector2D::Distance(C->Frame().P, FVector2D(AWCCityWorld::Pump())) < 2600 && !bWon) { Goal = TEXT("Stand near the pump side and hold E"); Mark(AWCCityWorld::Pump() + FVector(0, 0, 330)); return; }
+	if (!bRoute) { Goal = X < 2000 ? TEXT("Plan the road ahead  [Q]. The city eats whatever it drives over.") : bWon ? TEXT("Go anywhere you like  [Q]") : TEXT("Plan the next stretch  [Q]"); return; } if (!C->bGo) { Goal = TEXT("Roll out  [F]"); return; }
+	if (C->DryGuns() > 0) { Goal = TEXT("A turret is empty. Carry it a bucket from the bins, or give it a hopper."); Mark(OnDeck(ECityThing::Depot, 270)); return; } if (C->InTray() > C->TrayMax() * .6) { Goal = C->bShoesUp ? TEXT("The tray is full and the scoops are up. Hold E at the tray to help sort.") : TEXT("The tray is filling. Hold E there to help sort."); Mark(C->Frame().Out(FVector(410, 0, 560))); return; }
+	if (!bWon) { Goal = X < 13500 ? TEXT("There is a pump beyond the bank at the end of this street") : C->bInBank ? TEXT("Eating through the bank") : TEXT("Reach the pump"); Mark(AWCCityWorld::Pump() + FVector(0, 0, 500)); }
+}
+
+void AWCCityMode::Tick(float Dt)
+{
+	Super::Tick(Dt); if (!City || !City->Things.Num()) return; const float Real = float(FApp::GetDeltaTime()); BannerAge += Real; ToastAge += Real; auto* P = Player(); const FVector Eye = P && P->GetController() ? P->Camera->GetComponentLocation() : City->Frame().Out(FVector(0, 0, 600));
+	const int32 N = FMath::Clamp(FMath::CeilToInt32(Dt / .05f), 1, 8); const float H = Dt / N; const double Clock = GetWorld()->GetTimeSeconds() - Dt; const bool bLive = Page == ECityPage::None || Page == ECityPage::Report;
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (!bLive) { City->Advance(1e-4f); break; } Played += H; Mobs->Advance(H, Clock + H * (i + 1)); City->Advance(H);
+		// The louder it has been, the more there are. Standing still for a long time counts as loud too.
+		Mobs->Tough = 1 + float(FMath::Min(1.2, Played / 1500)); const float Press = City->Lock > 0 || Played < 22 || Page != ECityPage::None ? 0 : .10f + FMath::Pow(City->Heat / 100, 1.15f) * 1.5f + FMath::Min(.45f, float(Played) / 1800); SpawnAcc += Press * H; const int32 Cap = 26 + int32(City->Heat * 3.4f);
+		while (SpawnAcc >= 1) { SpawnAcc -= 1; int32 Awake = Mobs->Alive(); if (Awake < Cap + 95) Mobs->SpawnFar(Eye, P ? P->Camera->GetForwardVector() : FVector::ForwardVector); }
+	}
+	if (bLive) AtPump(Dt); Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Guide(); if (Bot) Tour(Dt); Shots(Real);
+}
+
+// ---------------------------------------------------------------- unattended checks
+void AWCCityMode::Snap(const FString& N) { if (!bPics) return; FString Set = TEXT("city"); FParse::Value(FCommandLine::Get(), TEXT("wcset="), Set); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Shots2") / Set / N + TEXT(".png"), true, false); }
+void AWCCityMode::Shots(float Real)
+{
+	PerfT += Real; PerfWorst = FMath::Max(PerfWorst, double(Real)); ++PerfN; if ((PerfIn -= Real) <= 0)
+	{
+		PerfIn = 10; double W = 0; const double Sp = City->Surplus(&W); int32 G = 0, Kl = 0; for (auto& T : City->Things) if (T.Is(ECityThing::Gun)) { ++G; Kl += T.Kills; }
+		UE_LOG(LogWC, Display, TEXT("PERF %.1f fps avg, worst %.1f ms, mem %.0f MB | t %.1f min x %.0f y %.0f v %.0f hold %d fuel %.0f tray %.0f sorted %.0f sold %.0f spare %.0f($%.0f) money %.0f xp %.0f heat %.0f alive %d aboard %d kills %d (guns %d by %d, crushed %d) dry %d house %.0f hp %.0f over %.0f"), PerfN / PerfT, PerfWorst * 1000, FPlatformMemory::GetStats().UsedPhysical / 1048576., Played / 60, City->Frame().P.X, City->Frame().P.Y, City->Drive.V, int32(City->Hold), City->Fuel, City->InTray(), City->Sorted, City->Sold, Sp, W, City->Money, City->Xp, City->Heat, Mobs->Alive(), Mobs->Aboard(), Kills, Kl, G, Mobs->Crushed, City->DryGuns(), City->HouseHP, Player() ? Player()->HP : 0, City->Overboard);
+		PerfT = 0; PerfN = 0; PerfWorst = 0;
+	}
+	if (QuitAt > 0 && (QuitAt -= Real) <= 0) { QuitAt = 0; UE_LOG(LogWC, Display, TEXT("WC RUN COMPLETE")); FPlatformMisc::RequestExit(false); }
+}
+
+void AWCCityMode::Tour(float Dt)
+{
+	// Plays the whole demo with the player's own keys where it can: build, plan, roll, sort, fetch fuel, break the bank, reach the pump.
+	auto* P = Player(); if (!P || !P->GetController()) return; TourT += Dt; if (StepWas != Step) { StepWas = Step; StepT = 0; } StepT += Dt; P->Ghost.Reset(); AWCCity* C = City; const FCityFrame& F = C->Frame(); auto Once = [&](float a) { return StepT >= a && StepT - Dt < a; };
+	auto Next = [&](const TCHAR* W, bool bOk) { Snap(FString::Printf(TEXT("%02d"), Step)); UE_LOG(LogWC, Display, TEXT("TOUR %02d %s %s (%.1f s) x %.0f y %.0f goal '%s' prompt '%s'"), Step, bOk ? TEXT("ok  ") : TEXT("FAIL"), W, StepT, F.P.X, F.P.Y, *Goal, *P->Prompt); ++Step; }; auto Tap = [&](const FKey& K) { P->GhostTap.Add(K); };
+	auto Face = [&](const FVector& W) { const FRotator R = (W - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }; auto Local = [&](float x, float y, float z) { return F.Out(FVector(x, y, z)); };
+	auto GoTo = [&](const FVector2D& L, float Near) { const FVector2D D = L - FVector2D(P->L); if (D.Size() < Near) return true; P->Look(F.Yaw + float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))), 0); P->Ghost.Add(EKeys::W); return false; };
+	auto PutThing = [&](ECityThing K, Round R, const FVector2D& L, float Yaw) { if (!P->bBuild) P->SetBuild(true); P->ListKit(); for (int32 i = 0; i < P->Kit.Num(); ++i) if (P->Kit[i].Kind == K && P->Kit[i].R == R) { P->Slot = i; FString Why; P->PutAt = L; P->Turn = Yaw; P->Held = -1; P->bPutOk = C->CanPut(K, L, Yaw, -1, &Why); const bool b = P->Place(); if (!b) UE_LOG(LogWC, Display, TEXT("TOUR could not place: %s"), *Why); return b; } return false; };
+	auto Stake = [&](double X, double Y, float Yaw) { const FCityStake S{FVector2D(X, Y), Yaw}; FCityPreview V; C->Preview(&S, V); const bool b = V.Blocked < 0 && C->AddStake(S); UE_LOG(LogWC, Display, TEXT("TOUR beacon %.0f %.0f %s length %.0f rounds %.0f heavy %.0f dry %d"), X, Y, b ? TEXT("ok") : TEXT("BLOCKED"), V.Length, V.Rounds, V.Heavy, V.bDry); return b; };
+	static const float Fast = Bot >= 2 ? 1.f : 0.f; const Round Cal = Round(C->Caliber); static int32 Leg = 0; static TArray<FVector> Path;
+	// Anyone would pull the trigger if bitten.
+	switch (Step)
+	{
+	case -1: if (TourT > 3) Step = 0; break;
+	case 0: Face(Local(0, 0, 500)); if (StepT > 2) Next(TEXT("on deck"), P->Where == ECityWhere::Aboard && P->L.Z > 415); break;
+	case 1: if (Once(.2f)) { P->Look(F.Yaw + 180, -14); P->SetBuild(true); } if (StepT > 1.5f) Next(TEXT("build view"), P->bBuild); break;
+	case 2: { bool b = PutThing(ECityThing::Gun, Cal, {-975, 500}, 180); b &= PutThing(ECityThing::Gun, Cal, {-975, -300}, 180); b &= PutThing(ECityThing::Hopper, Round::Count, {-900, 175}, 180); b &= PutThing(ECityThing::Panel, Round::Count, {-1170, 350}, 180); b &= PutThing(ECityThing::Panel, Round::Count, {-1170, -350}, 180); P->SetBuild(false); Next(TEXT("guns, hopper and armour placed"), b); break; }
+	case 3: Face(Local(-900, 100, 480)); if (StepT > 5) { bool bBelt = false; for (auto& T : C->Things) bBelt |= T.Is(ECityThing::Hopper) && T.bBelt && T.N > 50; Next(TEXT("belt reached the hopper"), bBelt); } break;
+	case 4: if (Once(.2f)) P->SetPlan(true); if (Once(.4f)) { P->PlanAt = FVector2D(5200, -300); P->PlanYaw = 0; } if (StepT > 2.2f) { const bool b = P->bStakeOk; Tap(EKeys::LeftMouseButton); Next(TEXT("first beacon"), b); } break;
+	case 5: if (Once(.3f)) { Stake(10500, 300, 0); Stake(14800, 0, 0); } if (StepT > 1.2f) { P->SetPlan(false); Next(TEXT("route laid"), C->Route.Num() == 3); } break;
+	case 6: Tap(EKeys::F); Next(TEXT("rolling"), true); break;
+	case 7: if (P->bPlan) P->SetPlan(false); if (GoTo({520, -300}, 60)) Face(Local(410, -40, 490)); if (StepT > 9) Next(TEXT("under way"), C->bGo && C->Drive.V > 100); break;
+	case 8: if (GoTo({560, -60}, 70) || StepT > 6) { Face(Local(410, 0, 490)); P->Ghost.Add(EKeys::E); } if (StepT > 14) Next(TEXT("hand sorting"), C->bHandSort); break;
+	case 9: bCam = true; CineAt = F.Out(FVector(3000, -2100, 420)); CineLook = FRotator(-1, F.Yaw + 145, 0); if (StepT > 6) Next(TEXT("seen from the street"), true); break;
+	case 10: CineAt = F.Out(FVector(-3300, 1900, 900)); CineLook = FRotator(-12, F.Yaw - 32, 0); if (StepT > 6) Next(TEXT("seen from behind"), true); break;
+	case 11: bCam = false; if (GoTo({-600, 60}, 60)) P->Look(F.Yaw + 180, -8); if (StepT > 12) Next(TEXT("watching the stern"), true); break;
+	case 12: if (C->bGo && StepT < 60) break; Next(TEXT("reached the end of the street"), F.P.X > 14000); break;
+	case 13: if (!P->bPlan && P->Where == ECityWhere::Aboard && GoTo({-20, 480}, 90)) { P->Look(F.Yaw + 120, -40); if (StepT > 2) { P->Board(); Next(TEXT("in the cart"), P->Where == ECityWhere::Cart); Leg = 0; Path = {FVector(15800, 5200, 0), FVector(15800, 6900, 0)}; } } if (StepT > 15) { P->Board(); Next(TEXT("in the cart, the hard way"), false); Leg = 0; Path = {FVector(15800, 5200, 0), FVector(15800, 6900, 0)}; } break;
+	case 14: case 15:
+	{
+		// Driving: steer at the next point, brake near the drum, take it, come back to the ramp.
+		if (P->bDocked) { P->Ghost.Add(EKeys::W); if (Step == 15 && P->Cargo.IsEmpty() && P->Dock <= 0) { P->Ghost.Reset(); Tap(EKeys::E); Next(TEXT("drum delivered"), C->Fuel > 5000); } else if (Step == 15) P->Ghost.Reset(); break; }
+		const FVector To = Leg < Path.Num() ? Path[Leg] : F.Out(FVector(-100, Leg == Path.Num() ? 2600 : 1240, 0)); const FVector D = To - P->CartP; const float E = FRotator::NormalizeAxis(float(D.Rotation().Yaw) - P->CartYaw); if (E > 5) P->Ghost.Add(EKeys::D); if (E < -5) P->Ghost.Add(EKeys::A); const float Want = FMath::Abs(E) > 50 ? 260 : D.Size2D() < 900 ? 330 : 800; if (P->CartV < Want) P->Ghost.Add(EKeys::W); else if (P->CartV > Want + 120) P->Ghost.Add(EKeys::S);
+		if (Once(4)) Snap(TEXT("cart")); if (Step == 14 && P->Near >= 0 && Land->Loot[P->Near].Kind == 0) { Tap(EKeys::E); if (P->Drums()) { Next(TEXT("drum aboard"), true); Path = {FVector(15800, 5200, 0)}; Leg = 0; break; } } if (Leg < Path.Num() + 1 && D.Size2D() < 420 && Leg + 1 < Path.Num() + (Step == 15 ? 2 : 0)) ++Leg; if (StepT > 70) { UE_LOG(LogWC, Display, TEXT("TOUR cart stuck at %s"), *P->CartP.ToCompactString()); P->Home(false); C->GiveFuel(AWCCity::FuelLeg); Step = 15; Next(TEXT("cart trip"), false); } break;
+	}
+	case 16: if (Once(.5f)) { PutThing(ECityThing::Panel, Round::Count, {1160, 450}, 0); PutThing(ECityThing::Panel, Round::Count, {1160, -450}, 0); P->SetBuild(false); Stake(20600, 0, 0); C->bGo = true; } if (C->Spare[int(ECityThing::Heavy)]) { const bool b = PutThing(ECityThing::Heavy, Round::Count, {600, 600}, 0) || PutThing(ECityThing::Heavy, Round::Count, {-400, 650}, 0); P->SetBuild(false); Next(TEXT("found 7.62 and placed the old gun"), b); } if (StepT > 120) Next(TEXT("7.62 in the bank"), false); break;
+	case 17: if (C->Hold == ECityHold::LastBite) { Next(TEXT("held at the last bite"), true); break; } if (StepT > 160) Next(TEXT("last bite"), C->bBiteOk); if (Once(6)) { bCam = true; } CineAt = F.Out(FVector(2700, -300, 900)); CineLook = FRotator(-13, F.Yaw + 168, 0); if (Once(9)) Snap(TEXT("bank")); if (Once(13)) bCam = false; break;
+	case 18: bCam = false; if (const int32 h = C->HeavyThing(); h >= 0 && P->Where == ECityWhere::Aboard) { P->Where = ECityWhere::Gun; P->Look(F.Yaw, -4); } if (Once(3)) Tap(EKeys::F); if (StepT > 3) { const int32 t = Mobs->Find(P->Camera->GetComponentLocation(), 7000, 0, [&](const FVector& Q) { return C->ClearShot(P->Camera->GetComponentLocation(), Q, C->HeavyThing()); }); if (t >= 0) { Face(Mobs->Chest(t)); P->Ghost.Add(EKeys::LeftMouseButton); } } if (Once(16)) Snap(TEXT("breach")); if (StepT > 45) Next(TEXT("through the bank, on the gun"), !C->bInBank); break;
+	case 19: P->Where = ECityWhere::Aboard; if (Once(.5f)) { if (C->Route.Num() <= C->Drive.Leg) Stake(24000, -100, 0); else { Stake(24000, -100, 0); } C->bGo = true; } if (Once(5)) C->CallSkiff(); if (Once(15)) Snap(TEXT("courier")); if (C->Fuel < 800) C->GiveFuel(AWCCity::FuelLeg); if (C->Route.Num() <= C->Drive.Leg && StepT > 20) Next(TEXT("beside the pump"), F.P.X > 23000); if (StepT > 130) Next(TEXT("beside the pump"), false); break;
+	case 20: P->Ghost.Add(EKeys::E); GoTo({500, 700}, 80); P->Ghost.Add(EKeys::E); if (bWon) { Next(TEXT("report"), Page == ECityPage::Report); } if (StepT > 25) Next(TEXT("pump"), false); break;
+	case 21: if (StepT > 2) Next(TEXT("finished"), bWon); break;
+	default: break;
+	}
+}

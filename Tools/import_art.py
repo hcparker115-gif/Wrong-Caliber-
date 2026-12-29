@@ -282,7 +282,7 @@ float3 tex = lerp(C, C2, .4); float l = dot(tex, float3(.3, .5, .2)); tex = lerp
         done(m, 'M_Pile')
 
 
-GLOW = {'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7)}
+GLOW = {'Beacon_Lens': ((1, .35, .08), 14), 'Courier_Skiff_Lens': ((1, .8, .5), 9), 'Fuel_Pump_Lens': ((1, .5, .15), 10), 'Parts_Crate_Lens': ((.35, .8, 1), 12), 'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7)}
 
 
 def parent_of(base): return 'M_Glow' if base in GLOW else 'M_Grass' if base.startswith('Grass_') else 'M_BeltTop' if base.endswith('_Surface') else 'M_WC'

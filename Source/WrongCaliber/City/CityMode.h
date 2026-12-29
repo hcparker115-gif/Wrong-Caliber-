@@ -1,0 +1,44 @@
+// The moving-city game: owns the world, the city, the visitors, the screens and what to do next.
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "City/CityField.h"
+#include "City/CityCrawler.h"
+#include "CityMode.generated.h"
+class AWCMobs; class AWCFx; class AWCCityPlayer; class SWCCityHud; class UInstancedStaticMeshComponent;
+
+enum class ECityPage : uint8 { None, Title, Pick, Pause, Settings, Report };
+// Something worth driving out for. Kind 0: fuel drum. 1 and up: gun part number Kind - 1.
+USTRUCT()
+struct FCityLoot { GENERATED_BODY() FVector P = FVector::ZeroVector; int32 Kind = 0; bool bGone = false; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; };
+
+UCLASS()
+class AWCCityWorld : public AActor
+{
+	GENERATED_BODY()
+public:
+	AWCCityWorld() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
+	void Build(AWCField* Field); static float Shape(float X, float Y);
+	TArray<FCityBlock> Blocks; UPROPERTY() TArray<FCityLoot> Loot; static FVector Pump() { return FVector(24500, 1250, 0); } static FVector2D BankAt() { return FVector2D(17000, 0); }
+};
+
+UCLASS()
+class AWCCityMode : public AGameModeBase
+{
+	GENERATED_BODY()
+public:
+	AWCCityMode(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; virtual void EndPlay(const EEndPlayReason::Type Why) override; static AWCCityMode* Get(const UObject* W);
+	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; UPROPERTY() TObjectPtr<AWCCityWorld> Land;
+
+	ECityPage Page = ECityPage::Title; int32 PickHover = 1; void OpenPage(ECityPage P); void Back(); void Resume(); void Pick(int32 Cal); void Restart(); void ToTitle(); bool CineOn() const { return Page == ECityPage::Title || Page == ECityPage::Pick || Page == ECityPage::Report || bCam || (Page == ECityPage::Settings && From == ECityPage::Title); } bool Held() const { return Page != ECityPage::None && Page != ECityPage::Report; }
+	FVector CineAt = FVector::ZeroVector; FRotator CineLook = FRotator::ZeroRotator; float CineFov = 70; bool bCam = false;
+	void Toast(const FString& T) { ToastText = T; ToastAge = 0; } void Announce(const FString& A, const FString& B) { Banner = A; BannerNote = B; BannerAge = 0; }
+	FString ToastText, Banner, BannerNote, Goal; float ToastAge = 99, BannerAge = 99; FVector GoalAt = FVector::ZeroVector; bool bGoalMark = false; bool bWon = false; double Played = 0; int32 Kills = 0, Warned = 0;
+	FCityPreview Way; bool bWay = false; void Draft(const FCityStake* Extra);       // the line drawn on the ground
+	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0;
+	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
+private:
+	void Guide(); void DrawWay(float Dt); void Shots(float Real); void Tour(float Dt); void Snap(const FString& N);
+	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;
+};

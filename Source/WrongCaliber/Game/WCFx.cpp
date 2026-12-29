@@ -66,9 +66,9 @@ void AWCFx::Explosion(const FVector& At, float Size)
 	for (int32 i = 0; i < 12; ++i) Puff(At + FMath::VRand() * Size * .3f, FMath::VRand() * Size * .7f + FVector(0, 0, Size * .9f), Size * FMath::FRandRange(.35f, .8f), FMath::FRandRange(1.f, 2.2f), FLinearColor(.07f, .06f, .055f, .8f));
 	NextLight = (NextLight + 1) % Lights.Num(); Lights[NextLight]->SetWorldLocation(At + FVector(0, 0, 120)); Lights[NextLight]->SetIntensity(26000); LightLeft[NextLight] = .09f;
 }
-void AWCFx::Casing(wc::Round R, const FVector& At, const FVector& Vel)
+void AWCFx::Casing(wc::Round R, const FVector& At, const FVector& Vel, float Floor)
 {
-	if (Cases.Num() < 260) Cases.Add({R, At, Vel, 0, FRotator(FMath::FRand() * 360, FMath::FRand() * 360, 0), FRotator(FMath::FRandRange(-900.f, 900.f), FMath::FRandRange(-900.f, 900.f), 0)});
+	if (Cases.Num() < 260) Cases.Add({R, At, Vel, 0, FRotator(FMath::FRand() * 360, FMath::FRand() * 360, 0), FRotator(FMath::FRandRange(-900.f, 900.f), FMath::FRandRange(-900.f, 900.f), 0), -1, Floor});
 }
 
 void AWCFx::Advance(float Dt)
@@ -112,7 +112,7 @@ void AWCFx::Advance(float Dt)
 	for (int32 i = Cases.Num() - 1; i >= 0; --i)
 	{
 		FCase& C = Cases[i]; C.T += Dt; if (C.T > 6) { Cases.RemoveAtSwap(i, EAllowShrinking::No); continue; }
-		const float Ground = C.P.X > -165 && C.P.X < -30 ? 162 : 2;
+		const float Ground = C.Floor >= 0 ? C.Floor + 2 : C.P.X > -165 && C.P.X < -30 ? 162 : 2;
 		if (C.P.Z > Ground || C.V.Z > 0)
 		{
 			C.V.Z -= 980 * Dt; C.P += C.V * Dt; C.Rot += C.Spin * Dt;

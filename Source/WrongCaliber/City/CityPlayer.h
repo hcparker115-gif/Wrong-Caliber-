@@ -1,0 +1,44 @@
+// One person looking after a city: on foot, in the cart, behind the old water-cooled gun, planning the route or rearranging the deck.
+// Moves by its own arithmetic so walking about on something that is itself driving stays perfectly still underfoot.
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "City/CityCrawler.h"
+#include "CityPlayer.generated.h"
+class UCameraComponent; class AWCCityMode; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UInstancedStaticMeshComponent;
+
+enum class ECityWhere : uint8 { Ground, Aboard, Cart, Gun };
+struct FCityPick { ECityThing Kind = ECityThing::Count; wc::Round R = wc::Round::Count; int32 N = 0; };
+
+UCLASS()
+class AWCCityPlayer : public APawn
+{
+	GENERATED_BODY()
+public:
+	AWCCityPlayer(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; void SyncCursor(); void Start();
+	ECityWhere Where = ECityWhere::Aboard; FVector P = FVector::ZeroVector, L = FVector::ZeroVector; float VZ = 0; bool bAir = false; float HP = 100, HurtAt = -100, Fade = 0; FVector HurtFrom = FVector::ZeroVector;
+	FVector Feet() const; float Yaw() const; void Look(float YawDeg, float PitchDeg); void Hurt(float D, const FVector& From); void Home(bool bKnocked);
+	FString Prompt, Note; FLinearColor PromptColor = FLinearColor::White; TSet<FKey> Ghost, GhostTap; bool bShop = false, bHush = false; void SetShop(bool b);
+
+	// ---- hand weapon
+	int32 Mag = 0, Pocket = 0; float Reload = 0, HitMark = 0, KillMark = 0, Spread = 0, Heat = 0; bool bHot = false; const wc::HandDef& Hand() const; int32 PocketMax() const { return Hand().magazine * 6; } wc::Round Mine() const; void Refill();
+	wc::Round Box = wc::Round::Count; int32 BoxN = 0;                        // what is being carried across the deck
+
+	// ---- the cart
+	bool bDocked = true; float Dock = 0, CartV = 0, CartYaw = 0, Steer = 0; FVector CartP = FVector::ZeroVector; TArray<int32> Cargo; int32 Rounds = 0; void Board(); int32 Near = -1; int32 Drums() const { int32 n = 0; for (int32 k : Cargo) n += k == 0; return n; }
+
+	// ---- planning the route
+	bool bPlan = false; FVector2D PlanAt = FVector2D::ZeroVector; float PlanYaw = 0, PlanHigh = 3600; bool bStakeOk = false; FCityStake Stake; void SetPlan(bool b);
+
+	// ---- rearranging the deck
+	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
+	int32 LookAt = -1;                                                        // the thing under the crosshair
+	UPROPERTY() TObjectPtr<UCameraComponent> Camera; bool Aiming() const { return Aim > .5f; }
+private:
+	bool Down(const FKey& K) const; bool Pressed(const FKey& K) const; void Walk(float Dt); void Drive(float Dt); void Gunner(float Dt); void Plan(float Dt); void Build(float Dt); void Use(float Dt); void Shoot(float Dt); bool FireHand(const FVector& Dir); void ShowHands(float Dt); void BuildHand(); void ShowBox(); void ShowCart(float Dt); void SetGhost(); int32 Aimed(float Far, FVector* At = nullptr) const; float FloorAt(const FVector& Q) const; bool Hits(const FVector2D& Q, float Z) const; void Collect(float Dt);
+	AWCCityMode* GM = nullptr; FRandomStream Rng; float Cool = 0, Aim = 0, Kick = 0, Slide = 0, Bob = 0, StepDist = 0, GunBusy = 0, GunUp = 1, Winch = 0, WantFov = 85, CartRoll = 0, CartPitch = 0, Spin = 0, SinceShot = 9, LoadT = 0, BoxUp = 0, RampT = 1, Act = 0; FVector2D Sway = FVector2D::ZeroVector; float LastYaw = 0; bool bLow = false; FVector DockFrom = FVector::ZeroVector; float DockYaw = 0;
+	UPROPERTY() TObjectPtr<USceneComponent> HandNode; UPROPERTY() TObjectPtr<USceneComponent> HandSlide; UPROPERTY() TObjectPtr<USceneComponent> HandMag; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HandParts; int32 HandShown = -1;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Pail; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> PailSets; int32 PailShown = -1;
+	UPROPERTY() TObjectPtr<AActor> CartActor; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels; UPROPERTY() TObjectPtr<UStaticMeshComponent> SteerPart; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CargoParts;
+	UPROPERTY() FCityThing GhostT; UPROPERTY() TObjectPtr<USceneComponent> GhostRoot; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMat; int32 GhostKey = -1;
+};
