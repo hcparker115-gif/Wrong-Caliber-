@@ -1,8 +1,6 @@
-# sheet.py out.jpg cols width files...: contact sheet of screenshots
+# sheet.py <shot set> <name> ...: six or so screenshots on one sheet, Saved/sheet.png
 import sys
 from PIL import Image
-o,c,w,f=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4:]
-im=[Image.open(x).convert('RGB') for x in f]; im=[i.resize((w,i.height*w//i.width)) for i in im]; h=im[0].height; r=-(-len(im)//c)
-S=Image.new('RGB',(c*w,r*h))
-for k,i in enumerate(im): S.paste(i,((k%c)*w,(k//c)*h))
-S.save(o,quality=88)
+d='Saved/Shots2/'+sys.argv[1]+'/'; n=sys.argv[2:]; o=Image.new('RGB',(1920,540*((len(n)+1)//2)))
+for i,x in enumerate(n): o.paste(Image.open(d+x+'.png').convert('RGB').resize((960,540)),(i%2*960,i//2*540))
+o.save('Saved/sheet.png')

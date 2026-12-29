@@ -1,10 +1,22 @@
-# Shipments: how the ship advances (draft, 2026-12-29)
+# Shipments: how the ship advances (2026-12-29)
 
 User, word for word: "size upgrades come in order but all the others should be like in satisfactory how you load up the ship to advance tech."
 
 **User's decisions:** size upgrades (6 The splice, 11 Outriggers, 16 Something from the middle) come in a fixed order. Every other phase is unlocked by loading a ship with goods, Satisfactory style, in the player's own order.
 
-Everything below is Claude's proposal, not yet confirmed.
+**Go-ahead (user, 2026-12-29):** "yes that gets added into the plan ... go ahead update it all and start the next phase". Building phases 1 to 5 has started. A packaged demo goes out at every milestone.
+
+The rest is Claude's proposal, built on that go-ahead and open to change after each demo.
+
+## Autopilot, earned through shipments (in the plan, approved)
+The wheel works from the first minute. The autopilot starts simple and gets better with orders:
+| Step | What it does |
+|---|---|
+| Start | Follows the beacons, stops at trouble |
+| Order: Second opinion | Steers round buildings by itself |
+| Order: Taste | Slows down over good ammunition, hurries over junk |
+
+Driving by hand is always slightly faster than any autopilot.
 
 ## Two kinds of shipment
 - **Orders** unlock one part each. Any open order in the current act can be chosen first. Loading several at once is allowed.

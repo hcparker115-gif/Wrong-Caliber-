@@ -57,6 +57,7 @@ void AWCMobs::DeckMap()
 	{
 		const FCityBlock Me{FVector2D((c % DX + .5) * 50 - 1200, (c / DX + .5) * 50 - 800), FVector2D(22, 22), 0};
 		for (int32 i = 0; i < City->Things.Num(); ++i) { const FCityThing& T = City->Things[i]; if (T.Is(ECityThing::Pad)) continue; const bool b = CityOverlap(Me, City->Foot(T, 4)); if (T.Is(ECityThing::House)) { if (!b && CityOverlap(Me, City->Foot(T, 55))) { DeckFar[c] = 0; Q.HeapPush({0, c}); } if (b) Bad[c] = 1; } else if (b) { if (T.Is(ECityThing::Panel)) DeckWall[c] = int16(i); else Bad[c] = 1; } }
+		for (auto& X : City->Fixed) if (CityOverlap(Me, X)) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 	}
 	while (Q.Num())
 	{
@@ -133,7 +134,7 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	else if (FMath::Abs(L.X) < 2300 && FMath::Abs(L.Y) < 1900)
 	{
 		// Close enough to pick a way up.
-		const FVector2D A(L); if (m.Go.IsZero()) m.Go = m.bStairs || FMath::Abs(L.Y) < 500 ? FVector(-1690, (m.Phase - .5) * 100, 1) : FVector(FMath::Clamp(L.X + (m.Phase - .5) * 700, -1050., 850.), L.Y > 0 ? 862 : -862, 1);
+		const FVector2D A(L); if (m.Go.IsZero()) m.Go = m.bStairs || (L.X < -1200 && FMath::Abs(L.Y) < 700) ? FVector(-1230 - City->StairRun(), Ship::StairY + (m.Phase - .5) * City->StairHalf(), 1) : FVector(FMath::Clamp(L.X + (m.Phase - .5) * 700, -1050., 850.), L.Y > 0 ? 862 : -862, 1);
 		const FVector2D G(m.Go), D = Route(A, G) - A; if (FVector2D::Distance(A, G) < 55 && City->Lock <= 0) { m.S = Climb; m.L = FVector(G, m.P.Z); m.Prey = -1; m.Since = float(Now); return; } Want = CityTurn(D.GetSafeNormal(), F.Yaw);
 	}
 	else
@@ -160,7 +161,7 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 		{
 			// The stairs. Nobody can put a wall here, which cuts both ways.
 			for (const FMob& o : M) if (&o != &m && o.S == Climb && o.L.X > m.L.X && o.L.X < m.L.X + 55 && FMath::Abs(o.L.Y - m.L.Y) < 45) return;
-			m.L.X += FMath::Min(m.Speed, 190.f) * .82f * Dt; m.L.Z = FMath::Max(m.L.Z, FMath::Lerp(35., double(DZ), FMath::Clamp((m.L.X + 1660) / 460, 0., 1.))); Turn(FVector2D(1, 0)); if (m.L.X > -1240) { m.L.X = -1185; m.L.Z = DZ; m.S = Deck; }
+			m.L.X += FMath::Min(m.Speed, 190.f) * .82f * Dt; m.L.Z = FMath::Max(m.L.Z, City->StairZ(m.L.X)); Turn(FVector2D(1, 0)); if (m.L.X > -1240) { m.L.X = -1185; m.L.Z = DZ; m.S = Deck; }
 		}
 		else
 		{
@@ -174,7 +175,7 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 		const FVector2D P(m.L), Pl(F.In(PlayerAt)); const double Dp = FVector2D::Distance(P, Pl); FVector2D D = FVector2D::ZeroVector;
 		if (PlayerWhere == 2 && Dp < 85) { m.S = HitPlayer; m.Next = float(Now) + .4f; return; }
 		const int32 x = FMath::Clamp(int32((P.X + 1200) / 50), 0, DX - 1), y = FMath::Clamp(int32((P.Y + 800) / 50), 0, DY - 1), c = y * DX + x;
-		if (PlayerWhere == 2 && Dp < 700) { const FVector2D Mid = P + (Pl - P).GetSafeNormal() * 60; bool bOk = true; for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({Mid, FVector2D(26, 26), 0}, City->Foot(T))) bOk = false; if (bOk) D = (Pl - P).GetSafeNormal(); }
+		if (PlayerWhere == 2 && Dp < 700) { const FVector2D Mid = P + (Pl - P).GetSafeNormal() * 60; bool bOk = true; for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({Mid, FVector2D(26, 26), 0}, City->Foot(T))) bOk = false; for (auto& X : City->Fixed) if (CityOverlap({Mid, FVector2D(24, 24), 0}, X)) bOk = false; if (bOk) D = (Pl - P).GetSafeNormal(); }
 		if (D.IsZero())
 		{
 			if (DeckFar[c] <= 0) { m.S = HitHouse; m.Next = float(Now) + .6f; return; } float Bd = DeckFar[c]; int32 B = -1; for (int32 b = -1; b < 2; ++b) for (int32 a = -1; a < 2; ++a) { const int32 X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= DX || Y >= DY) continue; const int32 n = Y * DX + X; if (DeckFar[n] < Bd) { Bd = DeckFar[n]; B = n; } }
@@ -197,7 +198,7 @@ void AWCMobs::Crowd(float Dt)
 	{
 		FMob& m = M[i]; if (!Live(i) || m.S == Climb || m.bSleep) continue; FVector2D Push = FVector2D::ZeroVector; for (int32 b = -1; b < 2; ++b) for (int32 a = -1; a < 2; ++a) for (int32 j = Head[Key(m.P + FVector(a * 90, b * 90, 0))]; j >= 0; j = Next[j]) { if (j == i || FMath::Abs(M[j].P.Z - m.P.Z) > 150) continue; const FVector2D D(m.P - M[j].P); const double d = D.Size(); if (d < 58) Push += d > .5 ? D / d * (58 - d) : FVector2D(m.Phase - .5, .5 - M[j].Phase) * 20; }
 		if (Push.IsNearlyZero()) continue; Push = Push.GetClampedToMaxSize(30) * FMath::Min(1.f, Dt * 7); if (m.S == Walk || (m.S == HitPlayer && m.L.IsZero())) { const FVector2D Q = FVector2D(m.P) + Push; const int32 q = CellAt(Q); if (q >= 0 && !Shut[q]) m.P += FVector(Push, 0); }
-		else if (m.S == Deck || m.S == HitPlayer) { const FVector2D L = FVector2D(m.L) + CityTurn(Push, -F.Yaw); bool bOk = FMath::Abs(L.X) < 1180 && FMath::Abs(L.Y) < 775; for (auto& T : City->Things) if (bOk && !T.Is(ECityThing::Pad) && CityOverlap({L, FVector2D(20, 20), 0}, City->Foot(T))) bOk = false; if (bOk) m.L = FVector(L, m.L.Z); }
+		else if (m.S == Deck || m.S == HitPlayer) { const FVector2D L = FVector2D(m.L) + CityTurn(Push, -F.Yaw); bool bOk = FMath::Abs(L.X) < 1180 && FMath::Abs(L.Y) < 775; for (auto& T : City->Things) if (bOk && !T.Is(ECityThing::Pad) && CityOverlap({L, FVector2D(20, 20), 0}, City->Foot(T))) bOk = false; for (auto& X : City->Fixed) if (CityOverlap({L, FVector2D(18, 18), 0}, X)) bOk = false; if (bOk) m.L = FVector(L, m.L.Z); }
 	}
 }
 
