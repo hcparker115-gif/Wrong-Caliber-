@@ -156,7 +156,7 @@ def hull():
             plate(x,y,4.214,1.53,.824,'iron',.014)
             plate(x,y,4.224,1.436,.736,'patina',.013)
             for t in S:
-                plate(x+.562*t,y,4.229,.065,.229,'black',.01)
+                plate(x+.562*t,y,4.229,.065,.229,'black',.01,.003)
                 for u in S:pin((x+.658*t,y+u*.303,4.227),'Z',.017)
             for i in range(6):plate(x+(i-2.5)*.133,y,4.231,.065,.491,'slate',.01,0)
         for x in (-9.34,9.34):

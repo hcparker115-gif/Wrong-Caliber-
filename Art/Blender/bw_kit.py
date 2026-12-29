@@ -115,6 +115,7 @@ def pack_asset(name,make,limit,size):
     bmesh.ops.triangulate(bm,faces=list(bm.faces));bm.to_mesh(a.data);bm.free();a.data.update()
     bpy.context.view_layer.update()
     if rebuild:assert proc.wait()==0
+    assert all(p.area>0 for p in a.data.polygons),name+' has a collapsed face'
     io.stats(a,limit);io.apply_maps(a,name);w.export(a);io.check(a,limit)
 def run_batch(table):
     args=sys.argv[sys.argv.index('--')+2:];pick=[x for x in args if not x.startswith('--')]

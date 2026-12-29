@@ -1,4 +1,5 @@
 #include "City/CityHud.h"
+#include "City/CityMenu.h"
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
 #include "City/CityPlayer.h"
@@ -40,11 +41,8 @@ using namespace CityUi;
 AWCCityPlayer* SWCCityHud::Player() const { return GM.IsValid() ? GM->Player() : nullptr; }
 void SWCCityHud::Construct(const FArguments& A)
 {
-	GM = A._Game; SetVisibility(EVisibility::SelfHitTestInvisible); auto On = [this](ECityPage P) { return [this, P] { return GM.IsValid() && GM->Page == P ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; }; }; auto Wrap = [](TSharedRef<SWidget> W) { return SNew(SDPIScaler).DPIScale(1.22f)[W]; };
-	ChildSlot[SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill)[SNew(SBox).Visibility_Lambda(On(ECityPage::Title))[Wrap(TitlePanel())]] + SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)[SNew(SBox).Visibility_Lambda(On(ECityPage::Pick))[Wrap(PickPanel())]]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).Visibility_Lambda([this] { auto* P = Player(); return P && GM->Page == ECityPage::None && P->bShop ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })[Wrap(ShopPanel())]]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill)[SNew(SBox).Visibility_Lambda(On(ECityPage::Pause))[Wrap(PausePanel())]] + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Fill)[SNew(SBox).Visibility_Lambda(On(ECityPage::Settings))[Wrap(SettingsPanel())]] + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill)[SNew(SBox).Visibility_Lambda(On(ECityPage::Report))[Wrap(ReportPanel())]]];
+	GM = A._Game; SetVisibility(EVisibility::SelfHitTestInvisible);
+	ChildSlot[SNew(SWCCityMenu).Game(GM)];
 }
 TSharedRef<SWidget> SWCCityHud::Button(TFunction<FString()> Text, TFunction<void()> Do, TFunction<bool()> Can, float Width, TFunction<FString()> Sub)
 {

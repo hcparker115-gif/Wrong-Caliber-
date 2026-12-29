@@ -101,6 +101,7 @@ public:
 	TArray<FCityShopItem> Shop; bool Buy(int32 i); void BuildShop(); void GiveFuel(double N) { Fuel = FMath::Min(FuelMax, Fuel + N); }
 	uint8 Found = 0;                         // salvaged parts brought home at least once
 	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; TFunction<void(int32)> OnCrush; static constexpr float Crushable = 300; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
+	FVector LinkAt(int32 i) const { return LinkT.IsValidIndex(i) ? Frame().Out(LinkT[i].GetLocation()) : FVector::ZeroVector; }
 	TArray<FCityBlock> Fixed;                // parts of the ship itself that stand on deck: intakes. Local
 	const TArray<FCityBlock>& Walls() const { return Blocks; } FCityBlock HullBlock(const FCityFrame& F, float Grow = 0) const { return {F.P, FVector2D(Body().HalfL + Grow, Body().HalfW + Grow), F.Yaw, Body().DeckZ}; }
 	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;

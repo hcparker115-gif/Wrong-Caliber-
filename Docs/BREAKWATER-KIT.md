@@ -64,6 +64,16 @@ Hull 90k triangles, 4K texture set allowed. Bogie 25k. Wheels 6k. Link 700. Belt
 ## Batches
 When a batch is exported and checked, add a line here so the code side can import it.
 
+- **A READY** — 16 FBXs including PadArm and both intake surfaces, four maps each. Round trips, budgets, 5-phase walk/garage, moving track coverage and 15 assembled views checked. See Art/Renders/BW_A-sheet.jpg.
+
+- **B READY** — 22 FBXs and four maps per mesh. 54 ring joins, player line, incline, U distances, budgets and round trips passed. Picker label and ports checked in BW_B-detail-line.jpg. See Art/Renders/BW_B-sheet.jpg.
+
+- **C READY** — 6 FBXs and four maps per mesh. Dock 300 × 120, crate 90 × 90 × 70, PartBox 160 × 110 × 100. Round trips, budgets, mounted freight, walk and garage checked. See Art/Renders/BW_C-sheet.jpg and BW_C-detail-ship.jpg.
+
+- **D READY** — 11 FBXs and four maps per mesh. Round trips, budgets, all five assembled phases, 66 cm stair/ramp clearance, walk, garage, track and ring passed. See Art/Renders/BW_D-sheet.jpg. Art/Concepts/Breakwater20/breakwater-kit.blend frames 1–5 and BW-kit-inventory.csv cover all 55 meshes.
+
+- **A hull refresh** — reimport SM_BW_Hull if already imported. Re-exported after the D review to remove 256 collapsed bevel triangles on recessed hatch handles. Same 49,382 triangles, bounds, pivots and maps. All 55 binary FBXs now pass face-area, count, bounds, finite-array and UV checks.
+
 ## Changes
 - 2026-12-29 Claude, before batch A: courier pad moved out over the stern, new piece BW_PadArm, BW_Station top at 155 (was 100), stair runs fixed (320 and 596). Rails must leave the pad edge open (Y -330 to +330 at the stern) as well as the stair.
 
@@ -87,3 +97,9 @@ When a batch is exported and checked, add a line here so the code side can impor
 ```
 
 - Art B placement, UE cm. EdgeTurn turns RIGHT (+Y). Both player turns start at (0,0,44) relative to entry pivot, end at (50,±50,44), right positive. BeltUp entry (0,0,44), exit (200,0,144). BeltEnd is a 50 long end roller centred on the last half cell. Chute halves centred at +25 and L−25 along the axis, both yaw forward. Picker shares Belt100 origin, head pivot at (0,0,101), travel down 15, lens at (0,0,126), nameplate centres (0,±48,106). Feed_Window uses Feed origin, open inspection channel X 105..149.
+
+- Art C mounting, UE cm. Dock footprint 300 X by 120 Y, pivot floor centre. Crates sit on dock local (−100/0/+100,0,8). Dock_Lever hinge at (0,+55,96), rotate around Y. Crate pivot bottom centre, Crate_Lid at rear hinge (0,−43,70), extends +Y when closed. Board pivot at foot centre, reads from +X, face centre (9,0,151), 180 along Y × 110 tall. PartBox pivot bottom centre. Review layout on City_Pad uses Z 428.
+
+- Art D, UE cm. Ramp_4 and Stair_4 use A pivots. Stair_Gate hinges at (-1200,+356,420), yaw 0 closed (+Y), −90 open along +X. Both Ploughs city origin, yaw 0. Reverse_Lamp and its Lens share deck mount (−948,±751,420), yaw 0. Tub pivot (±1159,±759,420), +X points diagonally outboard. Raised platform clears the continuous Rails_4. EmpWater Mount/Yoke Z +116 relative to tub, Gun/Belt/Barrel +211. Down_Base pivot (±700,±800,420), +X outboard. Down_Yoke yaw pivot relative to base (+102,0,−73), Down_Gun pitch pivot relative to yoke (0,0,−52). Bore along local −Z, muzzle (0,0,−128).
+
+- FBX hand-off notes. All nine moving surfaces use 100 cm per U and V 0..1. Each intake is 1314.879 cm along the sampled tread. EdgeTurn is 78.540 cm, BeltUp 223.607 cm. The scene's optional “Player layout” collection is an example, no fixed plant aft of the depot. The hatch has an open shaft with the ladder nested in its top 42 cm. Deployment and collision are not authored on this static hull.
