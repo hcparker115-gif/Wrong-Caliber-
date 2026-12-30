@@ -90,13 +90,13 @@ void FCityCrane::Crushed(int32 b) { for (auto& F : Finds) if (F.Block == b && F.
 void FCityCrane::Hook(int32 i)
 {
 	FCityFind& F = Finds[i]; const FCityFrame& Fr = City->Frame(); if (F.S == FCityFind::Aboard) { for (int32 k = 0; k < City->Things.Num(); ++k) if (City->Things[k].Find == i) { F.P = Fr.Out(FVector(City->Things[k].P, City->Body().DeckZ)); F.Yaw = City->Things[k].Yaw + Fr.Yaw; City->Drop(k); break; } }
-	else if (F.Kind <= ECityThing::Signal && F.P.Z < 1) City->Pit(FVector2D(F.P), F.Yaw);
+	else if (F.Kind <= ECityThing::Pawn && F.P.Z < 1) City->Pit(FVector2D(F.P), F.Yaw);
 	F.S = FCityFind::Hooked; Wall(i); for (auto* C : {F.Part, F.Lens}) if (C) C->SetVisibility(true, true); Load = i; LoadYaw = Norm(F.Yaw - Fr.Yaw); const FVector T = Tip(); Slack = FMath::Clamp(float(T.Z - F.P.Z - Half(i).Z), 4.f, Sling); V = FVector::ZeroVector; Blend = Fr.In(F.P) - FVector(T.X, T.Y, Bottom()); BlendYaw = 0; ++Lifted; City->FxPlay(TEXT("Purchase_Clunk"), Fr.Out(T), .9f); City->FxDust(F.P, 160); City->Noise(6);
 }
 bool FCityCrane::CanSet(FVector2D* At, float* Yaw)
 {
 	// Over the deck it settles square to the ship on a quarter-metre rhythm, like everything else here.
-	const FVector T = Tip(); const float R = 90 * FMath::RoundToFloat(LoadYaw / 90), Yw = Norm(FMath::Abs(Norm(LoadYaw - R)) < 14 ? R : 15 * FMath::RoundToFloat(LoadYaw / 15)); FVector2D P(FMath::RoundToDouble(T.X / 25) * 25, FMath::RoundToDouble(T.Y / 25) * 25); if (Liftable(Finds[Load].Kind) && Finds[Load].Kind <= ECityThing::Signal) for (auto& Q : City->Plots) if (FVector2D::Distance(Q.P, FVector2D(T)) < 70) P = Q.P; if (At) *At = P; if (Yaw) *Yaw = Yw; Why.Reset(); return City->CanPut(Finds[Load].Kind, P, Yw, -1, &Why);
+	const FVector T = Tip(); const float R = 90 * FMath::RoundToFloat(LoadYaw / 90), Yw = Norm(FMath::Abs(Norm(LoadYaw - R)) < 14 ? R : 15 * FMath::RoundToFloat(LoadYaw / 15)); FVector2D P(FMath::RoundToDouble(T.X / 25) * 25, FMath::RoundToDouble(T.Y / 25) * 25); if (Liftable(Finds[Load].Kind) && Finds[Load].Kind <= ECityThing::Pawn) for (auto& Q : City->Plots) if (FVector2D::Distance(Q.P, FVector2D(T)) < 70) P = Q.P; if (At) *At = P; if (Yaw) *Yaw = Yw; Why.Reset(); return City->CanPut(Finds[Load].Kind, P, Yw, -1, &Why);
 }
 bool FCityCrane::Act()
 {

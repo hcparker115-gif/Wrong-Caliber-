@@ -18,8 +18,8 @@ class AWCCityWorld : public AActor
 	GENERATED_BODY()
 public:
 	AWCCityWorld() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
-	void Build(AWCField* Field); static float Shape(float X, float Y);
-	TArray<FCityBlock> Blocks; UPROPERTY() TArray<TObjectPtr<USceneComponent>> BlockParts; void Crush(int32 i) { if (BlockParts.IsValidIndex(i) && BlockParts[i]) { BlockParts[i]->SetMobility(EComponentMobility::Movable); BlockParts[i]->SetRelativeScale3D(FVector(1.06f, 1.12f, .14f)); } } TArray<FCityFind> Finds; UPROPERTY() TArray<FCityLoot> Loot; static FVector Pump() { return FVector(24500, 1250, 0); } static FVector2D BankAt() { return FVector2D(17000, 0); }
+	void Build(AWCField* Field, int32 Town = 0); void Leave(const TArray<FCityFind>& Had, const USceneComponent* Keep); static float Shape(float X, float Y); static float Shape2(float X, float Y);
+	TArray<FCityBlock> Blocks; UPROPERTY() TArray<TObjectPtr<USceneComponent>> BlockParts; void Crush(int32 i) { if (BlockParts.IsValidIndex(i) && BlockParts[i]) { BlockParts[i]->SetMobility(EComponentMobility::Movable); BlockParts[i]->SetRelativeScale3D(FVector(1.06f, 1.12f, .14f)); } } TArray<FCityFind> Finds; UPROPERTY() TArray<FCityLoot> Loot; static FVector Pump() { return AWCField::Town ? FVector(28200, 2500, 0) : FVector(24500, 1250, 0); } static constexpr double TownEnd = 28000; TSet<USceneComponent*> Always; static FVector2D BankAt() { return FVector2D(17000, 0); }
 };
 
 UCLASS()
@@ -35,10 +35,10 @@ public:
 	void Toast(const FString& T) { ToastText = T; ToastAge = 0; } void Announce(const FString& A, const FString& B) { Banner = A; BannerNote = B; BannerAge = 0; }
 	FString ToastText, Banner, BannerNote, Goal; float ToastAge = 99, BannerAge = 99; FVector GoalAt = FVector::ZeroVector; bool bGoalMark = false; bool bWon = false; double Played = 0; int32 Kills = 0, Warned = 0;
 	FCityPreview Way; bool bWay = false; void Draft(const FCityStake* Extra);       // the line drawn on the ground
-	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0;
+	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0; void Border(float Dt); void Cross(); float Leaving = 0; bool bTold = false;
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
-	void Guide(); void DrawWay(float Dt); void Shots(float Real); void Clicks(float Real); void Wheel(float Real); void Legs(float Real); void Belts(float Real); void Freight(float Real); void Corners(float Real); void Spliced(float Real); void Skipped(float Real); void Lanes(float Real); void Fences(float Real); void Twins(float Real); void Savings(float Real); void Salvage(float Real); void Widened(float Real); void Tour(float Dt); void Snap(const FString& N);
+	void Guide(); void DrawWay(float Dt); void Shots(float Real); void Clicks(float Real); void Wheel(float Real); void Legs(float Real); void Belts(float Real); void Freight(float Real); void Corners(float Real); void Spliced(float Real); void Skipped(float Real); void Lanes(float Real); void Fences(float Real); void Twins(float Real); void Savings(float Real); void Salvage(float Real); void Widened(float Real); void Towns(float Real); void Tour(float Dt); void Snap(const FString& N);
 	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;
 };

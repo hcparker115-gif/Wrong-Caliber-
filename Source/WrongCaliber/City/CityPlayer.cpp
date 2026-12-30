@@ -208,6 +208,9 @@ void AWCCityPlayer::Use(float Dt)
 	case ECityThing::Kiosk: Say(FString::Printf(TEXT("Newsagent's. The courier reads the magazines, so everything sells for %d%% more%s"), C->Bolted(T.P) ? 15 : 10, C->Bolted(T.P) ? TEXT(". Bolted to its plot") : TEXT(""))); break;
 	case ECityThing::Gunsmith: { int32 n = 0; for (auto& G : C->Things) n += G.Is(ECityThing::Gun) && FVector2D::Distance(G.P, T.P) < AWCCity::SmithR; Say(FString::Printf(TEXT("Gunsmith's. Turrets within nine metres fire %s faster. That is %d of them."), C->Bolted(T.P) ? TEXT("over a third") : TEXT("a quarter"), n)); break; }
 	case ECityThing::Signal: Say(FString::Printf(TEXT("Signal cabin. Every turret sees %s further"), C->Bolted(T.P) ? TEXT("almost a third") : TEXT("a fifth"))); break;
+	case ECityThing::Chemist: Say(FString::Printf(TEXT("Chemist's. You heal %s while aboard, even while being bitten. One bottle left"), C->Bolted(T.P) ? TEXT("twice as fast") : TEXT("much faster"))); break;
+	case ECityThing::Welder: Say(FString::Printf(TEXT("Welder's. Armour panels mend %s as fast. The NO is just the sign"), C->Bolted(T.P) ? TEXT("five and a half times") : TEXT("four times"))); break;
+	case ECityThing::Pawn: Say(FString::Printf(TEXT("Pawnbroker's. Every visitor is worth %d%% more. Teeth, mostly"), C->Bolted(T.P) ? 75 : 50)); break;
 	case ECityThing::Wreck: case ECityThing::Bus:
 	{
 		const bool bBus = T.Is(ECityThing::Bus); if (bHold) Break += Dt; else Break = 0; const float Need = bBus ? 5 : 2.5f; Say(Break > 0 ? FString::Printf(TEXT("Breaking it up  %d%%"), int32(Break / Need * 100)) : bBus ? FString(TEXT("[Hold E] Break up the bus: three crates of parts, three armour panels, $280")) : FString(TEXT("[Hold E] Break it up: a crate of parts, an armour panel, $90")));
@@ -384,7 +387,7 @@ void AWCCityPlayer::Tick(float Dt)
 			AWCCity* C = GM->City; if (Where == ECityWhere::Helm && C->bHand && C->Hold != ECityHold::LastBite) { if (C->Route.IsValidIndex(C->Drive.Leg)) { C->bHand = false; C->bGo = true; GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .4f); } else GM->Toast(TEXT("No beacons to follow. Plan a route first  [Q]")); } else C->ToggleGo();
 		}
 		if (Pressed(EKeys::C) && !GM->City->CallSkiff()) GM->Toast(GM->City->Skiff != ECitySkiff::Away ? TEXT("The courier is already on its way") : TEXT("Nothing spare to sell yet")); }
-	HitMark = FMath::Max(0.f, HitMark - Dt); KillMark = FMath::Max(0.f, KillMark - Dt); Cool = FMath::Max(Cool - Dt, -Dt); Spread = FMath::Max(0.f, Spread - Dt * 1.6f); GunBusy = FMath::Max(0.f, GunBusy - Dt); Fade = FMath::Max(0.f, Fade - Dt * 1.3f); Act = FMath::Max(0.f, Act - Dt); if (GetWorld()->GetTimeSeconds() - HurtAt > 5) HP = FMath::Min(100.f, HP + 9 * Dt);
+	HitMark = FMath::Max(0.f, HitMark - Dt); KillMark = FMath::Max(0.f, KillMark - Dt); Cool = FMath::Max(Cool - Dt, -Dt); Spread = FMath::Max(0.f, Spread - Dt * 1.6f); GunBusy = FMath::Max(0.f, GunBusy - Dt); Fade = FMath::Max(0.f, Fade - Dt * 1.3f); Act = FMath::Max(0.f, Act - Dt); if (GetWorld()->GetTimeSeconds() - HurtAt > 5) HP = FMath::Min(100.f, HP + 9 * Dt); if (Rides()) HP = FMath::Min(100.f, HP + 6 * GM->City->Perk(ECityThing::Chemist) * Dt);
 	// The view turns with whatever you are standing on.
 	const float Base = Where == ECityWhere::Cart ? CartYaw : Where == ECityWhere::Ground ? LastYaw : F.Yaw; float MX = 0, MY = 0; if (PC)
 	{

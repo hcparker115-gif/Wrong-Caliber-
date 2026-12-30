@@ -105,10 +105,13 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - Dropped or swung loads kill. Three small buildings: newsagent's (everything sells for 10% more), gunsmith's (turrets within 9 m fire 25% faster), signal cabin (turrets see 20% further). Wrecks break up on deck for parts, armour panels and money. They can be lifted again and moved; build mode leaves them alone.
 - Checks: -wccrane, -wcfrom=10 -wcskip. Skip-ahead start: -wcfrom=10, with two shops and a car beside the ship.
 
-## Milestone 11: Outriggers (in progress)
+## Milestone 11: Outriggers and the Boulevard
 - Orders OUTRIGGERS 1 OF 2 and 2 OF 2 after FINDERS, KEEPERS. `Ship::Tier` 0, 1, 2. `Ship::Fit(tier)` sets the numbers, `Ship::Moved()` says where a spot on the old deck went. Belt grid 48 x 31, the same everywhere.
 - The third hull is not cut: X above 100 goes 600 forward, below -1150 goes 600 back, the old outer walk goes 600 out. Belts are filled in, a belt that would run into a crane leg is led round it (`FCityLine::Skirt`).
 - Twelve plots. A shop set down within 70 cm of a plot centre snaps to it and works half as hard again.
 - Mesh names carry `SM_`. Comparing without it meant no old hull was ever removed before 38dd9f6. `AWCCity::Pieces()` counts parts by name for the tests.
 - Tests: `-wcwide`, `-wcfrom=11 -wcskip`, and `-wcfence` now covers all three hulls.
-- Still to do: the second district (Docs/RING2-KIT.md).
+- **The Boulevard.** With outriggers, driving under the east overpass (ship centre past X 28000) fades to a new district. `AWCField::Town` is 0 or 1. The same 400 x 200 m field is refilled, everything in `AWCCityWorld` except sky and horizon is rebuilt, and whatever is on board stays (`Leave`, `Build`, `AWCCity::Enter`, `AWCCityMode::Cross`). Bearings shift with it, so the lines still meet at the source.
+- Road 80 m, ammunition about twice as deep with heavier layers nearer the top, two barricades, more visitors. Shops not taken from the first street turn up again here, so nothing is lost by leaving early. One way for now.
+- Chemist heals while aboard, Welder mends panels, Pawnbroker pays more per kill. Plots add half as much again.
+- Tests: `-wctown`, `-wcfrom=12 -wcskip`.

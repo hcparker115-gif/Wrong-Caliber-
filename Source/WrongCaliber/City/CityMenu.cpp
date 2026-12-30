@@ -467,7 +467,7 @@ void Report(Press& P, AWCCityMode& GM, int32 Sel, float Seat, double Age)
 	P.Mark(1166,99,Teal);
 	P.Text(TEXT("CITY 09    /    FUEL RECEIPT"),1240,115,16,Ink);
 	P.Text(TEXT("FULL TANK"),1166,193,40,Ink);
-	P.Text(TEXT("End of the demo. The road goes on."),1166,251,18,Pencil,false);
+	P.Text(AWCField::Town ? TEXT("End of the demo. The road goes on.") : TEXT("The Boulevard is past the overpass. Bring a wider ship."),1166,251,18,Pencil,false);
 	const float Stamp = 1-Ease(Age-.125,.105);
 	P.Box(1534,154-Stamp*24,180,68,Rust);
 	P.Box(1539,159-Stamp*24,170,58,Paper);

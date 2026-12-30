@@ -35,7 +35,7 @@ public:
 	void Settle(int32 x0, int32 y0, int32 x1, int32 y1);                 // steep edges slump
 	bool Trace(const FVector& From, const FVector& Dir, float Range, FVector& Hit) const;     // ammo or bare ground
 	int64 Total() const; double Taken = 0;
-	static const float Mix[3][wc::kRounds];
+	static const float Mixes[2][3][wc::kRounds]; static inline int32 Town = 0; static const float* Mix(int32 L) { return Mixes[Town][L]; }      // 0 the first street, 1 the Boulevard
 private:
 	int32 LayerOf(int32 i) const; void Touch(int32 x, int32 y); void Redraw(int32 c);
 	TArray<float> H, Top; TArray<uint8> Dirty; float Since = 0;

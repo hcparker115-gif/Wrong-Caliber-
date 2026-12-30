@@ -7,8 +7,9 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 //                                       5.56  9mm   slug  7.62  .50   40mm  rail    junk
-const float AWCField::Mix[3][wc::kRounds] = {{.37f, .35f, .18f, 0, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}};
-static constexpr float GDeep[2] = {110, 320};              // where the second and third layers begin, below the original surface
+const float AWCField::Mixes[2][3][wc::kRounds] = {{{.37f, .35f, .18f, 0, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}},
+	{{.29f, .27f, .15f, .17f, .03f, 0, 0, .09f}, {.09f, .07f, .06f, .45f, .23f, .03f, 0, .07f}, {.05f, .02f, .03f, .21f, .35f, .27f, .01f, .06f}}};
+static constexpr float GDeeps[2][2] = {{110, 320}, {75, 230}};              // where the second and third layers begin, below the original surface
 
 FVector2D CityTurn(const FVector2D& V, float Deg) { float S, C; FMath::SinCos(&S, &C, FMath::DegreesToRadians(Deg)); return FVector2D(V.X * C - V.Y * S, V.X * S + V.Y * C); }
 bool CityOverlap(const FCityBlock& A, const FCityBlock& B)
@@ -27,7 +28,7 @@ AWCField::AWCField() { PrimaryActorTick.bCanEverTick = false; RootComponent = Cr
 void AWCField::Fill(TFunctionRef<float(float, float)> Shape)
 {
 	H.SetNumZeroed(NX * NY); for (int32 y = 0; y < NY; ++y) for (int32 x = 0; x < NX; ++x) { const FVector2D P = Mid(x, y); H[y * NX + x] = FMath::Max(0.f, Shape(P.X, P.Y)); }
-	Top = H; Dirty.Init(0, CX * CY); FRandomStream R(41); Clumps.SetNum(CX * CY);
+	Top = H; Dirty.Init(0, CX * CY); if (Sheets.Num()) { for (int32 c = 0; c < CX * CY; ++c) Redraw(c); return; } FRandomStream R(41); Clumps.SetNum(CX * CY);
 	for (int32 c = 0; c < CX * CY; ++c)
 	{
 		auto* M = NewObject<UProceduralMeshComponent>(this); M->SetupAttachment(RootComponent); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->RegisterComponent(); AddInstanceComponent(M); Sheets.Add(M);
@@ -47,15 +48,15 @@ float AWCField::HeightAt(double X, double Y) const
 float AWCField::DriveAt(double X, double Y) const { return FMath::Max(0.f, HeightAt(X, Y) * .94f - 5); }
 int64 AWCField::Total() const { double S = 0; for (float h : H) S += h; return int64(S); }
 void AWCField::Touch(int32 x, int32 y) { for (int32 b = 0; b < 2; ++b) for (int32 a = 0; a < 2; ++a) { const int32 cx = (x - a) / Chunk, cy = (y - b) / Chunk; if (x >= a && y >= b) Dirty[cy * CX + cx] = 1; } }
-int32 AWCField::LayerOf(int32 i) const { const float d = Top[i] - H[i]; return d > GDeep[1] - 6 ? 2 : d > GDeep[0] - 6 ? 1 : 0; }
+int32 AWCField::LayerOf(int32 i) const { const float d = Top[i] - H[i]; return d > GDeeps[Town][1] - 6 ? 2 : d > GDeeps[Town][0] - 6 ? 1 : 0; }
 
 double AWCField::Take(int32 x, int32 y, float Most, FCityLot* Out)
 {
 	if (!In(x, y)) return 0; const int32 i = y * NX + x; float Left = FMath::Min(Most, H[i]); const double Got = Left; if (Left <= 0) return 0;
 	while (Left > .001f)
 	{
-		const float d = Top[i] - H[i]; const int32 L = d >= GDeep[1] ? 2 : d >= GDeep[0] ? 1 : 0; const float n = L == 2 ? Left : FMath::Min(Left, FMath::Max(.01f, GDeep[L] - d));
-		if (Out) for (int32 r = 0; r < wc::kRounds; ++r) (*Out)[r] += n * Mix[L][r];
+		const float d = Top[i] - H[i]; const int32 L = d >= GDeeps[Town][1] ? 2 : d >= GDeeps[Town][0] ? 1 : 0; const float n = L == 2 ? Left : FMath::Min(Left, FMath::Max(.01f, GDeeps[Town][L] - d));
+		if (Out) for (int32 r = 0; r < wc::kRounds; ++r) (*Out)[r] += n * Mix(L)[r];
 		H[i] = FMath::Max(0.f, H[i] - n); Left -= n;
 	}
 	if (Out) Taken += Got; Touch(x, y); return Got;

@@ -23,7 +23,7 @@ void AWCMobs::BeginPlay()
 }
 void AWCMobs::Setup(AWCCity* InCity, AWCField* InField)
 {
-	City = InCity; Field = InField; Solid.SetNumZeroed(GX * GY); Shut.SetNumZeroed(GX * GY); Far.Init(65535, GX * GY);
+	City = InCity; Field = InField; Solid.Init(0, GX * GY); Shut.Init(0, GX * GY); Far.Init(65535, GX * GY);
 	for (int32 c = 0; c < GX * GY; ++c) { const FCityBlock Me{FVector2D(AWCField::X0 + (c % GX + .5) * Cell, AWCField::Y0 + (c / GX + .5) * Cell), FVector2D(70, 70), 0}; for (auto& B : City->Walls()) if (CityOverlap(Me, B)) { Solid[c] = 1; break; } }
 	Map();
 }
