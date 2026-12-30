@@ -132,10 +132,12 @@ def bake(name,size,layout,stage=None):
     rng=np.random.default_rng(zlib.crc32(name.encode()))
     paint=np.zeros((size,size,3),np.uint8)
     if layout:
+        if stage:
+            from match_finish import finish,extra
+            palette.update(extra)
         a=np.empty((size,size,8),np.uint8);a[:]=[62,63,61,151,68,128,128,255]
         for k,kind,group,aspect,x,y,w,h in layout:
             if stage:
-                from match_finish import finish
                 patch,mask=finish(name,tile,rng,k,kind,group,aspect,w,h)
             else:patch,mask=tile(rng,k,kind,group,aspect,w,h)
             paint[y-8:y+h+8,x-8:x+w+8]=cv2.copyMakeBorder(mask,8,8,8,8,cv2.BORDER_REPLICATE)

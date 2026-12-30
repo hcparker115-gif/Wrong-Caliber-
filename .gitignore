@@ -7,6 +7,8 @@
 !Docs/**
 !Tests/*.*
 !Content/Data/**
+!Content/WC/**
+!.gitattributes
 !Art/Blender/**/*.py
 !Art/*.md
 !README.md

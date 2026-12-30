@@ -234,9 +234,33 @@ def props(n):
             if n=='Dress_Generator' and k=='yellow' and p.z>55:k='secondary'
             if n=='Dress_Chair' and k=='olive':k='secondary'
         o['swatch']=k
-        if n!='Courier_Fan' and not o.name.startswith('poly') and o.rotation_euler.to_matrix().is_identity:
+        if n not in ('Courier_Fan','City_Pad') and k!='vinyl' and not o.name.startswith('poly') and o.rotation_euler.to_matrix().is_identity:
             refine([o],.002 if n.startswith('Dress') else .003,.01)
     # Additional hardware is in centimetres here, as are the production kits.
+    if n=='Dress_Bench':
+        for j in range(7):C(4.02,.38,(34.2+j*.97,-61,102),'patina','X',14)
+        for s in S:
+            for y in (-70,-34,34,70):C(.91,.68,(s*31.7,y,81),'patina','X',6)
+    if n=='Dress_Crates':
+        for x,y,z,deg in [(-28,0,0,0),(28,0,0,-1),(1,-5,37.8,5)]:
+            mat=Matrix.Rotation(radians(deg),3,'Z')
+            for s in S:
+                for t in S:
+                    for h in (8,29):
+                        p=V((x,y,z))+mat@V((s*18,t*42.47,h))
+                        C(.77,.57,p,'patina','Y',6,rot=(0,0,radians(deg)))
+    if n=='Dress_Chair':
+        for z in (17.05,24.98,33.91):
+            C(5.16 if z<30 else 4.29,1.1,(0,0,z),'patina','Z',20)
+        for s in S:
+            for x in (-10,12):C(.76,.58,(x,s*28,67.92),'iron','Z',6)
+    if n=='Dress_Bin':
+        for z in (69.35,71.46):T(25.28,24.62,.37,(0,0,z),'patina','Z',22)
+        for s in S:C(.72,.45,(27.33,s*9.67,49),'steel','X',6)
+    if n=='Dress_Jack':
+        for z in (39.7,41.2,43.3):C(5.42,1.09,(-59,0,z),'patina' if z!=41.2 else 'rubber','Z',16)
+        for s in S:
+            for x in (-49,-44):C(.91,.71,(x,s*28,33),'steel','Y',6)
     if n=='Courier_Bin':
         for s in S:
             for t in S:
@@ -319,6 +343,7 @@ def climbing(n):
                 if k in ('orange','patina','yellow'):o['swatch']='secondary' if i==1 else 'teal'
                 if k=='black' and i==2:o['swatch']='rubber'
                 if k!='iron':refine([o],.0016)
+                if k in ('orange','patina','yellow') and p.z<0:o.scale.y=.9
                 if i==0 and k=='yellow' and p.z>0:
                     o.scale.x=.83;o.scale.y=.84
             elif k=='orange':o['swatch']='yellow' if p.z>1 else 'iron'
@@ -327,13 +352,23 @@ def climbing(n):
         for s in S:
             # Recessed web between rolled lips. All details lie within the original guide planes.
             for t in S:
-                box((.004,.006,1.245),(x+t*.02395,s*(y+.0142),-.778),'patina')
-            box((.017,.003,1.228),(x,s*(y+.016),-.778),'iron')
+                box((.004,.006,1.245),(x+t*.02395,s*(y+.01395),-.778),'patina')
+            box((.017,.003,1.228),(x,s*(y+.0154),-.778),'iron')
             if i==0:
                 for z in (.11,.93):
                     box((.052,.034,.039),(x,y*s,z),'yellow')
                 box((.052,.034,.67),(x,y*s,.52),'grip',.001)
-                for z in (.189,.858):box((.052,.034,.015),(x,y*s,z),'patina')
+                for z in (.178,.862):box((.054,.036,.015),(x,y*s,z),'patina')
+                for z in (-.21,-1.34):
+                    drum((.286,y*s,z),.019,.006,'iron',12,'X')
+                    drum((.291,y*s,z),.011,.007,'steel',6,'X')
+        if i==0:
+            box((.007,.161,.061),(.235,.5,-.33),'serial')
+            for s in S:
+                for t in S:drum((.235,.5+s*.087,-.33+t*.043),.005,.008,'steel',6,'X')
+            drum((.12,.5,-.204),.051,.017,'iron',18,'Z')
+            drum((.12,.5,-.19),.045,.011,'brass',18,'Z')
+            for t in S:box((.086,.009,.036),(.12,.5+t*.053,-.194),'teal',.001)
         return 1
     import dress as d,up15_models,bt13_gear
     d.bits=[]

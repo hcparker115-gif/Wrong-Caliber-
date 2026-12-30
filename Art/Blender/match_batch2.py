@@ -59,20 +59,70 @@ def art_uv(o,me,points,fac,charts):
         key=(k if face else 'iron','plane',4 if face else 0,0)
         charts[key]=(1.65,1.65) if face else (.16,.16)
         yield ids,key,pts
+def panel_uv(n,vs,ids,k,charts,seed):
+    # Split long, flat extrusions into stock-length panels. Keep corners and
+    # openings on their source planes. Never split glass, labels or walk marks.
+    a,b,c,d=[vs[i] for i in ids]
+    u,v=b-a,d-a
+    if min(u.length,v.length)<.024 or max(u.length,v.length)<1.21:return
+    if (a+c-b-d).length>1.e-5 or abs(u.normalized().dot(v.normalized()))>.0001:return
+    if n=='BW2_Section':
+        if k=='guard':
+            if min(u.length,v.length)<.4:return
+        elif k!='deck2' or min(p.z for p in (a,b,c,d))<.77:return
+    nx,ny=[max(1,math.ceil(t/(1.01 if n=='BW2_Section' else .985))) for t in (u.length,v.length)]
+    if nx*ny>128:return
+    grid={(0,0):ids[0],(nx,0):ids[1],(nx,ny):ids[2],(0,ny):ids[3]}
+    for i in range(nx+1):
+        for j in range(ny+1):
+            if (i,j) not in grid:
+                grid[i,j]=len(vs);vs.append(a+u*(i/nx)+v*(j/ny))
+    out=[];w,h=u.length/nx,v.length/ny
+    aspect=min(6,round(abs(log2(w/h))))
+    for i in range(nx):
+        for j in range(ny):
+            corners=[grid[i,j],grid[i+1,j],grid[i+1,j+1],grid[i,j+1]]
+            variant=seed+i*7+j*11
+            uv=[(0,0),(1,0),(1,1),(0,1)] if w>=h else [(0,1),(0,0),(1,0),(1,1)]
+            uv=[(1-x if variant&1 else x,1-y if variant&2 else y) for x,y in uv]
+            tag=k+'#'+str(variant%3) if k in ('teal','secondary','slate','deck2','deck3','deck') else k
+            key=(tag,'plane',2,aspect)
+            mul=1.95 if k.startswith('deck') else 1.22 if k=='teal' else 1
+            charts[key]=(mul,mul/2**aspect)
+            out.append((corners,key,uv))
+    return out
 def mesh(n):
     clear();random.seed(79);fac=linekit.models(n)
     bpy.context.view_layer.update()
     obs=list(bpy.context.scene.objects);dg=bpy.context.evaluated_depsgraph_get()
-    charts={};vs=[];fs=[];uvs=[]
+    charts={};vs=[];fs=[];uvs=[];seen=set()
     for oi,o in enumerate(obs):
         e=o.evaluated_get(dg);me=e.to_mesh();local=[v.co.copy() for v in me.vertices]
+        if n in ('BW_Dock','City_Depot'):
+            # The old side loops emit the same centre crossmember twice.
+            key=(o['swatch'],tuple(tuple(round(c,6) for c in o.matrix_world@p) for p in local))
+            if key in seen:
+                e.to_mesh_clear()
+                continue
+            seen.add(key)
         idx=len(vs);vs.extend(o.matrix_world@p*fac for p in local)
         k=o['swatch'];artwork=k.startswith('@') or k in ('landing','bin')
         proj=sweep_uv if o.name.startswith('fold') else art_uv if artwork else None
         it=proj(o,me,local,fac,charts) if proj else core.project(o,me,local,fac,charts,False)
         seed=round(o.location.x*301+o.location.y*719+o.location.z*859)+oi*17
         for ids,key,pts in it:
+            if n=='BW3_Rails' and o.name.startswith('cyl') and k=='patina' and len(ids)==3:
+                # Both end fans are internal at butt joints on the phase-three rail.
+                p=o.matrix_world@local[ids[0]]
+                if (abs(abs(p.y)-15.884)<.03 and any(abs(abs(p.x)-x)<.0001 for x in (.65,5.32,7.68,17.82,20.18))) or (abs(p.x-23.89)<.03 and abs(p.y)<.0001):
+                    continue
             tag,kind,g,aspect=key
+            if n in ('City_Depot','City_House','City_Shoe','City_Pad','BW2_Section') and kind=='plane' and len(ids)==4 and g==2 and tag in ('deck','deck2','deck3','teal','slate','secondary','patina','iron','black','steel','guard'):
+                panels=panel_uv(n,vs,[idx+i for i in ids],tag,charts,seed)
+                if panels:
+                    for corners,panelkey,coords in panels:
+                        fs.append(corners);uvs.append((panelkey,coords))
+                    continue
             if kind=='plane' and not artwork and tag not in core.labels and tag!='stripe':
                 if g==2 and tag in ('teal','guard','secondary','slate','deck','deck2','deck3') and aspect<=3:
                     alt=(tag+'#'+str(seed%3),kind,g,aspect)

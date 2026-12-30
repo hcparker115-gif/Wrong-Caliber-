@@ -15,7 +15,9 @@ Unreal Engine 5.9, C++. All models and textures are made for this game in Blende
 | `Docs` | design notes. Start with `BREAKWATER-20.md` |
 | `Art/Blender` | the scripts that build the models |
 
-**Not in here yet:** the imported art (`Content/WC`, about 7 GB) and the exported models and pictures (`Art/Export`, about 12 GB in all). Without them the code compiles, but the game has nothing to show.
+`Content/WC` holds the imported art, about 7 GB, in Git LFS. Install [Git LFS](https://git-lfs.com) before cloning, or the art arrives as small text files. It is refreshed at milestones, not at every change.
+
+**Not in here:** the original exports from Blender and the concept pictures (`Art/Export`, `Art/ExportMatch`, `Art/Concepts`, about 12 GB). They are only needed to import art again.
 
 ## Building
 

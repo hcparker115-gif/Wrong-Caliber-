@@ -18,7 +18,7 @@ Keep the 1917, small automatics and hand guns unchanged. Compare on the same dec
 
 ## Player paint contract
 
-Every new mesh gets `T_<name>_Paint.png` beside its four PBR maps, including the gun modules. Use an 8-bit RGB PNG matching BaseColor dimensions and UVs, no embedded profile, non-sRGB sampling, linear masks. Reuse the existing slot. On a part without paint supply all zeros, including both rubber ribbons.
+Every new player-ship mesh gets `T_<name>_Paint.png` beside its four PBR maps, including the gun modules. Use an 8-bit RGB PNG matching BaseColor dimensions and UVs, no embedded profile, non-sRGB sampling, linear masks. Reuse the existing slot. On a part without paint supply all zeros, including both rubber ribbons.
 
 | Linear channel | Paint on the mesh | sRGB reference | RGB bytes |
 |---|---|---|---|
@@ -68,9 +68,43 @@ Proofs use neutral daylight and the same AgX transform without a contrast look. 
 
 [Measured inventory](../Art/Concepts/MatchGuns/inventory.csv) lists triangles, bound deltas, active paint channels and map sizes. The pass moves 79,418 to 111,906 triangles for one of each asset. The Cistern accounts for 5,568 to 8,060. Median density on top-facing deck surfaces is 704 px/m, upper tub 452, Cistern action 2,709. The hull underside and lower tub get fewer pixels. The hatch matched 625 reference rays. A [1 cm projection check](../Art/Concepts/MatchGuns/clearance.json) found matching tub and station footprints and unchanged rail openings. Narrower bevels filled small deck corner gaps of up to 4 cm² each, with no lost deck coverage. The thinner rolled bucket lip sweeps Z 1.10 to 198.90 cm over 384 positions, inside the original 0.97 to 199.03 interval. The original Salvage clearance sweep passed all 10,206 builds with the nine replacements and the remaining production parts.
 
+## Batch 2. Sorting line, flanks and access
+
+**Status** 59 complete export folders, including the revised first-pass `BW_Hull`. There are 78 distinct replacements across both passes. Group 1 is reviewed. The next full group is 2, starting with the hopper, ready rack and bucket. In group 3 skip the nine ladder lengths, pad arm, both hulls, both flanks, both noses and both rail sets. In group 4 skip `BW2_Section`. The lists below retain the original planning order and counts.
+
+**Deck** All 36 G entries in group 1 have model and map replacements. Curved side strips follow arc length and the original centreline. The sorter has folded bin lips, a bolted drive cover and smaller latches. The dispatch house keeps its door, transaction window, glazing and sign. The original printed labels and landing stencil use their own protected tiles. The courier uses faded brick red and ivory. Its three exports have no Paint file.
+
+**Map review** The old turquoise lid stood out on the green crate, the orange lever dominated the new dock and the roller window carried a much heavier wear pattern than the feed. `BW_Crate_Lid`, `BW_Dock_Lever` and `BW_Feed_Window` have updated maps and byte-identical source FBXs. The latter two have zero masks. All seven scrolling ribbons stay in the source kit, including their original textures. Both lenses keep their emissive overrides. The eleven M dressing items retain their existing small-scale materials, decals and lettering. No replacement folders were created for those 20 entries.
+
+**Paint** The side panels use main paint with two secondary bays per side on 01, four on 02 and six on the upper run of 03. The lower quay panels on 03 have two secondary bays per side. The top band stays continuous across the bays. Lamps, chevrons, walk lines, lettering and the old tide line remain fixed. Independent chart variants, mirrored placement, clusters of chipped enamel and a coarser noise field break up repeated wear. The raster changes are opt-in for this pass.
+
+**Access** The telescoping sections keep their mounting planes, rung heights and stops. The BW winch has a recessed plate, button collar and bracket pins. The grab rails have dark grips and narrow trim rings. The two rising bars across each opening are runtime boxes using `M_Hazard` in `AWCCity::Setup`, `HangTower` and `HangGallery`. No FBX controls their finish. The gate posts and surrounding rails are included. The runtime bars are unchanged and absent from these Blender views.
+
+### Rebuild and verify
+
+Run from the project root in this order. Run batch 2 last if also rebuilding the original 20, because both builds include `BW_Hull`. The original batch commands and measurements above describe the first pass.
+
+```
+python -B Art/Blender/match_run.py batch2 baseline
+python -B Art/Blender/match_run.py batch2 all
+python -B Art/Blender/match_run.py batch2_check
+python -B Art/Blender/match_batch2_metrics.py
+python -B Art/Blender/match_run.py batch2_proof deck_before deck_after side_service side_cream side_red ladder_before ladder_after
+```
+
+The build also accepts `line`, `maps`, `sides`, `access` or exact replacement names. It stages on the same volume in the system temporary directory, reimports the FBX, checks its bounds, pivot, slot, UVs, triangle budget and map dimensions, then moves the complete folder into place. Previous folders stay in the staging directory. Only hulls use 4K. Small parts use 1K and the other assets use 2K.
+
+[Source measurements](../Art/Concepts/MatchGuns/batch2_baseline.json) / [Export inventory](../Art/Concepts/MatchGuns/batch2_inventory.csv) / [Clearance measurements](../Art/Concepts/MatchGuns/batch2_clearance.json)
+
+[Deck before](../Art/Concepts/MatchGuns/batch2_deck_before.png) / [Deck after](../Art/Concepts/MatchGuns/batch2_deck_after.png) / [Ladder before](../Art/Concepts/MatchGuns/batch2_ladder_before.png) / [Ladder after](../Art/Concepts/MatchGuns/batch2_ladder_after.png)
+
+[Service green at 25 m](../Art/Concepts/MatchGuns/batch2_side_service.png) / [Tea service](../Art/Concepts/MatchGuns/batch2_side_cream.png) / [Return to sender](../Art/Concepts/MatchGuns/batch2_side_red.png)
+
+The comparisons use matching cameras, neutral daylight and AgX. Before views use the source kit. After views use the exported FBXs and maps. Runtime labels, dust, wetness and animated gate bars need an in-engine check. The original bogies and wheel hardware still carry the older saturated finishes and are conspicuous under pale paint. They remain in group 4.
+
 ## Rollout by exposure
 
-523 source folders, 20 in this pass, 61 locked references and 442 remaining. Each name below is an exact export folder. Crowd, Guard and Zombie include every rig, variant, animation and LOD in their folders. Keep those rigs and motion data intact. Priorities are an art estimate from the deck route and phase order. Confirm actual use before spending time on legacy sets.
+The original inventory had 523 source folders, 20 in the first pass, 61 locked references and 442 remaining. Batch 2 reviewed another 78 of those 442, leaving 364 unreviewed. Each name below is an exact export folder. Crowd, Guard and Zombie include every rig, variant, animation and LOD in their folders. Keep those rigs and motion data intact. Priorities are an art estimate from the deck route and phase order. Confirm actual use before spending time on legacy sets.
 
 G means model and maps. M means retain the FBX and only update maps where the comparison warrants it. Treat M as a review ceiling for existing weapons, characters, glass and lenses. Keep shared treatment stamp addresses and the emissive overrides.
 

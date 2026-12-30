@@ -4,6 +4,8 @@ sys.dont_write_bytecode=True
 os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
 if sys.platform=='win32':
     kernel=ctypes.windll.kernel32
+    kernel.GetCurrentProcess.restype=ctypes.c_void_p
+    kernel.SetPriorityClass.argtypes=[ctypes.c_void_p,ctypes.c_uint32]
     assert kernel.SetPriorityClass(kernel.GetCurrentProcess(),0x40)
 import numpy as np,cv2
 cv2.setNumThreads(1)
@@ -29,6 +31,7 @@ def check(n):
     assert (area>1e-13).all() and (uvarea>1.e-15).all(),n
     _,idx=np.unique(v.round(6),axis=0,return_inverse=True)
     duplicates=len(tri)-len(np.unique(np.sort(idx.reshape(-1)[tri],axis=1),axis=0))
+    assert not duplicates,(n,duplicates)
     tags=['BaseColor','Roughness','Metallic','Normal']
     courier=n.startswith('Courier')
     if not courier:tags+=['Paint']

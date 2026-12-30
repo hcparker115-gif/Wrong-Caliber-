@@ -29,7 +29,6 @@ def artwork(name,k,w,h):
 def finish(name,tile,rng,k,kind,group,aspect,w,h):
     k=k.split('#')[0]
     if k.startswith('@') or k in ('landing','bin'):return artwork(name,k,w,h)
-    tile.__globals__['palette'].update(extra)
     a,m=tile(rng,k,kind,group,aspect,w,h,True)
     if k in ('wood','oak0','oak1','oak2','walnut','fibre'):
         y,x=np.indices((h,w),dtype='f')
@@ -41,8 +40,16 @@ def finish(name,tile,rng,k,kind,group,aspect,w,h):
     if k=='rung' and kind in ('roll','upright'):
         y,x=np.indices((h,w),dtype='f')
         t=x/w if kind=='upright' else y/h
-        knurl=np.cos(t*math.tau*15)
-        a[:,:,:3]=np.clip(a[:,:,:3]*(.87+.13*knurl[:,:,None]),0,255)
+        angle=y/h if kind=='upright' else x/w
+        cuts=min(84,max(w,h)//4)
+        phase=t*math.tau*cuts
+        groove=np.cos(phase)*np.cos(angle*math.tau*12)
+        a[:,:,:3]=np.clip(a[:,:,:3]*(.96+.042*groove[:,:,None]),0,255)
         axis=5 if kind=='upright' else 6
-        a[:,:,axis]=np.clip(a[:,:,axis]+17*np.sin(t*math.tau*15),0,255)
+        a[:,:,axis]=np.clip(a[:,:,axis]+8*np.sin(phase)*np.cos(angle*math.tau*12),0,255)
+    if k=='grip':
+        y,x=np.indices((h,w),dtype='f')
+        ribs=np.sin(x/w*math.tau*min(w//5,54))
+        a[:,:,:3]=np.clip(a[:,:,:3]*(.94+.055*ribs[:,:,None]),0,255)
+        a[:,:,5]=np.clip(a[:,:,5]+9*ribs,0,255)
     return a,m

@@ -43,7 +43,7 @@ def spans(o,l,w):
         for lo,hi in intervals:
             if not merged or lo>merged[-1][1]+.0001:merged.append([lo,hi])
             else:merged[-1][1]=max(hi,merged[-1][1])
-        rows.append(np.round(np.array(merged)*100,2).tolist())
+        rows.append(np.round(np.array(merged,dtype=float)*100,2).tolist())
     return rows
 def ribbon(n):
     a,b=pair(n);skin=load(n+'_Surface',old)
@@ -92,7 +92,26 @@ def machines():
     a,b=pair('City_Depot')
     for x,y in product(np.linspace(1.066,2.134,23),np.linspace(-1.28,1.28,51)):
         for o in (a,b):assert abs(ray(o,x,y,1.165,.6)-.70)<.001,(x,y)
-    report['City_Depot']=dict(hopperRays=1173,bedCM=70)
+    for i in range(5):
+        for x,y in product(np.linspace(-.38,.38,17),repeat=2):
+            for o in (a,b):
+                assert abs(ray(o,-1.95+x,.9*(i-2)+y,1.011,.77)-.35)<.001,(i,x,y)
+    report['City_Depot']=dict(hopperRays=1173,bedCM=70,binRays=1445,binFloorCM=35)
+    a,b=pair('BW_Crate')
+    for x,y in product(np.linspace(-.374,.374,19),repeat=2):
+        for o in (a,b):assert abs(ray(o,x,y,.72,.7)-.094)<.001,(x,y)
+    report['BW_Crate']=dict(openingRays=361,floorCM=9.4)
+    a,b=pair('BW_Board')
+    for z in (1.93,1.75,1.58,1.43,1.28,1.08):
+        for y in np.linspace(-.88,.88,45):
+            for o in (a,b):
+                hit,p,*_=o.ray_cast((.125,y,z),(-1,0,0))
+                assert hit and abs(p.x-.09)<.0001,(y,z,p)
+    report['BW_Board']=dict(textRowRays=270,offsetCM=3.5)
+    a,b=pair('City_House')
+    for x in np.linspace(-1.35,-.57,40):
+        for o in (a,b):assert abs(ray(o,x,-1.58,.21,.18)-.1325)<.0001,(x,o)
+    report['City_House']=dict(doorSillRays=40,sillCM=13.25)
     a,b=pair('BW_Dock');lever=get(load('BW_Dock_Lever',old));tests=[]
     for o in (a,b):
         dock=tree(get(o));motion=[]
@@ -105,18 +124,20 @@ def machines():
         tests.append(motion)
     report['BW_Dock']=dict(poses=56,sourceContacts=tests[0],refitContacts=tests[1]);assert not set(tests[1])-set(tests[0])
 def check():
+    failures=[]
     for n,l,w,h in [('BW_Hull',12,8,-10.4),('BW2_Hull',18,10,-16.4),('BW3_Hull',24,16,-22.4)]:
-        floor(n,l,w,4.2,h)
+        if 'quick' not in args:floor(n,l,w,4.2,h)
     floor('BW2_Section',6,2,.78);floor('City_Pad',3.3,2.2,.075)
     for n,l,w in [('BW_Rails_3',11.89,7.884),('BW_Rails_4',11.89,7.884),('BW2_Rails',17.89,9.884),('BW3_Rails',23.89,15.884)]:
         a,b=pair(n);before,after=[spans(o,l,w) for o in (a,b)]
         print('RAIL',n,before,after,flush=True)
-        assert before==after,n
+        if before!=after:failures.append(n)
         report[n]=dict(runExtentsCM=after)
     for n in review:
         if n.endswith('_Surface'):ribbon(n[:-8])
     for p,z,s in [('BW',0,(1.37,2.75)),('BT',3.2,(.97,1.94)),('UP',3.3,(1.02,2.04))]:ladder_run(p,z,s)
     machines()
-    (proof/'batch2_clearance.json').write_text(json.dumps(report,indent=2))
+    assert not failures,failures
+    if 'quick' not in args:(proof/'batch2_clearance.json').write_text(json.dumps(report,indent=2))
     print('CLEARANCE PASS',flush=True)
 check()

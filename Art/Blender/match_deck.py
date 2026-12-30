@@ -120,14 +120,16 @@ def rails(path=None):
                 for x in (-.29,0,.29):
                     box((.012,.056,1.348),p+n*t*.036+u*l*x,'teal',0,a)
         elif abs(h-1.394)<.001:
-            box((.017,.194,h),p,'iron',0,a)
-            for t in S:box((.074,.014,h),p+n*.091*t,'teal',0,a)
+            # The narrow tier-three gate uses the 9 mm shoulders as its stop.
+            gate=path and l<.101 and abs(p.x+23.53)<.7 and abs(p.y+4.46)<1
+            box((.017,.176 if gate else .194,h),p,'iron',0,a)
+            for t in S:box((.074,.014,h),p+n*(.090 if gate else .091)*t,'teal',0,a)
         elif abs(h-.079)<.001:
             for t in S:box((l,.015,.045),p+n*.072*t,'patina',0,a)
         elif abs(h-.097)<.001:
             for t in S:box((l,.004,h),p+n*.013*t,'stripe',0,a)
         elif abs(h-.086)<.001:
-            box((l,b,.017),p+Z*.0345,'patina',0,a)
+            box((l,b,.017),p+Z*.0345,'patina',.0015 if path and l<1 else 0,a)
             for t in S:box((l,.012,.036),p+n*.081*t+Z*.015,'yellow',0,a)
         elif path and abs(h-.156)<.001:
             box((l,.016,h),p,'teal',0,a)
@@ -140,7 +142,7 @@ def rails(path=None):
         elif path and abs(h-.096)<.001:
             box((l,b,.018),p+Z*.039,'patina',.002,a)
             for t in S:box((l,.012,.078),p+n*t*(b/2-.006)-Z*.009,'yellow',0,a)
-        elif path and abs(h-1.212)<.001:box((l,b,h),p,'iron',.002,a)
+        elif path and abs(h-1.212)<.001:box((l,b,h),p,'iron',.009,a)
         elif path and abs(h-.091)<.001:box((l,b,h),p,'iron',0,a)
         else:raise ValueError(d)
 
