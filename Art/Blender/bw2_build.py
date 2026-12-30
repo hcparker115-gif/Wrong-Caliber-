@@ -43,4 +43,4 @@ if __name__=='__main__':
     table=importlib.import_module('bw_kit_'+batch.lower()).table
     for k,val in table.items():
         if not [i for i in pick if not i.startswith('--')] or k in pick:
-            pack_asset('BW2_'+k,*val)
+            pack_asset(('BW3_' if batch.upper() in ('L','M','N') else 'BW2_')+k,*val)
