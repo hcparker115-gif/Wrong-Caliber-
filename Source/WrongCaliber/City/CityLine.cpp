@@ -132,6 +132,10 @@ bool FCityLine::Enter(int32 i, int32 From, FLineLot& L, int32 Ln)
 	if (From == Q.In) { if (Lots.Num() && Lots.Last().S < Gap) return false; L.S = FMath::Max(0.f, L.S); Lots.Add(L); return true; }
 	const float S = Q.Len(Off(Q, Ln)) / 2; int32 k = 0; for (; k < Lots.Num() && Lots[k].S > S; ++k) {} if ((k > 0 && Lots[k - 1].S - S < Gap) || (k < Lots.Num() && S - Lots[k].S < Gap)) return false; L.S = S; Lots.Insert(L, k); return true;
 }
+bool FCityLine::Pour(int32 i, Round R, float N)
+{
+	if (!Is(i)) return false; FLineLot L; L.R = R; L.N = N; L.Seed = ++Count; const FLineCell& Q = C[i]; const int32 From = Q.Out + 1 & 3; return Enter(i, From == Q.In ? Q.Out + 3 & 3 : From, L, 0);
+}
 bool FCityLine::Send(int32 i, int32 d, FLineLot& L, int32 k) { const int32 n = Next(i, d); if (n < 0) return false; if (Is(n)) return Enter(n, d, L, k); return City->Tip(Mid(n), L.R, L.N); }
 
 void FCityLine::Advance(float Dt)

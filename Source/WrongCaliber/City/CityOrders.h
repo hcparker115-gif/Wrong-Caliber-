@@ -4,7 +4,7 @@
 #include "Rules/WCRules.h"
 class AWCCity; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UTextRenderComponent; class USceneComponent;
 
-enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, ShipA, ShipB, Mouth, Lanes, Count };
+enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, ShipA, ShipB, Mouth, Lanes, Savings, Count };
 struct FCityWant { wc::Round R = wc::Round::Count; double N = 0; bool bParts = false; };      // a caliber, or salvaged parts by the crate
 struct FCityOrderDef { const TCHAR* Name; const TCHAR* Gets; const TCHAR* Sub; TArray<FCityWant> Wants; ECityOrder After = ECityOrder::Count; };
 
@@ -18,7 +18,7 @@ struct FCityOrders
 	void Setup(AWCCity* InCity, wc::Round Own); void Advance(float Dt); void Next();
 	const FCityOrderDef& Def(int32 o) const { return Defs[o]; } const FCityOrderDef& Now() const { return Defs[At]; } bool Open(int32 o) const; bool AllDone() const { for (bool b : Done) if (!b) return false; return true; }
 	double Need(wc::Round R) const; double Give(wc::Round R, double N); bool GiveParts(); bool WantsParts() const; bool Full() const; bool Pull(FString* Why = nullptr);
-	void Touch() { bDirty = true; }
+	void Touch() { bDirty = true; } void PlaceBox();
 	void Landing(); void Gone(); bool OpenBox(); FString Line(int32 k) const; bool Busy() const { return Flight != Idle; }
 	int32 Shipped = 0;
 private:

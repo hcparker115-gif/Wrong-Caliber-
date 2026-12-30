@@ -22,6 +22,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("MORE SHIP, 2 OF 2"), TEXT("Hull 02. Twelve metres longer, four wider."), TEXT("Park with room on every side. They cut it in half where it stands."), {{Round::Slug, 4000}, {Round::Count, 1, true}}, ECityOrder::ShipA},
 		{TEXT("BIGGER MOUTH"), TEXT("Third scoop, side ploughs, a deeper tray"), TEXT("Clears the whole width of the bow. Chews faster. Swallows more."), {{Round::R556, 2000}, {Round::R9mm, 2000}, {Round::R762, 1500}}, ECityOrder::ShipB},
 		{TEXT("SECOND LANE"), TEXT("Two lanes on every edge belt, and bucket lifts"), TEXT("Each caliber keeps to its own side. The old guns upstairs get room service."), {{Round::R556, 3000}, {Round::Slug, 2500}, {Round::R762, 2000}}, ECityOrder::Mouth},
+		{TEXT("SAVINGS ACCOUNT"), TEXT("Two silos and a bigger landing pad"), TEXT("What is in a silo stays yours. The courier now pays bulk rates."), {{Round::R9mm, 4000}, {Round::Slug, 3000}, {Round::R762, 2500}}, ECityOrder::Lanes},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();
@@ -39,6 +40,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 	City->Fixed.Add({FVector2D(BoardX, DockY), FVector2D(9, 92), 0, 210}); bDirty = true;
 }
 bool FCityOrders::Open(int32 o) const { return !Done[o] && !(Busy() && Sent == ECityOrder(o)) && (Defs[o].After == ECityOrder::Count || Done[int(Defs[o].After)]) && (o != int32(ECityOrder::ShipA) || (City->bCrossed && Done[int(ECityOrder::FullCircle)] && Done[int(ECityOrder::Business)])); }
+void FCityOrders::PlaceBox() { if (Box) Box->SetRelativeLocation(FVector(Ship::PadX + 40, 0, City->Body().DeckZ + 8)); }
 void FCityOrders::Next() { for (int32 k = 1; k <= Defs.Num(); ++k) { const int32 o = (At + k) % Defs.Num(); if (Open(o)) { At = o; break; } } bDirty = bSeen = true; }
 double FCityOrders::Need(Round R) const { if (!Open(At)) return 0; double n = 0; for (int32 k = 0; k < Now().Wants.Num(); ++k) if (!Now().Wants[k].bParts && Now().Wants[k].R == R) n += Now().Wants[k].N - Load[At][k]; return n; }
 double FCityOrders::Give(Round R, double N)

@@ -33,7 +33,7 @@ struct FCityLine
 	void Ghost(const TArray<int32>& P, int32 Single, bool bOk, UMaterialInstanceDynamic* M); void NoGhost();
 
 	// ---- the rim
-	int32 EdgeNear(const FVector2D& Gun, FVector2D* From = nullptr, float* Yaw = nullptr) const; float Tap(int32 i, wc::Round R); int32 OnEdge(wc::Round R) const { return Riding[int(R)]; }
+	bool Pour(int32 i, wc::Round R, float N); int32 EdgeNear(const FVector2D& Gun, FVector2D* From = nullptr, float* Yaw = nullptr) const; float Tap(int32 i, wc::Round R); int32 OnEdge(wc::Round R) const { return Riding[int(R)]; }
 	double Moved = 0; int32 Pickers() const { int32 n = 0; for (auto& c : C) n += c.bPicker; return n; } int32 Belts() const { int32 n = 0; for (auto& c : C) n += c.K == FLineCell::Belt; return n; }
 	FVector Spot(const FLineCell& Q, int32 i, float S, FVector2D* Way = nullptr, float Off = 0) const;
 private:

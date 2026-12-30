@@ -64,7 +64,7 @@ void AWCCityMode::Pick(int32 Cal)
 	static int32 Ahead = 0; if (!Ahead) FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); if (Ahead >= 6)
 	{
 		auto& O = City->Orders; for (int32 i = 0; i <= int32(ECityOrder::ShipA); ++i) { O.Done[i] = true; City->Reward(ECityOrder(i)); } City->bCrossed = true; O.At = int32(ECityOrder::ShipB); O.Load[O.At][0] = 4000; O.Load[O.At][1] = 1;
-		if (Ahead >= 7) { O.Done[O.At] = true; City->Splice(); O.At = int32(ECityOrder::Mouth); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } if (Ahead >= 8) { City->Reward(ECityOrder::Mouth); O.Done[O.At] = true; O.At = int32(ECityOrder::Lanes); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
+		if (Ahead >= 7) { O.Done[O.At] = true; City->Splice(); O.At = int32(ECityOrder::Mouth); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } if (Ahead >= 8) { City->Reward(ECityOrder::Mouth); O.Done[O.At] = true; O.At = int32(ECityOrder::Lanes); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } if (Ahead >= 9) { City->Reward(ECityOrder::Lanes); O.Done[O.At] = true; O.At = int32(ECityOrder::Savings); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
 		City->Known[int(Round::R762)] = true; City->Bins[int(Round::R762)] = 900; for (int32 r = 0; r < 3; ++r) City->Bins[r] = 1200; City->SpareGun[Cal] = 6; City->Money = 1500; Announce(TEXT("SKIPPED AHEAD"), TEXT("Set your guns and belts first. Then pull the lever at the dock."));
 	}
 	// The ones behind the bank have been there some time.
@@ -235,6 +235,25 @@ void AWCCityMode::Freight(float Real)
 	}
 	if (At > 91.5f && At < 232) { C->HouseHP = C->HouseMax(); if (C->Hold == ECityHold::Corner) V0 = 1; if (C->Fuel < 5000) C->GiveFuel(10000); if (C->Hold == ECityHold::LastBite) C->bBiteOk = true; } if (On(231)) Is(TEXT("drives it without a scratch"), V0 == 0 && FVector2D::Distance(F.P, K5) < 400);
 }
+void AWCCityMode::Savings(float Real)
+{
+	// Silos: placed by hand, filled by belt, pour onto a belt, top up a low bin, are left alone by the courier until told otherwise. And the courier leaves an order's rounds alone.
+	static float At = 0; static double N0 = 0, B0 = 0, M0 = 0; static int32 A = -1, B = -1; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& Ln = C->Line; const float D = C->Body().DeckZ; const FCityFrame& F = C->Frame(); auto Bin = [&](Round R) -> double& { return C->Bins[int(R)]; };
+	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("SILO %s %s | a %.0f b %.0f bins %.0f %.0f %.0f money %.0f skiff %d prompt '%s'"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, A >= 0 ? C->Things[A].N : -1, B >= 0 ? C->Things[B].N : -1, Bin(Round::R556), Bin(Round::R9mm), Bin(Round::Slug), C->Money, int32(C->Skiff), *P->Prompt)); }; auto Tap = [&](const FKey& K, float a) { if (On(a)) Key(K, true); if (On(a + .2f)) Key(K, false); };
+	auto See = [&](float X, float Y, float Z) { const FRotator R = (F.Out(FVector(X, Y, Z)) - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }; auto Cam = [&](const FVector& a, const FVector& b, float Fv) { bCam = true; CineAt = F.Out(a); CineLook = (F.Out(b) - CineAt).Rotation(); CineFov = Fv; };
+	if (On(3)) { for (auto o : {ECityOrder::FirstLine, ECityOrder::FullCircle, ECityOrder::Business, ECityOrder::Corner}) C->Reward(o); C->bStanding = false; } if (On(4)) C->Splice(); if (On(6)) { C->Reward(ECityOrder::Mouth); C->Reward(ECityOrder::Lanes); C->Reward(ECityOrder::Savings); P->L = FVector(-300, -150, D); }
+	Tap(EKeys::B, 7); if (On(7.6f)) { P->ListKit(); for (int32 i = 0; i < P->Kit.Num(); ++i) if (P->Kit[i].Kind == ECityThing::Silo) P->Slot = i; P->Turn = 0; } if (At > 7.6f && At < 10) See(-240, 210, D); if (On(9)) Press(true); if (On(9.2f)) Press(false); Tap(EKeys::B, 10);
+	if (On(10.6f)) { for (int32 i = 0; i < C->Things.Num(); ++i) if (C->Things[i].Is(ECityThing::Silo)) A = i; const FVector2D Q = A >= 0 ? C->Things[A].P : FVector2D::ZeroVector; Is(TEXT("placed on the belt grid"), A >= 0 && C->Spare[int(ECityThing::Silo)] == 1 && FVector2D::Distance(Q, FCityLine::Mid(FCityLine::At(Q))) < 1); }
+	if (On(11) && A >= 0) { FString Y; const FVector2D Q = C->Things[A].P; for (double& t : C->Tray) t = 0; C->Tray[0] = 2400; C->Spare[int(ECityThing::Belt)] = 60; const FVector2D O = FCityLine::Mid(FCityLine::Outlet(0)); const auto L = Ln.Path(FCityLine::Outlet(0), FCityLine::At(FVector2D(Q.X, O.Y + 200)), true); if (Ln.Can(L, &Y)) Ln.Lay(L, 2); else Note(TEXT("SILO no belt: ") + Y); const auto L2 = Ln.Path(L.Last(), FCityLine::At(FVector2D(Q.X, Q.Y + 200)), true); if (L2.Num() > 1 && Ln.Can(L2, &Y)) Ln.Lay(L2, 3); else Note(TEXT("SILO no belt 2: ") + Y); }
+	if (On(26) && A >= 0) { Is(TEXT("a belt fills it"), C->Things[A].N > 40 && C->Things[A].R == Round::R556); C->Things[A].N = 6000; B = C->CanPut(ECityThing::Silo, FVector2D(-850, 200), 0) ? C->Put(ECityThing::Silo, FVector2D(-850, 200), 0, Round::R9mm) : -1; if (B >= 0) C->Things[B].N = 9000; else Is(TEXT("room for a second"), false); }
+	// By hand: look at it, open the chute, and a belt under it runs.
+	if (On(27) && A >= 0) { const FVector2D Q = C->Things[A].P; FString Y; const auto L = Ln.Path(FCityLine::At(Q + FVector2D(200, 0)), FCityLine::At(Q + FVector2D(200, -300)), true); if (Ln.Can(L, &Y)) Ln.Lay(L, 3); else Note(TEXT("SILO no belt 3: ") + Y); P->L = FVector(Q.X - 60, Q.Y - 250, D); } if (At > 27 && At < 30 && A >= 0) See(C->Things[A].P.X, C->Things[A].P.Y, D + 150); if (On(28)) N0 = A >= 0 ? C->Things[A].N : 0; Tap(EKeys::E, 28.4f); if (On(29.4f)) Is(TEXT("chute opens by hand"), A >= 0 && C->Things[A].bOpen); if (At > 31 && At < 36 && A >= 0) Cam(FVector(420, -420, D + 420), FVector(-250, 150, D + 200), 75); if (On(34)) { Snap(TEXT("v_silos")); Is(TEXT("it pours onto the belt"), A >= 0 && Ln.C[FCityLine::At(C->Things[A].P + FVector2D(200, -200))].Lots.Num() > 0); if (A >= 0) C->Things[A].bOpen = false; } if (On(36)) bCam = false;
+	if (On(37)) { Bin(Round::R9mm) = 50; N0 = B >= 0 ? C->Things[B].N : 0; } if (On(42)) { Is(TEXT("a low bin gets topped up"), B >= 0 && Bin(Round::R9mm) > 240 && C->Things[B].N < N0 - 150); }
+	// The courier: takes the spare, not the savings, and not what the order on the board still needs.
+	if (On(43)) { for (double& b : C->Bins) b = 0; Bin(Round::R556) = 3000; Bin(Round::Slug) = 1500; Bin(Round::R9mm) = 300; C->Orders.At = int32(ECityOrder::Opinion); N0 = A >= 0 ? C->Things[A].N : 0; B0 = C->Orders.Need(Round::R556); C->CallSkiff(); } if (At > 43 && At < 62) Cam(FVector(-2900, -900, D + 520), FVector(-2080, 40, D + 40), 62); if (On(55)) Snap(TEXT("v_pad"));
+	if (On(72)) { bCam = false; Is(TEXT("courier leaves savings and orders alone"), A >= 0 && C->Things[A].N >= N0 && B0 > 100 && Bin(Round::R556) >= B0 + C->Reserve - 1 && Bin(Round::R556) < 2900 && Bin(Round::Slug) < 600); M0 = C->Money; if (B >= 0) { C->Things[B].bSell = true; N0 = C->Things[B].N; } C->CallSkiff(); }
+	if (On(100)) Is(TEXT("sells a silo when told"), B >= 0 && C->Things[B].N < 1 && C->Money > M0 + N0 * AWCCity::Price(Round::R9mm) * 1.1);
+}
 void AWCCityMode::Twins(float Real)
 {
 	// Two lanes: calibers keep apart, both guns eat, the gun in the tub is fed from below, and nothing goes missing.
@@ -299,10 +318,10 @@ void AWCCityMode::Skipped(float Real)
 	static float At = 0; static int32 K = 0; static float T0 = 0; At += Real; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& O = C->Orders; if (P->HP < 60) P->HP = 100;
 	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("SPLICE %s %s | at %.0f s, goal '%s' big %d things %d"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, At, *Goal, Ship::bBig, C->Things.Num())); Snap(FString(TEXT("j_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); ++K; T0 = At; };
 	static int32 Seven = 0; if (!Seven) { FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Seven); } static double In0 = 0; static FVector2D P0; auto All = [&] { return C->InTray() + C->Sorted; };
-	if (Seven >= 7 && K == 0 && At > 6) { FString Why; Is(TEXT("starts on the big ship"), Ship::bBig && O.At == int32(Seven >= 8 ? ECityOrder::Lanes : ECityOrder::Mouth) && O.Full() && O.Pull(&Why)); }
+	if (Seven >= 7 && K == 0 && At > 6) { FString Why; Is(TEXT("starts on the big ship"), Ship::bBig && O.At == int32(Seven >= 9 ? ECityOrder::Savings : Seven >= 8 ? ECityOrder::Lanes : ECityOrder::Mouth) && O.Full() && O.Pull(&Why)); }
 	if (K == 0 && At > 6) { FString Why; const bool b = O.At == int32(ECityOrder::ShipB) && O.Full() && C->bCorner && C->bRear && C->Line.EdgeKind == 2; Is(TEXT("starts with everything earned"), b && O.Pull(&Why)); }
 	if (K == 1 && (O.Flight == FCityOrders::Landed || At > T0 + 120)) Is(TEXT("the works answers"), O.Flight == FCityOrders::Landed); if (K == 2 && At > T0 + 3) { P->L = FVector(Ship::PadX + 160, 0, C->Body().DeckZ + 8); const FRotator R = (C->Frame().Out(FVector(Ship::PadX + 40, 0, C->Body().DeckZ + 50)) - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }
-	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), Seven >= 8 ? C->Line.bTwin : Seven >= 7 ? C->bMouth : C->WorksT >= 0); } if (Seven >= 7)
+	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), Seven >= 9 ? C->bBulk && C->Spare[int(ECityThing::Silo)] == 2 : Seven >= 8 ? C->Line.bTwin : Seven >= 7 ? C->bMouth : C->WorksT >= 0); } if (Seven >= 7)
 	{
 		auto Cam = [&](const FVector& E, const FVector& L, float Fov) { bCam = true; CineAt = C->Frame().Out(E); CineLook = (C->Frame().Out(L) - CineAt).Rotation(); CineFov = Fov; };
 		if (K == 4 && At > T0 + 1) { C->Drive.F.P = FVector2D(4200, 0); C->AddStake({FVector2D(9000, 0), 0}); C->bGo = true; for (double& t : C->Tray) t = 0; In0 = All(); P0 = C->Frame().P; ++K; T0 = At; } if (K == 5) Cam(FVector(3700, 1500, 620), FVector(1700, 0, 200), 66);
@@ -349,6 +368,7 @@ void AWCCityMode::Corners(float Real)
 }
 void AWCCityMode::Clicks(float Real)
 {
+	static const bool bSave = FParse::Param(FCommandLine::Get(), TEXT("wcsilo")); if (bSave) { Savings(Real); return; }
 	static const bool bTwins = FParse::Param(FCommandLine::Get(), TEXT("wctwin")); if (bTwins) { Twins(Real); return; }
 	static const bool bFence = FParse::Param(FCommandLine::Get(), TEXT("wcfence")); if (bFence) { Fences(Real); return; }
 	static const bool bLanes = FParse::Param(FCommandLine::Get(), TEXT("wclane")); if (bLanes) { Lanes(Real); return; }

@@ -88,4 +88,11 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - Order SECOND LANE, after BIGGER MOUTH: 3,000 5.56, 2,500 slug, 2,000 7.62. Every edge belt, laid or loose, becomes two lanes (BW2_Edge2). Calibers that a gun on the rail is asking for take turns between the lanes and stay in them; a third shares. Room per gun is unchanged, the ceiling doubles to 108 handfuls.
 - Left bends use the right-bend art through a mirrored component. Each lane has its own true length round a bend.
 - Bucket lifts (BW2_Lift) appear by themselves between a corner tub's old gun and the nearest edge belt, within 4.6 m, and feed it 7.62. No belt near, no lift.
-- Checks: -wctwin (9), -wcfrom=8 -wcskip (6). Skip-ahead start: -wcfrom=8.
+- Checks: -wctwin (8), -wcfrom=8 -wcskip (6). Skip-ahead start: -wcfrom=8.
+
+## Savings account (milestone 9)
+- Order SAVINGS ACCOUNT, after SECOND LANE: 4,000 9mm, 3,000 slug, 2,500 7.62. Gives two silos, 20 m of belt and the big pad. More silos cost $900.
+- A silo holds 12,000 of one caliber. Fill it by ending a belt against it or by bucket. [E] opens the chute onto the belt square two metres in front of it. [T] marks it for the next courier. It tops its bin up when that falls under 250. The wrong caliber is swept to the bins after four seconds.
+- The big pad brings bulk rates, 15% more for everything sold.
+- Fixed: the courier's loading ignored what the order on the board still needed.
+- Checks: -wcsilo (7), -wcfrom=9 -wcskip (6).
