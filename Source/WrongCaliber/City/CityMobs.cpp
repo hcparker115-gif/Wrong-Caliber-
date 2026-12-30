@@ -162,7 +162,7 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 		{
 			// The stairs. Nobody can put a wall here, which cuts both ways.
 			for (const FMob& o : M) if (&o != &m && o.S == Climb && o.L.X > m.L.X && o.L.X < m.L.X + 55 && FMath::Abs(o.L.Y - m.L.Y) < 45) return;
-			m.L.X += FMath::Min(m.Speed, 190.f) * .82f * Dt; m.L.Z = FMath::Max(m.L.Z, City->StairZ(m.L.X)); Turn(FVector2D(1, 0)); if (m.L.X > -1240) { m.L.X = -1185; m.L.Z = DZ; m.S = Deck; }
+			m.L.X += FMath::Min(m.Speed, 190.f) * (City->bRear && m.L.X > -1420 ? .3f : .82f) * Dt; m.L.Z = FMath::Max(m.L.Z, City->StairZ(m.L.X)); Turn(FVector2D(1, 0)); if (m.L.X > -1240) { m.L.X = -1185; m.L.Z = DZ; m.S = Deck; }
 		}
 		else
 		{

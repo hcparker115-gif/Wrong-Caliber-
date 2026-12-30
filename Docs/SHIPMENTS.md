@@ -51,3 +51,7 @@ The refit launch is loud. It draws the biggest crowd of the act, so the shipment
 
 Each order must work alone: corner tubs are hand fed until an edge belt reaches them.
 Acts 2 to 4 add salvage from the crane, then assembled parts from the manufactory, then material from the inner ring.
+
+## Built in milestone 4 (2026-12-29)
+Dock at (-740,-250) inside the ring, port side, board behind it. Code: City/CityOrders. Orders open now: The first line (400 of your caliber), Full circle (1,000 + 1,000), Back in business (800 slugs, 2 crates of parts), Second opinion (600 9mm, 600 5.56), Taste (900 5.56, 900 slugs, after Second opinion). A shipment takes about a minute there and back. Corner office and the refit are milestone 5.
+Autopilot: Second opinion plans round buildings on a 4 m grid (worst plan 4 ms). In a test of 125 beacons that used to be blocked, 23 became reachable; most of the others stand inside buildings.

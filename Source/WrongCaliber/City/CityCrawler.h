@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "City/CityField.h"
 #include "City/CityLine.h"
+#include "City/CityOrders.h"
 #include "Game/WCAssets.h"
 #include "Game/WCYard.h"
 #include "CityCrawler.generated.h"
@@ -15,7 +16,8 @@ struct FCityChassis { const TCHAR* Name; float HalfL, HalfW, DeckZ, Speed, Turn,
 namespace Ship
 {
 	constexpr float HouseX = 556, DepotX = -117, PadX = -1420, PadHalfX = 220, PadHalfY = 330, RimGun = 65, RingX = 850, RingY = 500, HatchX = -1040;
-	constexpr float BayBack = -600, BayHalf = 290, BayZ = 92, RampRun = 260, StairY = 446, BogieX = 635, BogieY = 575, LinkR = 130, LinkHalf = 150, LinkLoop = 4 * LinkHalf + 2 * PI * LinkR; constexpr int32 Links = 28; constexpr float SmallZ[] = {72, 228}, SmallR = 45;
+	constexpr float BayBack = -600, BayHalf = 290, BayZ = 92, StairY = 446, BogieX = 635, BogieY = 575, LinkR = 130, LinkHalf = 150, LinkLoop = 4 * LinkHalf + 2 * PI * LinkR; constexpr int32 Links = 28; constexpr float SmallZ[] = {72, 228}, SmallR = 45;
+	inline float RampRun = 260; inline float FootX() { return -1380 - RampRun; }       // the wide ramp is longer
 	inline bool InBay(const FVector& Q) { return Q.X > -1200 && Q.X < BayBack && FMath::Abs(Q.Y) < BayHalf && Q.Z < 380; }
 	inline bool OnRamp(const FVector& Q) { return Q.X <= -1200 && Q.X > -1200 - RampRun && FMath::Abs(Q.Y) < BayHalf; }
 	inline bool OnPad(const FVector2D& Q, float Grow = 0) { return Q.X <= -1200 + Grow && Q.X > PadX - PadHalfX - Grow && FMath::Abs(Q.Y) < PadHalfY + Grow; }
@@ -32,12 +34,12 @@ struct FCityFrame
 	FVector DirOut(const FVector& L) const { const FVector2D Q = CityTurn(FVector2D(L.X, L.Y), Yaw); return FVector(Q.X, Q.Y, L.Z); }
 	FVector DirIn(const FVector& W) const { const FVector2D Q = CityTurn(FVector2D(W.X, W.Y), -Yaw); return FVector(Q.X, Q.Y, W.Z); }
 };
-struct FCityStake { FVector2D P; float Yaw = 0; };
+struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // bAuto: put there by the autopilot to get round something
 // Moves by distance, not by time, so the preview and the real thing follow the same line at any speed.
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Belt, Picker, Count };      // the last two live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Belt, Picker, Count };      // the last two live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
 extern const FCityThingDef kCityThings[int(ECityThing::Count)];
@@ -74,7 +76,9 @@ public:
 	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return FMath::Abs(Drive.V) > 5; } float LaneHigh() const;
 	void Preview(const FCityStake* Extra, FCityPreview& Out) const;
 	FVector2D Tail() const { return Route.Num() ? Route.Last().P : Drive.F.P; }
-	double Range() const { return Fuel; } float StairRun() const { return 320; } float StairHalf() const { return 60; } bool OnStair(const FVector& Q, float Slack = 0) const { return Q.X < -1190 && Q.X > -1200 - StairRun() - Slack && FMath::Abs(Q.Y - Ship::StairY) < StairHalf() + Slack; } float StairZ(float X) const { return FMath::Lerp(20.f, Body().DeckZ, FMath::Clamp((X + 1200 + StairRun()) / StairRun(), 0.f, 1.f)); }
+	double Range() const { return Fuel; } float StairRun() const { return bRear ? 596 : 320; } float StairHalf() const { return bRear ? 82 : 60; } float BackSpeed() const { return bRear ? 250 : 130; }
+	int32 Beacons() const { int32 n = 0; for (int32 i = Drive.Leg; i < Route.Num(); ++i) n += !Route[i].bAuto; return n; }
+	bool bRear = false, bDetour = false, bTaste = false, bFreight = false; FCityOrders Orders; bool SendSkiff(); void Reward(ECityOrder O); void Sound(const TCHAR* N); TArray<FCityStake> WayTo(const FCityStake& S) const; bool OnStair(const FVector& Q, float Slack = 0) const { return Q.X < -1190 && Q.X > -1200 - StairRun() - Slack && FMath::Abs(Q.Y - Ship::StairY) < StairHalf() + Slack; } float StairZ(float X) const { return FMath::Lerp(20.f, Body().DeckZ, FMath::Clamp((X + 1200 + StairRun()) / StairRun(), 0.f, 1.f)); }
 	float Thick = 0; bool bInBank = false;
 
 	// ---- stock
@@ -110,6 +114,8 @@ public:
 	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;
 	UPROPERTY() TObjectPtr<USceneComponent> RampPart;
 private:
+	bool Plan(const FVector2D& A, float Yaw0, const FVector2D& B, TArray<FVector2D>& Out) const; bool Swept(const FVector2D& A, float Yaw0, const FVector2D& B) const; UPROPERTY() TObjectPtr<USceneComponent> StairPart; UPROPERTY() TObjectPtr<USceneComponent> RailPart; UPROPERTY() TObjectPtr<USceneComponent> GatePart; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BackLamps; float GateT = 0; public: float GateNear = 0; private:
+	mutable FVector2D WayFrom = FVector2D(1e9, 0), WayGoal = FVector2D(1e9, 0); mutable TArray<FVector2D> WayLast;
 	void Roll(float Dt); void Scoop(float Dt); void ClearLane(float Dt); void Flatten(const FCityBlock& Hull); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Draw(float Dt); void Tracks(); void Heaps();
 	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LinkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BigSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmallSet; TArray<FTransform> LinkT, BigT, SmallT; TArray<FVector> TrunkLine[2]; double Tread[2] = {}; FCityFrame TreadF; bool bTread = false; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;

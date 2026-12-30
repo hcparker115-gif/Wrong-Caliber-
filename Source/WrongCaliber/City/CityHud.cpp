@@ -342,7 +342,7 @@ struct FDials
 			Roadway.Heavy > 50 ? WCA::RoundColor(Round::R762).ToFColorSRGB() : Soft,262,1,false);
 		Print(FString::Printf(TEXT("Fuel left after: %.0f m"),FMath::Max(0.,City.Fuel-Roadway.Length)/100),
 			X+15,Y+68,12,Roadway.bDry ? Red : Soft,218);
-		Print(FString::Printf(TEXT("%d of 4 beacons set"),FMath::Max(0,City.Route.Num()-City.Drive.Leg)),X+466,Y+68,12,Soft,218,1);
+		Print(FString::Printf(TEXT("%d of 4 beacons set"),FMath::Max(0,City.Beacons())),X+466,Y+68,12,Soft,218,1);
 		Strip(TEXT("[Mouse] Move     [Wheel] Turn     [Shift + Wheel] Height     [Left mouse] Set beacon     [X] Remove last     [F] Roll out     [Right mouse] Done"),
 			Mid,Height-Margin-15,Width-2*Margin,Cream,Rule,12);
 		Sight(Mid-1,Horizon-9,2,18,Cream);
@@ -385,7 +385,7 @@ struct FDials
 		Sheet(X,Y,218,70);
 		if (Cart || Helm)
 		{
-			const int32 Beacons = FMath::Max(0,City.Route.Num()-City.Drive.Leg);
+			const int32 Beacons = FMath::Max(0,City.Beacons());
 			const int32 Drums = Cart ? Pawn.Drums() : 0;
 			Print(Cart ? TEXT("CART") : City.bHand ? TEXT("BY HAND") : City.bGo ? TEXT("AUTOPILOT") : TEXT("AUTOPILOT, HOLDING"),
 				X+12,Y+15,12,Cart ? Cream : City.bHand ? Amber : Mint,190);
