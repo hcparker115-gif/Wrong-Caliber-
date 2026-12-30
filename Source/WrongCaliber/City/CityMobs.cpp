@@ -70,7 +70,7 @@ void AWCMobs::DeckMap()
 bool AWCMobs::Spawn(const FVector2D& P, bool bRise, bool bSleep)
 {
 	if (Idle.IsEmpty()) return false; FMob& m = M[Idle.Pop(EAllowShrinking::No)]; m = FMob(); m.S = Walk; m.P = FVector(P, Field->DriveAt(P.X, P.Y)); const bool bRun = Rng.FRand() < .22f; m.Speed = bRun ? Rng.FRandRange(235.f, 285.f) : Rng.FRandRange(110.f, 170.f);
-	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); m.bStairs = Rng.FRand() < .5f; m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; return true;
+	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); m.bStairs = Rng.FRand() < (City->bRear ? .25f : .5f); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; return true;
 }
 bool AWCMobs::SpawnFar(const FVector& Eye, const FVector& Look)
 {

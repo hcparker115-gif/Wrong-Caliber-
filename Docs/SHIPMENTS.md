@@ -55,3 +55,10 @@ Acts 2 to 4 add salvage from the crane, then assembled parts from the manufactor
 ## Built in milestone 4 (2026-12-29)
 Dock at (-740,-250) inside the ring, port side, board behind it. Code: City/CityOrders. Orders open now: The first line (400 of your caliber), Full circle (1,000 + 1,000), Back in business (800 slugs, 2 crates of parts), Second opinion (600 9mm, 600 5.56), Taste (900 5.56, 900 slugs, after Second opinion). A shipment takes about a minute there and back. Corner office and the refit are milestone 5.
 Autopilot: Second opinion plans round buildings on a 4 m grid (worst plan 4 ms). In a test of 125 beacons that used to be blocked, 23 became reachable; most of the others stand inside buildings.
+
+## Built in milestone 5 (2026-12-29)
+Corner office: 600 7.62 and one parts crate. Reward: four corner tubs, rails with gaps for them, four guns under the rim, one more water-cooled gun.
+- Tubs: a water-cooled gun placed within 230 of a corner snaps into it and stands 116 higher (`Lift`). Anything that picks or draws a thing by height must add `Lift`.
+- Guns under the rim (`Under`): load 40 rounds of 7.62 at a time straight from the bins, only see zombies below deck level on their own side.
+- Marked rounds: one turns up on the bench as sorting goes on. Reading it gives a bearing from where the ship stands; two readings from places at least 50 m apart cross, which points at Hull 02.
+- Test: `-wccorner`, 8 checks, now part of Tools/milestone.sh.

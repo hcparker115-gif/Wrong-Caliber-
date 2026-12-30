@@ -1,10 +1,10 @@
 #!/bin/bash
-# milestone.sh <tag> <folder>: package into DemoCity or DemoCityNext, then run every packaged check. One line per check at the end.
+# milestone.sh <tag> <folder>: package into DemoCity, DemoCityNext or DemoCityThird, then run every packaged check. One line per check at the end.
 # Hold the turn while it packages. Use the folder the desktop shortcut does NOT point at, so a copy being played is left alone.
 cd "$(dirname "$0")/.."; tag=$1; export DEMO=${2:-DemoCityNext}
 busy() { powershell -NoProfile -Command "(Get-CimInstance Win32_Process | Where-Object { \$_.Name -like 'WrongCaliber*' -and \$_.CommandLine -like '*\\$DEMO\\*' } | Measure-Object).Count" | tr -d '\r'; }
 while [ "$(busy)" != 0 ]; do sleep 10; done
-[ $DEMO = DemoCity ] && B=package.bat || B=package-next.bat
+case $DEMO in DemoCity) B=package.bat;; DemoCityThird) B=package-third.bat;; *) B=package-next.bat;; esac
 cmd //c ".\\Tools\\$B"
 grep -q "BUILD SUCCESSFUL" Saved/Reports/package.log || { echo "PACKAGE FAILED"; grep -E "error|Error:" Saved/Reports/package.log | head -20; exit 1; }
 echo PACKAGED; bash Tools/turn.sh drop claude
@@ -14,5 +14,6 @@ bash Tools/demo.sh ${tag}w 84 -wccal=1 -wcwheel -wcset=${tag}w | head -1
 bash Tools/demo.sh ${tag}c 92 -wcclick -wcset=${tag}c | head -1
 bash Tools/demo.sh ${tag}b 75 -wccal=1 -wcbelt -wcset=${tag}b | head -1
 bash Tools/demo.sh ${tag}o 232 -wccal=1 -wcorder -wcset=${tag}o | head -1
+bash Tools/demo.sh ${tag}k 60 -wccal=1 -wccorner -wcset=${tag}k | head -1
 bash Tools/demo.sh ${tag}t 385 -wctour=1 -wcpics -wcset=${tag}t | head -1
-for k in s w c b o t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+for k in s w c b o k t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
