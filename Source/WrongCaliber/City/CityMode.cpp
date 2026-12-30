@@ -795,7 +795,7 @@ void AWCCityMode::Clicks(float Real)
 	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
 	static const bool bCards = FParse::Param(FCommandLine::Get(), TEXT("wcpostcard")); if (bCards) { Postcards(Real); return; }
-	static const bool bLnd = FParse::Param(FCommandLine::Get(), TEXT("wcland")); if (bLnd) { Country(Real); return; }
+	static const bool bLnd = FParse::Param(FCommandLine::Get(), TEXT("wcland")); if (bLnd) { Country(Real); return; } static const bool bRoad = FParse::Param(FCommandLine::Get(), TEXT("wcroad")); if (bRoad) { Road(Real); return; }
 	static const bool bPnt = FParse::Param(FCommandLine::Get(), TEXT("wcpaint")); if (bPnt) { Painted(Real); return; }
 	static const bool bFrg = FParse::Param(FCommandLine::Get(), TEXT("wcforge")); if (bFrg) { Forged(Real); return; }
 	static const bool bBkt = FParse::Param(FCommandLine::Get(), TEXT("wcbucket")); if (bBkt) { Bucket(Real); return; }

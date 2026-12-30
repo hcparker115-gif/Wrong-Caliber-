@@ -92,7 +92,7 @@ public:
 	void Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Caliber);
 	void Advance(float Dt); void Enter(const TArray<FCityBlock>& InBlocks, const FVector2D& P);      // a new district
 	const FCityChassis& Body() const { return kChassis[Ship::Tier]; }
-	static constexpr float ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 10000, FeedReach = 650;
+	static constexpr float ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 50000, FeedReach = 650;
 
 	// ---- driving
 	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false, bBack = false, bGarageOpen = false, bHand = false; float Gas = 0, Wheel = 0, Swing = 0; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;

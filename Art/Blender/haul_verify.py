@@ -4,7 +4,10 @@ import json,cv2,numpy as np,sys
 cv2.setNumThreads(1)
 art=Path(__file__).resolve().parents[1]
 folder=art/'Concepts/Truck'
-inventory=json.loads((folder/'inventory.json').read_text())['parts']
+armour='armour' in sys.argv
+inventory=json.loads((folder/('armour.json' if armour else 'inventory.json')).read_text())['parts']
+if armour:
+    for row in inventory.values():row['maps']=row['size']
 out={}
 for n,row in inventory.items():
     path=art/'ExportMatch'/n
@@ -20,7 +23,7 @@ for n,row in inventory.items():
             out[n]=[int(v) for v in a.max((0,1))[::-1]]
             if n.endswith(('_Lens','_Glass')):assert not a.any()
         if t=='Normal':assert a.shape[2]==3 and a[:,:,0].min()>=127
-assert all(out[n][0]==255 for n in ('TK_Cab_Deck','TK_Cab_Cage','TK_Cab_Plate','TK_Bed_Hopper'))
-(folder/'paint.json').write_text(json.dumps(out,indent=2))
+assert all(out[n][0]==255 for n in (inventory if armour else ('TK_Cab_Deck','TK_Cab_Cage','TK_Cab_Plate','TK_Bed_Hopper')))
+(folder/('armour_paint.json' if armour else 'paint.json')).write_text(json.dumps(out,indent=2))
 print('Validated',len(out),'FBX folders and',5*len(out),'maps')
 

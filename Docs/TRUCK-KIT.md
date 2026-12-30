@@ -96,3 +96,20 @@ python -B Art/Blender/haul_run.py show final pictures save
 python -B Art/Blender/haul_verify.py
 ```
 
+
+## Strongbox bolt-on armour | second pass
+
+[Revised comparison](../Art/Concepts/Truck/builds_v2.png) · [Strongbox](../Art/Concepts/Truck/strongbox_v2.png) · [Driver's view](../Art/Concepts/Truck/driver_v2.png) · [Armoured scene](../Art/Blender/Scenes/Truck_v2.blend) · [Measurements](../Art/Concepts/Truck/armour.json) · [Paint audit](../Art/Concepts/Truck/armour_paint.json)
+
+These three additional exports reuse the original sockets. Keep the original 36 meshes and use the new parts independently. The inspection scene shows the full set on Strongbox.
+
+| Part | Socket | UE cm | Rotation | Travel | Size cm | Triangles | Maps | Tradeoff |
+|---|---|---|---|---|---|---:|---|---|
+| `TK_CabMantlet` | Cab | 100, 0, 79 | 0, 0, 0 | Fixed | 137.3 × 183.2 × 66.4 | 2,584 | 2K | Armoured brow and narrow side slots reduce lateral vision but leave the centre of the windshield open. |
+| `TK_WheelShield` | Hub | Each axle, ±87, 36 | L 0, R yaw 180° | Fixed to the stationary hub socket | 92.3 × 12.0 × 51.5 | 968 each | 1K | A full outer plate protects each hub. Only the wheel inside it spins. |
+| `TK_BedFort` | Bed | −176, 0, 88 | 0, 0, 0 | Pitch 0 to +38° with bed | 145.8 × 193.0 × 98.1 | 3,468 | 2K | Higher sides shield cargo and make it harder to reach over the lip. Parent to the moving bed at local identity. |
+
+The three folders add 21.25 MB. The full set makes the trucks 235.2 cm wide. With the blade raised their lengths are 456.9, 461.1 and 505.8 cm respectively. Overall height stays 247.9 cm. The expanded sweep logged 140,123 compatible pair tests with only the existing glazing and automatic seating contacts. Bed and walls share a single rigid transform. The original short-ramp and legacy animation caveats still apply.
+
+To rebuild the additions against a complete base kit, use `python -B Art/Blender/haul_run.py armour build all check sweep ramp report`. Publish only into empty destinations with `python -B Art/Blender/haul_run.py armour publish`. Render with `python -B Art/Blender/haul_run.py armour show final strongbox driver save` and verify with `python -B Art/Blender/haul_verify.py armour`.
+

@@ -2,6 +2,8 @@
 #include "City/CityMode.h"
 #include "City/CityLand.h"
 #include "City/CityScene.h"
+#include "City/CityMobs.h"
+#include "City/CityPlayer.h"
 #include "WrongCaliber.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -38,5 +40,26 @@ void AWCCityMode::Country(float Real)
 		// Dig, leave, come back.
 		static FVector2D Hole(420000, 60000); static float Was = 0; const int32 x = AWCField::IX(Hole.X), y = AWCField::IY(Hole.Y); if (n == 0) { Was = Field->Raw(x, y); FCityLot L{InPlace, 0.}; Field->Take(x, y, 30, &L); n = 1; } Look(Hole + FVector2D(600000, 0), 900, 0, -8);
 		if (At - T0 > 11) { Is(TEXT("a hole stays a hole"), FMath::Abs(Field->Raw(x, y) - (Was - FMath::Min(Was, 30.f))) < .1f && Field->Loaded() < 1500, FString::Printf(TEXT("was %.0f now %.0f"), Was, Field->Raw(x, y))); Note(TEXT("LAND done")); ++K; }
+	}
+}
+
+// The ship on the long road: out past the old edge of the world, eating as it goes. Then the driver walks off and trouble goes with them.
+void AWCCityMode::Road(float Real)
+{
+	static float At = 0, Worst = 0, T0 = 0; static int32 K = 0, i = 0, Late = 0, n = 0; static double Far = 0; static FVector2D P0, Was; At += Real; AWCCity* C = City; auto* P = Player(); if (!P || At < 4) return; auto Note = [](const FString& S) { UE_LOG(LogTemp, Display, TEXT("%s"), *S); }; const auto& W = CityLand::Roads()[0].P;
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("ROAD %s %s | x %.0f y %.0f, %.0f m so far, tray %.0f fuel %.0f m, alive %d, walls %d, tiles %d dug %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, C->Frame().P.X, C->Frame().P.Y, Far / 100, C->InTray(), C->Fuel / 100, Mobs->Alive(), Scene->Walls(), Field->Loaded(), Field->Kept(), *More)); };
+	auto Cam = [&](const FVector& A, const FVector& B) { bCam = true; CineAt = C->Frame().Out(A); CineLook = (C->Frame().Out(B) - CineAt).Rotation(); CineFov = 70; }; P->HP = 100; C->HouseHP = C->HouseMax();
+	if (K == 0) { i = 6; const FVector2D D = W[i + 1] - W[i]; C->Settle(W[i], float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)))); C->Fuel = C->FuelMax; P0 = Was = W[i]; ++i; K = 1; T0 = At; return; }
+	if (K == 1)
+	{
+		Far += FVector2D::Distance(C->Frame().P, Was); Was = C->Frame().P; for (double& t : C->Tray) if (C->InTray() > 1500) t *= .5; C->bBiteOk = true; while (C->Beacons() < C->BeaconMax() && i < W.Num()) { const FVector2D D = W[i] - W[i - 1]; if (!C->AddStake({W[i], float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)))})) break; ++i; } if (!C->bGo) C->ToggleGo();
+		static int32 Pic = 0; if (Pic > 0) --Pic; /* a picture stalls the frame after it, which no player will ever see */ if (At - T0 > 6 && !Pic) { Worst = FMath::Max(Worst, Real); Late += Real > .033f; ++n; } Cam(FVector(-3400, 2300, 1500), FVector(1200, 0, 200)); if (int32((At - T0) / 15) != int32((At - Real - T0) / 15)) { Pic = 4; Snap(FString::Printf(TEXT("r_%d"), int32((At - T0) / 15))); }
+		if (At - T0 > 75) { const FVector B = C->Frame().Out(FVector(-3000, 0, 0)); Is(TEXT("drives the long road"), Far > 22000, FString::Printf(TEXT("hold %d"), int32(C->Hold))); Is(TEXT("leaves a road behind"), Field->HeightAt(B.X, B.Y) < 45 && Field->Kept() > 30, FString::Printf(TEXT("%.0f cm behind"), Field->HeightAt(B.X, B.Y))); Is(TEXT("no stumbles"), Worst < .07f, FString::Printf(TEXT("worst %.1f ms, over 33 ms %d of %d"), Worst * 1000, Late, n)); C->bGo = false; bCam = false; K = 2; T0 = At; Mobs->Clear(); }
+	}
+	else if (K == 2)
+	{
+		// Three hundred metres off, on foot, and alone. For now.
+		const FVector2D Q = C->Frame().P + FVector2D(0, 30000); P->Where = ECityWhere::Ground; P->P = FVector(Q, Field->DriveAt(Q.X, Q.Y)); C->Heat = 60; if (At - T0 < 22) return; int32 Me = 0, Ship_ = 0; for (int32 m = 0; m < AWCMobs::Max; ++m) if (Mobs->Live(m)) { const FVector2D X(Mobs->At(m)); Me += FVector2D::Distance(X, Q) < 13000; Ship_ += FVector2D::Distance(X, C->Frame().P) < 13000; }
+		Snap(TEXT("r_alone")); Is(TEXT("trouble follows the player"), Mobs->Out() && Me > 5 && Ship_ < Me, FString::Printf(TEXT("%d round the player, %d round the ship"), Me, Ship_)); Note(TEXT("ROAD done")); K = 3;
 	}
 }
