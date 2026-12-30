@@ -30,6 +30,15 @@ def floor(n,l,w,h,hatch=None):
             assert abs(ray(a,hatch+x,y,5,5)-ray(b,hatch+x,y,5,5))<.001,(n,x,y)
             hatchRays+=1
     report[n]=dict(common=common,lost=lost,filled=filled,maxDeltaMM=round(delta*1000,4),hatchRays=hatchRays)
+    if n=='City_Pad':
+        # A BVH ray on a lamp bevel can choose either adjacent surface. Compare
+        # every triangle above the base slab exactly, independent of tree ordering.
+        def upper(o):
+            vs,faces=get(o)
+            return sorted(tuple(sorted(tuple(vs[i]) for i in f)) for f in faces if max(vs[i].z for i in f)>.05401)
+        original=upper(a)
+        assert original==upper(b)
+        report[n]['identicalUpperTriangles']=len(original)
     print('FLOOR',n,report[n],flush=True)
     assert not lost and delta<.03
 def spans(o,l,w):
@@ -98,9 +107,15 @@ def machines():
                 assert abs(ray(o,-1.95+x,.9*(i-2)+y,1.011,.77)-.35)<.001,(i,x,y)
     report['City_Depot']=dict(hopperRays=1173,bedCM=70,binRays=1445,binFloorCM=35)
     a,b=pair('BW_Crate')
-    for x,y in product(np.linspace(-.374,.374,19),repeat=2):
-        for o in (a,b):assert abs(ray(o,x,y,.72,.7)-.094)<.001,(x,y)
-    report['BW_Crate']=dict(openingRays=361,floorCM=9.4)
+    # Include the four 84 mm corner posts and rear hinge sleeves in the reference.
+    baseHits=0
+    for x,y in product(np.linspace(-.384,.384,39),repeat=2):
+        za,zb=[ray(o,x,y,.72,.7) for o in (a,b)]
+        assert (za>.10)==(zb>.10),(x,y,za,zb)
+        if za<=.10:
+            assert abs(za-.094)<.001 and abs(zb-.094)<.001,(x,y,za,zb)
+            baseHits+=1
+    report['BW_Crate']=dict(openingRays=1521,clearRays=baseHits,floorCM=9.4)
     a,b=pair('BW_Board')
     for z in (1.93,1.75,1.58,1.43,1.28,1.08):
         for y in np.linspace(-.88,.88,45):

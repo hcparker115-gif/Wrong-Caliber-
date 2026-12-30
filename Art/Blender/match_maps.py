@@ -20,6 +20,10 @@ palette={
  'name16':'262d2f 136 108','serial':'2f3535 145 82','notice':'313531 151 46',
  'badge16':'98d9f3 132 24','capacity':'282a28 149 61','dial':'d6caa8 173 9'}
 def label(k,w,h):
+    from sv16_spec import labels,titles
+    from grab16_spec import names
+    code=sys.argv[1][3:] if len(sys.argv)>1 else ''
+    label16=titles[code[4:6]].upper() if code.startswith('762_') else names.get(code,labels.get(code,'CISTERN'))
     a=Image.new('L',(w,h));p=ImageDraw.Draw(a)
     if k=='dial':
         for i in range(31):
@@ -27,9 +31,15 @@ def label(k,w,h):
             def q(r):return (w*(.5+r*np.cos(v)),h*(.5+r*np.sin(v)))
             p.line([q(.31 if i%5==0 else .36),q(.41)],255,max(1,w//90))
         p.arc((.06*w,.06*h,.94*w,.94*h),-38,0,230,max(1,w//26))
+        if code=='Cool_Loop':
+            for j in range(7):
+                v=np.pi*(.75+1.5*j/6)
+                p.text(q(.254),str(j*10),font=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',max(7,w//15)),anchor='mm',fill=255)
+            p.text((w*.5,h*.7),'PSI',font=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',max(7,w//14)),anchor='mm',fill=240)
+            p.ellipse((.034*w,.034*h,.966*w,.966*h),outline=185,width=max(1,w//125))
         p.ellipse((.455*w,.455*h,.545*w,.545*h),fill=255)
         return np.asarray(a,'f')/255
-    words={'notice':'NO STEP','name16':'CISTERN','serial':'B.W.   01 / 17','badge16':'7.62','capacity':'24'}[k]
+    words={'notice':'NO STEP','name16':label16,'serial':'B.W.   01 / 17','badge16':'7.62','capacity':'24'}[k]
     font=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',125)
     b=font.getbbox(words)
     t=Image.new('L',(b[2]-b[0]+4,b[3]-b[1]+4))
@@ -147,6 +157,13 @@ def bake(name,size,layout,stage=None):
         a=tread(size)
     root=Path(__file__).resolve().parents[1]/'ExportMatch'/name
     if stage:root=Path(stage)/name
+    if name in ('SV_HandJig','SV_DieHead'):
+        from match_finish import source
+        for tag,c in [('BaseColor',slice(0,3)),('Roughness',3),('Metallic',4),('Normal',slice(5,8))]:
+            orig=source(name,tag)
+            assert len(orig)==size
+            a[:size//2,:,c]=orig[:size//2]
+        paint[:size//2]=0
     assert not np.any(paint.sum(2,dtype=np.uint16)>255)
     if name.startswith('SV_'):assert paint[:,:,0].max()==255,name
     for key,data in [('Paint',paint),('BaseColor',a[:,:,:3]),('Roughness',a[:,:,3]),('Metallic',a[:,:,4]),('Normal',a[:,:,5:])]:

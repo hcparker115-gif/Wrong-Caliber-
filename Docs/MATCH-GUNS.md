@@ -94,6 +94,12 @@ python -B Art/Blender/match_run.py batch2_proof deck_before deck_after side_serv
 
 The build also accepts `line`, `maps`, `sides`, `access` or exact replacement names. It stages on the same volume in the system temporary directory, reimports the FBX, checks its bounds, pivot, slot, UVs, triangle budget and map dimensions, then moves the complete folder into place. Previous folders stay in the staging directory. Only hulls use 4K. Small parts use 1K and the other assets use 2K.
 
+**Batch 2 checks** One of each delivered mesh totals 489,364 triangles against 437,398 in the source kit. Every replacement has one material slot, one UV channel and its original pivot. The largest bound delta is below 0.0003 cm. No exported UV triangle is collapsed. Every mask has mutually exclusive channels and a channel sum at or below 255. The inventory reports area-weighted median density over all faces, including hidden interiors. The sorter measures 412 px/m. The control house still has a low whole-mesh median of 115 px/m because the nested cabin shells and large roof faces share the 2K atlas.
+
+The 5 cm floor grid found no lost coverage. All 1,875 hatch probes and four rail opening comparisons passed. The revised 01 hull has identical vertex and face-index streams to the first pass. The earlier edge changes still account for up to 9 mm against the original export. The pad has 4,228 identical triangles above its base slab. The raw ray test still reports a 1.5 mm discrepancy. Comparing the complete upper triangle sets directly confirms that the walkable geometry matches.
+
+The seven ribbons passed 19,170 clearance probes. The picker retains 15 mm above the belt at full stroke. The fan has 30.8 mm radial throat clearance and 5 mm at the hub. The three ladder assemblies were compared at 101 positions each. The original BW adjacent guides touch throughout the stroke and the replacements have the same contact pattern. BT and UP have no inter-section contacts. The full 84 degree gate sweep clears the sections. The checks also cover the dock handle, cargo opening, receiving bins, hopper, door sill and board text plane.
+
 [Source measurements](../Art/Concepts/MatchGuns/batch2_baseline.json) / [Export inventory](../Art/Concepts/MatchGuns/batch2_inventory.csv) / [Clearance measurements](../Art/Concepts/MatchGuns/batch2_clearance.json)
 
 [Deck before](../Art/Concepts/MatchGuns/batch2_deck_before.png) / [Deck after](../Art/Concepts/MatchGuns/batch2_deck_after.png) / [Ladder before](../Art/Concepts/MatchGuns/batch2_ladder_before.png) / [Ladder after](../Art/Concepts/MatchGuns/batch2_ladder_after.png)
@@ -101,6 +107,62 @@ The build also accepts `line`, `maps`, `sides`, `access` or exact replacement na
 [Service green at 25 m](../Art/Concepts/MatchGuns/batch2_side_service.png) / [Tea service](../Art/Concepts/MatchGuns/batch2_side_cream.png) / [Return to sender](../Art/Concepts/MatchGuns/batch2_side_red.png)
 
 The comparisons use matching cameras, neutral daylight and AgX. Before views use the source kit. After views use the exported FBXs and maps. Runtime labels, dust, wetness and animated gate bars need an in-engine check. The original bogies and wheel hardware still carry the older saturated finishes and are conspicuous under pale paint. They remain in group 4.
+
+## Batch 3. Running gear, player weapons and later decks
+
+**Scope** 112 complete six-file replacements, including two revisions to the first Cistern set. This adds 110 new names to the previous 78 for a total of 188. The historical groups below retain their original ordering. Use the batch inventories to select imports.
+
+The running gear keeps the original hinge barrels, shoe profile, wheel radii and guide locations. The ploughs use service enamel between the ribs, with the cutting edge, pin heads and warning panels left out of the paint mask. Wheel rings have radial tooling and tyre mould lines. The crawler uses individual upper panels and fasteners.
+
+The action and barrel shapes still identify the six builds. Survey has a raised bolt handle, Witness a bridge and underslung rod, Cistern a jacket, Water Works the paired cam covers and longitudinal ribs, Handbill two ports and Print Run a five-port bank. The last two use small fixed brick-red identifiers. The scope has a knurled adjustment cap. The loop uses swept copper returns, hexagonal unions and a graduated pressure gauge with figures and units. The 7.62 plates, capacity numbers, sight glass and moving indicators are protected. The jig and die reserve both original upper atlas rows for the packet material overrides. The line, tower and train signs use the original artwork.
+
+### Batch 3 delivery
+
+**Running gear and bow (21)**  `BW_Bogie`, `BW_BigWheel`, `BW_SmallWheel`, `BW_Link`, `BW_Plough_L`, `BW_Plough_R`, `BW2_SidePlough_L`, `BW2_SidePlough_R`, `BW3_SidePlough_L`, `BW3_SidePlough_R`, `BW3_Crawler`, `BW3_Outrigger`, `BW_Reverse_Lamp`, `BW2_BlankingPlate`, `BW2_Intake_M`, `BW2_Scaffold`, `BW2_Scaffold_L`, `BW2_Pad`, `BW3_Plot`, `City_Trunk`, `City_Stand`
+
+**Player gun modules (24)**  `SV_762_A1_Action`, `SV_762_A1_Barrel`, `SV_762_A2_Action`, `SV_762_A2_Barrel`, `SV_762_B2_Action`, `SV_762_B2_Barrel`, `SV_762_C1_Action`, `SV_762_C1_Barrel`, `SV_762_C2_Action`, `SV_762_C2_Barrel`, `SV_Mount_Brake`, `SV_Mount_Snap`, `SV_Trip_Cam`, `SV_Trip_Governor`, `SV_Sight_Twin`, `SV_Sight_Scanner`, `SV_Feed_Stick`, `SV_Feed_Drum`, `SV_Cool_Fins`, `SV_Cool_Sink`, `SV_End_Plain`, `SV_End_Inductor`, `SV_Sight_Scope`, `SV_Cool_Loop`
+
+**Hand tools, salvage and cart (16)**  `SV_HandJig`, `SV_DieHead`, `SV_ReturnBin`, `SV_ReturnRack`, `SV_BenchVise`, `SV_TestStand`, `SV_SortGate`, `SV_Grab_Head`, `SV_Grab_Hopper`, `SV_Grab_Jaw`, `SV_Grab_JawL`, `SV_Grab_Rest`, `AmmoHopper`, `Cart_Body`, `Cart_Steer`, `Cart_Wheel`
+
+**Crane (15)**  `BW2_Crane_Boom`, `BW2_Crane_Bridge`, `BW2_Crane_Bridge2`, `BW2_Crane_Head`, `BW2_Crane_Hook`, `BW2_Crane_Jacks`, `BW2_Crane_Rail`, `BW2_Crane_Rods`, `BW2_Crane_Stands`, `BW2_Crane_Trolley`, `BW3_Crane_Boom_Tip`, `BW3_Crane_Leg`, `BW3_Crane_Rod`, `BW3_Crane_Sleeve`, `BW3_Crane_Stop`
+
+**Bridge, silo, edge belts, Works and Upstairs (36)**  `BT_Base`, `BT_Tower`, `BT_Wheelhouse`, `BT_Mast`, `BT_Lamp`, `BT_Dish`, `BW2_Silo`, `BW2_Edge2_100`, `BW2_Edge2_Turn`, `WK_Press`, `WK_Press_Ram`, `WK_Press_Wheel`, `WK_Assembly`, `WK_Assembly_Arm`, `WK_Assembly_Fore`, `WK_Receiver`, `WK_Drum`, `WK_Barrel_Long`, `WK_Barrel_Short`, `WK_Pocket`, `UP_Bench`, `UP_Bunting`, `UP_Cradle`, `UP_Davit`, `UP_Gallery`, `UP_Gallery_End`, `UP_Gallery_Rail`, `UP_Lift`, `UP_Planter`, `UP_PostBox`, `UP_Sign`, `UP_StreetLamp`, `UP_Train_Claw`, `UP_Train_Loco`, `UP_Train_Wagon`, `UP_Trough`
+
+### Build and review batch 3
+
+Run from the project root. Keep the builds in numerical order when rebuilding all batches, so the revised Cistern sight and cooling loop are installed last. The launcher uses one background Blender process with factory settings, no audio, idle priority and three threads. The rasterizer uses at most two OpenCV threads while Blender waits.
+
+```
+python -B Art/Blender/match_run.py batch3 baseline
+python -B Art/Blender/match_run.py batch3 all
+python -B Art/Blender/match_batch3_metrics.py
+python -B Art/Blender/match_run.py batch3_check all
+python -B Art/Blender/match_run.py batch3_proof all
+```
+
+The build accepts `gear`, `weapons`, `tools`, `crane`, `more` or exact names. Add `test` for geometry only. Each folder is staged on the same volume, reimported, checked and published as a unit. The previous folder stays in the temporary staging directory. The measurements are in Blender-local centimetres unless a field gives other units.
+
+[Source measurements](../Art/Concepts/MatchGuns/batch3_baseline.json) / [Export inventory](../Art/Concepts/MatchGuns/batch3_inventory.csv) / [Clearances](../Art/Concepts/MatchGuns/batch3_clearance.json)
+
+### Batch 3 comparisons
+
+The track views share the finished flank. The gun row uses the original 1917 at the left, then Survey, Witness, Cistern, Water Works, Handbill and Print Run. Display blocks align the bores. The crane is the third-stage assembly with the telescope partly extended. Before and after use the same neutral daylight, AgX, camera and part transforms.
+
+| View | Source | Refit |
+|---|---|---|
+| Running gear and plough | [Before](../Art/Concepts/MatchGuns/batch3_running_before.png) | [After](../Art/Concepts/MatchGuns/batch3_running_after.png) |
+| Gun families | [Before](../Art/Concepts/MatchGuns/batch3_guns_before.png) | [After](../Art/Concepts/MatchGuns/batch3_guns_after.png) |
+| Crane | [Before](../Art/Concepts/MatchGuns/batch3_crane_before.png) | [After](../Art/Concepts/MatchGuns/batch3_crane_after.png) |
+| Yard cart | [Before](../Art/Concepts/MatchGuns/batch3_cart_before.png) | [After](../Art/Concepts/MatchGuns/batch3_cart_after.png) |
+| Cistern close-up | [Before](../Art/Concepts/MatchGuns/batch3_detail_before.png) | [After](../Art/Concepts/MatchGuns/batch3_detail_after.png) |
+
+### Batch 3 checks and limits
+
+* The 112 FBXs retain their pivot frames, material names and single slot, UV set and colour attributes. No dimensions changed intentionally. The largest absolute bound difference is 0.000261 cm on `BW3_SidePlough_L`. Each directory contains its FBX and five maps. There are 84 sets at 2K and 28 at 1K. The exposed steel of `BW_Link` and fixed post-office red of `UP_PostBox` have zero masks. The complete export audit checks degenerate faces, coincident triangles, UV area, channel exclusivity, PNG formats and the jig and die stamp pixels.
+* The link retains all 516 triangles and its original positions. Pitch is 506.005 mm over 28 links and 506.000 mm over 146. All 133,632 tread coverage rays hit. The peak hinge offset is 24.594 mm against 41.5 mm available. Big, small and cart wheel radii remain 1,218, 450 and 380 mm. Their respective counts are 5,872, 3,664 and 13,072 triangles.
+* All 10,206 valid gun configurations passed over 41 elevations from -20 to +20 degrees. The solver groups 418,446 cases into 1,195 distinct pairs and 225 mount sweeps. The station test traced 700,608 rays. On the lower deck the legacy feet at 15 and 20 cm clear the rail. At 25 cm four placements overlap the rail and at 35 cm sixteen do. Keep the existing placement and firing restrictions. The continuous yaw checks cover 31 degrees either side with ports up to 4.4 cm off axis and 41 degrees either side on axis.
+* All 118,272 floor comparisons and 6,120 belt probes passed. The five telescoping crane pairs stayed clear in 221 poses. Across all ten crane pairs the sweep found no new contact poses. The same comparison covered 128 cart wheel poses, 128 bogie wheel poses and 101 die positions. Axles, rollers and guides already touch by design, so these comparisons cannot rule out a change in penetration depth at an existing contact. Both grab jaws, tower, Works and Upstairs also passed their production motion and fit checks.
+* This batch leaves every separate lens, moving surface, the existing Upstairs ladders, the 1917 reference and the other Cistern modules alone. The proof views use exported models. No game, editor, import or in-engine five-metre readability test was run.
 
 ## Rollout by exposure
 

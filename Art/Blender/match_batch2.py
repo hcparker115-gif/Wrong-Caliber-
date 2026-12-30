@@ -13,7 +13,7 @@ maps_only=['BW_Crate_Lid','BW_Dock_Lever','BW_Feed_Window']
 allparts=line+sides+access
 selected=[n for n in allparts+review if n in args or ('all' in args and n in allparts) or (('maps' in args or 'all' in args) and n in maps_only) or ('line' in args and n in line) or ('sides' in args and n in sides) or ('access' in args and n in access)]
 basefile=proof/'batch2_baseline.json'
-if 'baseline' in args:
+if __name__=='__main__' and 'baseline' in args:
     data={}
     for n in allparts+review:
         clear();a=load(n,old)
@@ -24,6 +24,15 @@ if 'baseline' in args:
 baseline=json.loads(basefile.read_text())
 import match_build as core,match_line as linekit
 from math import log2
+def pipe_uv(o,me,points,fac,charts):
+    # Normalized distance along each bend and around its eight-sided section.
+    centres=[sum(points[i:i+8],V((0,0,0)))/8 for i in range(0,len(points),8)]
+    d=[0.]
+    for a,b in zip(centres,centres[1:]):d.append(d[-1]+(b-a).length)
+    key=(o['swatch'],'upright',2,2);charts[key]=(2.4,.6)
+    for t,f in enumerate(me.polygons):
+        i,j=divmod(t,8);u,v=d[i]/d[-1],d[i+1]/d[-1]
+        yield f.vertices[:],key,[(u,j/8),(u,(j+1)/8),(v,(j+1)/8),(v,j/8)]
 def sweep_uv(o,me,points,fac,charts):
     """Map each extruded strip by arc length. Never project a quarter turn onto world X/Y."""
     k=o['swatch']
@@ -58,7 +67,44 @@ def art_uv(o,me,points,fac,charts):
         face=dim[axis]==min(dim)
         key=(k if face else 'iron','plane',4 if face else 0,0)
         charts[key]=(1.65,1.65) if face else (.16,.16)
+        if face and k.startswith('@3:'):
+            ratio=dim[i]/max(1e-7,dim[j])
+            charts[key]=(2.65,2.65/ratio) if ratio>3 else (1.5,1.5/max(.75,ratio))
         yield ids,key,pts
+def roof_uv(vs,ids,k,charts):
+    # Clip the broad octagonal plates to square stock. Only horizontal, convex
+    # faces qualify. Preserve the original chamfered perimeter in every cell.
+    pts=[vs[i] for i in ids]
+    if max(p.z for p in pts)-min(p.z for p in pts)>1e-6:return
+    turns=[(b-a).cross(c-b).z for a,b,c in zip(pts[-2:]+pts[:-2],pts[-1:]+pts[:-1],pts)]
+    if min(turns)<-1e-6 and max(turns)>1e-6:return
+    lo=[min(p[j] for p in pts) for j in (0,1)]
+    hi=[max(p[j] for p in pts) for j in (0,1)]
+    if min(hi[j]-lo[j] for j in (0,1))<1.2:return
+    def clip(poly,axis,edge,s):
+        result=[]
+        for a,b in zip(poly[-1:]+poly[:-1],poly):
+            x,y=s*(a[axis]-edge),s*(b[axis]-edge)
+            if x*y<0:result.append(a.lerp(b,x/(x-y)))
+            if y>=0:result.append(b)
+        return result
+    key=(k,'plane',2,0)
+    charts[key]=(1.35,1.35)
+    nx,ny=[math.ceil((hi[j]-lo[j])/.69) for j in (0,1)]
+    dx,dy=(hi[0]-lo[0])/nx,(hi[1]-lo[1])/ny
+    out=[]
+    for i in range(nx):
+        x=lo[0]+dx*i
+        col=clip(clip(pts,0,x,1),0,x+dx,-1)
+        for j in range(ny):
+            y=lo[1]+dy*j
+            poly=clip(clip(col,1,y,1),1,y+dy,-1)
+            poly=[p for a,p in zip(poly[-1:]+poly[:-1],poly) if (p-a).length>1e-6]
+            if len(poly)<3:continue
+            corners=list(range(len(vs),len(vs)+len(poly)))
+            vs.extend(poly)
+            out.append((corners,key,[((p.x-x)/dx,(p.y-y)/dy) for p in poly]))
+    return out
 def panel_uv(n,vs,ids,k,charts,seed):
     # Split long, flat extrusions into stock-length panels. Keep corners and
     # openings on their source planes. Never split glass, labels or walk marks.
@@ -91,11 +137,13 @@ def panel_uv(n,vs,ids,k,charts,seed):
             charts[key]=(mul,mul/2**aspect)
             out.append((corners,key,uv))
     return out
-def mesh(n):
-    clear();random.seed(79);fac=linekit.models(n)
+def mesh(n,kit=linekit,refs=baseline,size=None,hero=False,limit=1.5):
+    clear();random.seed(79);fac=kit.models(n)
     bpy.context.view_layer.update()
     obs=list(bpy.context.scene.objects);dg=bpy.context.evaluated_depsgraph_get()
-    charts={};vs=[];fs=[];uvs=[];seen=set()
+    charts={};vs=[];fs=[];uvs=[];seen=set();mobile=[]
+    stock=n in getattr(kit,'repeat_stock',())
+    spare=int(refs[n]['tris']*limit)-sum(len(f.vertices)-2 for ob in obs for f in ob.evaluated_get(dg).data.polygons) if stock else 0
     for oi,o in enumerate(obs):
         e=o.evaluated_get(dg);me=e.to_mesh();local=[v.co.copy() for v in me.vertices]
         if n in ('BW_Dock','City_Depot'):
@@ -106,9 +154,10 @@ def mesh(n):
                 continue
             seen.add(key)
         idx=len(vs);vs.extend(o.matrix_world@p*fac for p in local)
+        if o.get('slide'):mobile.extend(range(idx,len(vs)))
         k=o['swatch'];artwork=k.startswith('@') or k in ('landing','bin')
-        proj=sweep_uv if o.name.startswith('fold') else art_uv if artwork else None
-        it=proj(o,me,local,fac,charts) if proj else core.project(o,me,local,fac,charts,False)
+        proj=pipe_uv if o.get('pipe') else sweep_uv if o.name.startswith('fold') else art_uv if artwork else None
+        it=proj(o,me,local,fac,charts) if proj else core.project(o,me,local,fac,charts,hero)
         seed=round(o.location.x*301+o.location.y*719+o.location.z*859)+oi*17
         for ids,key,pts in it:
             if n=='BW3_Rails' and o.name.startswith('cyl') and k=='patina' and len(ids)==3:
@@ -117,6 +166,25 @@ def mesh(n):
                 if (abs(abs(p.y)-15.884)<.03 and any(abs(abs(p.x)-x)<.0001 for x in (.65,5.32,7.68,17.82,20.18))) or (abs(p.x-23.89)<.03 and abs(p.y)<.0001):
                     continue
             tag,kind,g,aspect=key
+            if n in ('BT_Base','BT_Wheelhouse') and len(ids)>=5 and kind=='plane' and g==2 and not artwork:
+                start=len(vs)
+                panels=roof_uv(vs,[idx+i for i in ids],tag,charts)
+                cost=sum(len(c)-2 for c,_,_ in panels)-len(ids)+2 if panels else 0
+                if panels and cost<=spare:
+                    spare-=cost
+                    for corners,panelkey,coords in panels:
+                        fs.append(corners);uvs.append((panelkey,coords))
+                    continue
+                del vs[start:]
+            if stock and spare>0 and kind=='plane' and len(ids)==4 and g==2 and tag in ('teal','slate','secondary','iron','deck','steel','patina','guard','deck2','deck3'):
+                start=len(vs)
+                panels=panel_uv(n,vs,[idx+i for i in ids],tag,charts,seed)
+                if panels and 2*(len(panels)-1)<=spare:
+                    spare-=2*(len(panels)-1)
+                    for corners,panelkey,coords in panels:
+                        fs.append(corners);uvs.append((panelkey,coords))
+                    continue
+                del vs[start:]
             if n in ('City_Depot','City_House','City_Shoe','City_Pad','BW2_Section') and kind=='plane' and len(ids)==4 and g==2 and tag in ('deck','deck2','deck3','teal','slate','secondary','patina','iron','black','steel','guard'):
                 panels=panel_uv(n,vs,[idx+i for i in ids],tag,charts,seed)
                 if panels:
@@ -131,16 +199,31 @@ def mesh(n):
             fs.append([idx+i for i in ids]);uvs.append((key,pts))
         e.to_mesh_clear()
     for o in obs:bpy.data.objects.remove(o,do_unlink=True)
-    size=4096 if n.endswith('_Hull') else 1024 if 'Ladder' in n or n in ('Courier_Fan','Dress_Chair','Dress_Chest','Dress_Crates') else min(2048,baseline[n]['size'])
+    if size is None:size=4096 if n.endswith('_Hull') else 1024 if 'Ladder' in n or n in ('Courier_Fan','Dress_Chair','Dress_Chest','Dress_Crates') else min(2048,baseline[n]['size'])
     layout=core.pack({k:charts[k] for k in dict.fromkeys(k for k,p in uvs)},size,False)
+    if n in ('SV_HandJig','SV_DieHead'):
+        # PacketFlag borrows both materials. Leave its original two rows of UV tiles in place.
+        layout={k:(x,size//2+y//2+4,dx,max(1,dy//2-8)) for k,(x,y,dx,dy) in layout.items()}
     uv=[]
     for key,points in uvs:
         x,y,dx,dy=layout[key]
         uv.extend([((x+min(1,max(0,u))*dx)/size,1-(y+(1-min(1,max(0,v)))*dy)/size) for u,v in points])
     a=io.mesh(n,vs,fs,uv,39)
+    if mobile:
+        attr=a.data.color_attributes.new(name='SV_Slide',domain='POINT',type='BYTE_COLOR')
+        a.data.color_attributes.active_color=attr
+        for i in mobile:attr.data[i].color=(1,0,0,1)
+        for i in set(range(len(vs))).difference(mobile):attr.data[i].color=(0,0,0,1)
     bm=bmesh.new();bm.from_mesh(a.data)
     bmesh.ops.triangulate(bm,faces=list(bm.faces),ngon_method='EAR_CLIP')
     bad=[f for f in bm.faces if f.calc_area()<=1.e-13]
+    if n in ('Cart_Body','AmmoHopper','BW2_Crane_Rail','BT_Mast'):
+        # Repeated chassis crossmembers, braces, webs and coincident mast faces.
+        unique=set()
+        for f in bm.faces:
+            key=tuple(sorted(tuple(round(x,6) for x in v.co) for v in f.verts))
+            if key in unique and f.calc_area()>1.e-13:bad.append(f)
+            unique.add(key)
     if bad:bmesh.ops.delete(bm,geom=bad,context='FACES')
     bm.to_mesh(a.data);bm.free();a.data.update();bpy.context.view_layer.update()
     a.data.materials.append(bpy.data.materials.new('M_'+n))
@@ -153,19 +236,19 @@ def mesh(n):
             center=(p+q+r)/3
             for l,t in zip(loops,((0,0),(1,0),(0,1))):l.uv=center+V(t)*2/size
             repairs+=1
-    data=shape(a);ref=baseline[n]
+    data=shape(a);ref=refs[n]
     err=np.abs(np.array(data['bounds'])-ref['bounds']).max()
     print('MESH',n,data['tris'],ref['tris'],round(err,5),data['bounds'],'uv repairs',repairs,'tags',sorted({k[0] for k in layout}),flush=True)
     assert err<.001,(n,err,ref['bounds'])
-    assert data['tris']<=ref['tris']*(1.25 if any(s in n for s in ('Rails','Belt','EdgeTurn')) else 1.5),n
+    assert data['tris']<=ref['tris']*(1.25 if any(s in n for s in ('Rails','Belt','EdgeTurn')) and kit is linekit else limit),n
     return a,size,[[*k,*v] for k,v in layout.items()]
-def validate(n,stage,size):
-    clear();a=load(n,stage);data=shape(a);ref=baseline[n]
+def validate(n,stage,size,refs=baseline,limit=1.5):
+    clear();a=load(n,stage);data=shape(a);ref=refs[n]
     assert np.allclose(a.matrix_world,np.eye(4),atol=1e-5)
     assert all(ref[k]==data[k] for k in ['material','colors','uv']),data
     assert len(data['material'])==len(data['uv'])==1
     assert np.max(np.abs(np.array(ref['bounds'])-data['bounds']))<.001,data
-    assert data['tris']<=ref['tris']*1.5 and min(t.area for t in a.data.loop_triangles)>1e-13
+    assert data['tris']<=ref['tris']*limit and min(t.area for t in a.data.loop_triangles)>1e-13
     uv=np.array([v.uv[:] for v in a.data.uv_layers.active.data])
     assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1,n
     t=uv[np.array([f.loops[:] for f in a.data.loop_triangles])]
