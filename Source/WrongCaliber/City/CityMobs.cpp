@@ -23,27 +23,38 @@ void AWCMobs::BeginPlay()
 }
 void AWCMobs::Setup(AWCCity* InCity, AWCField* InField)
 {
-	City = InCity; Field = InField; Solid.Init(0, GX * GY); Shut.Init(0, GX * GY); Far.Init(65535, GX * GY);
-	for (int32 c = 0; c < GX * GY; ++c) { const FCityBlock Me{FVector2D(AWCField::X0 + (c % GX + .5) * Cell, AWCField::Y0 + (c / GX + .5) * Cell), FVector2D(70, 70), 0}; for (auto& B : City->Walls()) if (CityOverlap(Me, B)) { Solid[c] = 1; break; } }
-	Map();
+	City = InCity; Field = InField; Solid.Init(0, GX * GY); Shut.Init(0, GX * GY); Far.Init(65535, GX * GY); Aim(true); Map();
 }
-void AWCMobs::Rewall(const FVector2D& P)
+bool AWCMobs::Out() const { return PlayerWhere == 1 && FVector2D::Distance(FVector2D(PlayerAt), City->Frame().P) > 13000; }
+FVector2D AWCMobs::Focus() const { return Out() ? FVector2D(PlayerAt) : City->Frame().P; }
+void AWCMobs::Aim(bool bNow)
 {
-	const int32 X = FMath::FloorToInt32((P.X - AWCField::X0) / Cell), Y = FMath::FloorToInt32((P.Y - AWCField::Y0) / Cell); for (int32 y = FMath::Max(0, Y - 5); y <= FMath::Min(GY - 1, Y + 5); ++y) for (int32 x = FMath::Max(0, X - 5); x <= FMath::Min(GX - 1, X + 5); ++x)
-	{ const FCityBlock Me{FVector2D(AWCField::X0 + (x + .5) * Cell, AWCField::Y0 + (y + .5) * Cell), FVector2D(70, 70), 0}; uint8& S = Solid[y * GX + x]; S = 0; for (auto& B : City->Walls()) if (B.High > 0 && CityOverlap(Me, B)) { S = 1; break; } }
+	// A square of 360 metres that goes where the trouble is.
+	const FVector2D C = Focus(), Now0 = O + FVector2D(GX, GY) * Cell / 2; if (!bNow && FMath::Abs(C.X - Now0.X) < 4000 && FMath::Abs(C.Y - Now0.Y) < 4000) return;
+	O = FVector2D(FMath::RoundToDouble((C.X - AWCField::X0) / Cell - GX / 2) * Cell + AWCField::X0, FMath::RoundToDouble((C.Y - AWCField::Y0) / Cell - GY / 2) * Cell + AWCField::Y0); Walls();
 }
-int32 AWCMobs::CellAt(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X - AWCField::X0) / Cell), y = FMath::FloorToInt32((P.Y - AWCField::Y0) / Cell); return x < 0 || y < 0 || x >= GX || y >= GY ? -1 : y * GX + x; }
+void AWCMobs::Walls()
+{
+	Solid.Init(0, GX * GY); for (auto& B : City->Walls())
+	{
+		if (B.High <= 0) continue; const double R = B.Half.Size() + 100; const int32 x0 = FMath::Max(0, FMath::FloorToInt32((B.C.X - R - O.X) / Cell)), x1 = FMath::Min(GX - 1, FMath::FloorToInt32((B.C.X + R - O.X) / Cell)), y0 = FMath::Max(0, FMath::FloorToInt32((B.C.Y - R - O.Y) / Cell)), y1 = FMath::Min(GY - 1, FMath::FloorToInt32((B.C.Y + R - O.Y) / Cell));
+		for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) if (!Solid[y * GX + x] && CityOverlap({CellMid(x, y), FVector2D(70, 70), 0}, B)) Solid[y * GX + x] = 1;
+	}
+}
+void AWCMobs::Rewall(const FVector2D&) { if (Solid.Num()) Walls(); }
+void AWCMobs::Vanish(int32 i) { FMob& m = M[i]; m.S = Free; Undress(m); m.P = FVector(0, 0, -5000); Idle.Add(i); --NumAlive; }
 
 void AWCMobs::Map()
 {
 	// Everybody shares one map of the way to the city. Deep ammunition and buildings are not on it.
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCMobs_Map);
-	static TArray<int32> Q; Q.Reset(); const FCityFrame& F = City->Frame();
+	static TArray<int32> Q; Q.Reset(); const FCityFrame& F = City->Frame(); Aim(false); const int32 fx = AWCField::IX(O.X + 1), fy = AWCField::IY(O.Y + 1); if (Out()) if (const int32 c = CellAt(FVector2D(PlayerAt)); c >= 0) Q.Add(c);
 	for (int32 y = 0; y < GY; ++y) for (int32 x = 0; x < GX; ++x)
 	{
-		const int32 c = y * GX + x; Far[c] = 65535; Shut[c] = Solid[c] || (Field->Raw(x * 2, y * 2) + Field->Raw(x * 2 + 1, y * 2) + Field->Raw(x * 2, y * 2 + 1) + Field->Raw(x * 2 + 1, y * 2 + 1)) / 4 > AWCField::Tall;
-		const FVector L = F.In(FVector(AWCField::X0 + (x + .5) * Cell, AWCField::Y0 + (y + .5) * Cell, 0)); if (FMath::Abs(L.X) < 1450 && FMath::Abs(L.Y) < FMath::Max(1050.f, Ship::HalfW + 50)) { Shut[c] = 0; Far[c] = 0; Q.Add(c); }
+		const int32 c = y * GX + x, a = fx + x * 2, b = fy + y * 2; Far[c] = 65535; Shut[c] = Solid[c] || (Field->Raw(a, b) + Field->Raw(a + 1, b) + Field->Raw(a, b + 1) + Field->Raw(a + 1, b + 1)) / 4 > AWCField::Tall;
+		const FVector L = F.In(FVector(CellMid(x, y), 0)); if (FMath::Abs(L.X) < 1450 && FMath::Abs(L.Y) < FMath::Max(1050.f, Ship::HalfW + 50)) { Shut[c] = 0; Far[c] = 0; Q.Add(c); }
 	}
+	for (int32 c : Q) { Far[c] = 0; Shut[c] = 0; }
 	for (int32 h = 0; h < Q.Num(); ++h)
 	{
 		const int32 c = Q[h], x = c % GX, y = c / GX; for (int32 k = 0; k < 8; ++k)
@@ -88,9 +99,14 @@ bool AWCMobs::SpawnFar(const FVector& Eye, const FVector& Look)
 	// They come up out of the ammunition, a long way off, and by preference behind you.
 	for (int32 k = 0; k < 14; ++k)
 	{
-		const float V = City->Drive.V, a = City->Frame().Yaw * (V > 60 && k < 9 ? 1 : 0) + (V > 60 && k < 9 && Rng.FRand() < .75f ? Rng.FRandRange(-62.f, 62.f) : Rng.FRandRange(0.f, 360.f)), d = Rng.FRandRange(4200.f, 8800.f); const FVector2D P = City->Frame().P + CityTurn(FVector2D(d, 0), a); const int32 c = CellAt(P); if (c < 0 || Shut[c] || Far[c] < 13 || Far[c] > 90) continue;
+		const float V = Out() ? 0.f : City->Drive.V, a = City->Frame().Yaw * (V > 60 && k < 9 ? 1 : 0) + (V > 60 && k < 9 && Rng.FRand() < .75f ? Rng.FRandRange(-62.f, 62.f) : Rng.FRandRange(0.f, 360.f)), d = Rng.FRandRange(4200.f, 8800.f); const FVector2D P = Focus() + CityTurn(FVector2D(d, 0), a); const int32 c = CellAt(P); if (c < 0 || Shut[c] || Far[c] < 13 || Far[c] > 90) continue;
 		const FVector To = FVector(P, 100) - Eye; if (k < 9 && V < 60 && (To.GetSafeNormal() | Look) > .55 && To.Size() < 8000) continue; return Spawn(P, true);
 	}
+	return false;
+}
+bool AWCMobs::SpawnBy(const FVector2D& C)
+{
+	for (int32 k = 0; k < 10; ++k) { const FVector2D P = C + CityTurn(FVector2D(Rng.FRandRange(4200.f, 6500.f), 0), Rng.FRandRange(0.f, 360.f)); if (Field->HeightAt(P.X, P.Y) > AWCField::Tall) continue; bool bIn = false; for (auto& B : City->Walls()) if (B.High > 0 && CityOverlap({P, FVector2D(60, 60), 0}, B)) { bIn = true; break; } if (!bIn) return Spawn(P, true); }
 	return false;
 }
 void AWCMobs::Splice()
@@ -174,7 +190,7 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	}
 	else
 	{
-		m.Go = FVector::ZeroVector; if (c < 0) Want = (F.P - P).GetSafeNormal(); else
+		m.Go = FVector::ZeroVector; if (c < 0) Want = ((FVector2D::Distance(P, F.P) < FVector2D::Distance(P, Focus()) + 1 ? F.P : Focus()) - P).GetSafeNormal(); else
 		{
 			const int32 x = c % GX, y = c / GX; const uint16 h = Far[c]; if (h == 65535) { const float a = m.Phase * 360 + float(Now) * 9; Want = CityTurn(FVector2D(.35, 0), a); }       // no way through: mill about
 			else for (int32 b = -1; b < 2; ++b) for (int32 a = -1; a < 2; ++a) { const int32 X = x + a, Y = y + b; if ((!a && !b) || X < 0 || Y < 0 || X >= GX || Y >= GY) continue; const int32 n = Y * GX + X; if (Far[n] < h && !(a && b && (Shut[y * GX + X] || Shut[n - a]))) Want += FVector2D(a, b).GetSafeNormal(); }
@@ -239,7 +255,7 @@ void AWCMobs::Advance(float Dt, double WorldTime)
 		FMob& m = M[i]; switch (m.S)
 		{
 		case Free: break;
-		case Walk: OnGround(m, i, Dt); break;
+		case Walk: OnGround(m, i, Dt); if (m.S == Walk && !m.bSleep && FVector2D::Distance(FVector2D(m.P), Focus()) > 21000 && FVector2D::Distance(FVector2D(m.P), F.P) > 21000) Vanish(i); break;      // nobody is left to be a nuisance to
 		case Dying: if (m.L.Z > 100 && !m.Go.ContainsNaN() && m.L.Z < 600 && m.Prey != -9) m.P = F.Out(m.L); if (Now - m.Since > FallSec + Stays) { m.S = Free; Undress(m); m.P = FVector(0, 0, -5000); Idle.Add(i); } break;
 		case Thrown: { const float a = FMath::Min(1.f, (float(Now) - m.Since) / 1.1f); m.P = FMath::Lerp(m.L, m.Go, a) + FVector(0, 0, FMath::Sin(a * PI) * 420); if (a >= 1) { m.S = Dying; m.L = FVector::ZeroVector; } break; }
 		case HitPlayer:

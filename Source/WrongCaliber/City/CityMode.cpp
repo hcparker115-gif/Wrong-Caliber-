@@ -1,4 +1,6 @@
 #include "City/CityMode.h"
+#include "City/CityLand.h"
+#include "City/CityScene.h"
 #include "PipelineStateCache.h"
 #include "RenderTimer.h"
 #include "RHIStats.h"
@@ -44,14 +46,14 @@ void AWCCityMode::BeginPlay()
 {
 	Super::BeginPlay(); const TCHAR* Cmd = FCommandLine::Get(); Rng.Initialize(int32(FDateTime::Now().GetTicks() & 0x7fffffff)); FParse::Value(Cmd, TEXT("wcquit="), QuitAt); FParse::Value(Cmd, TEXT("wctour="), Bot); bPics = FParse::Param(Cmd, TEXT("wcpics")); float Sp = 1; if (FParse::Value(Cmd, TEXT("wcspeed="), Sp)) UGameplayStatics::SetGlobalTimeDilation(this, Sp);
 	GConfig->GetFloat(TEXT("WrongCaliber"), TEXT("Volume"), AWCFx::MasterVolume, GGameUserSettingsIni); if (FParse::Param(Cmd, TEXT("nosound"))) AWCFx::MasterVolume = 0;
-	UWorld* W = GetWorld(); Fx = W->SpawnActor<AWCFx>(); Field = W->SpawnActor<AWCField>(); Land = W->SpawnActor<AWCCityWorld>(); Land->Build(Field, 0); City = W->SpawnActor<AWCCity>(); Mobs = W->SpawnActor<AWCMobs>(); City->Setup(Field, Mobs, Fx, Land->Blocks, 1); Mobs->Setup(City, Field); City->Crane.Setup(City); City->Crane.Finds = Land->Finds;
+	UWorld* W = GetWorld(); Fx = W->SpawnActor<AWCFx>(); Field = W->SpawnActor<AWCField>(); Land = W->SpawnActor<AWCCityWorld>(); Land->Build(Field, 0); Scene = W->SpawnActor<AWCScene>(); Scene->Build(Field); City = W->SpawnActor<AWCCity>(); Mobs = W->SpawnActor<AWCMobs>(); City->Setup(Field, Mobs, Fx, Land->Blocks, 1); Mobs->Setup(City, Field); City->Crane.Setup(City); City->Crane.Finds = Land->Finds;
 	City->Announce = [this](const FString& A, const FString& B) { Announce(A, B); }; City->Toast = [this](const FString& T) { Toast(T); }; Mobs->OnBite = [this](float D, const FVector& P) { if (auto* Pl = Player()) Pl->Hurt(D, P); };
 	Rigs = W->SpawnActor<AWCRigs>(); Rigs->Setup(City, Field, Mobs, Fx); City->Rigs = Rigs;
 	// Four things worth fetching, somewhere the cart can get to.
 	Rigs->OnWreck = [this](const FVector2D& P, float) { int32 n = 0; for (int32 k = 0; k < 60 && n < 4; ++k) { const FVector2D Q = P + CityTurn(FVector2D(Rng.FRandRange(1050.f, 1600.f), 0), Rng.FRandRange(0.f, 360.f)); if (k < 50 && !Mobs->Reach(Q)) continue; Land->Litter(Field, Q.X, Q.Y, n == 3 ? 0 : Rng.RandRange(1, 4)); ++n; } };
 	City->OnShell = [this](const FVector& P) { if (auto* Pl = Player(); Pl && Pl->Rides() && FVector::Dist(Pl->Feet(), P) < 330) { Pl->Jolt(); Pl->Hurt(12, P); } };
 	City->OnSplice = [this]() { if (auto* Pl = Player()) Pl->Splice(); };
-	City->OnCrush = [this](int32 i) { Land->Crush(i); if (Rigs) Rigs->Crushed(i); if (auto* Pl = Player()) Pl->Jolt(); };
+	City->OnCrush = [this](int32 i) { if (!Scene->Crushed(i)) Land->Crush(i); if (Rigs) Rigs->Crushed(i); if (auto* Pl = Player()) Pl->Jolt(); };
 	Mobs->OnKill = [this](const FVector&) { ++Kills; City->Money += 3.5 * (1 + .5 * City->Perk(ECityThing::Pawn)); City->MoneyFlash = GetWorld()->GetTimeSeconds(); Fx->PlayUI(TEXT("Money_Tick"), .08f, .5f); };
 	Bars = WCA::AddInstanced(Land, Land->GetRootComponent(), LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), false, false); Bars->SetNumCustomDataFloats(4); Bars->SetHasPerInstancePrevTransforms(false); if (auto* M = WCA::Mat(TEXT("M_Tracer"))) Bars->SetMaterial(0, M);
 	if (GEngine && GEngine->GameViewport && !FParse::Param(Cmd, TEXT("wcnohud"))) { SAssignNew(Hud, SWCCityHud).Game(this); GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10); }
@@ -103,7 +105,7 @@ void AWCCityMode::Border(float Dt)
 }
 void AWCCityMode::Move(int32 Town)
 {
-	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, Town); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead == 13); } Mobs->Setup(City, Field); bWon = false; PumpT = 0; bTold = false;
+	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, Town); Scene->Forget(); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead == 13); } Mobs->Setup(City, Field); bWon = false; PumpT = 0; bTold = false;
 }
 void AWCCityMode::Cross()
 {
@@ -128,7 +130,7 @@ void AWCCityMode::DrawWay(float Dt)
 	}
 	if (bWay && bPlan) { const FCityFrame& E = Way.Line.Last(); const FVector Q[] = {FVector(-Ship::HalfL, -Ship::HalfW, 0), FVector(Ship::HalfL, -Ship::HalfW, 0), FVector(Ship::HalfL + 450, 0, 0), FVector(Ship::HalfL, Ship::HalfW, 0), FVector(-Ship::HalfL, Ship::HalfW, 0)}; for (int32 k = 0; k < 5; ++k) { const FVector a = E.Out(Q[k]), b = E.Out(Q[(k + 1) % 5]); for (int32 s = 0; s < 6; ++s) Bar(Up(FMath::Lerp(a, b, s / 6.f)), Up(FMath::Lerp(a, b, (s + 1) / 6.f)), 22, Way.Blocked >= 0 ? Bad : Way.bDry ? Dry : Good, 6); } }
 	// Bearings read off the marked rounds, on the survey map only.
-	if (bPlan) for (auto& B : City->Bearings) { const FVector2D D = CityTurn(FVector2D(1, 0), B.Yaw); for (float s = 600; s < 42000; s += 700) { const FVector2D a = B.From + D * s, b = a + D * 420; if (b.X > AWCField::X0 + 39900 || FMath::Abs(b.Y) > 9900) break; Bar(FVector(a, Field->HeightAt(a.X, a.Y) + 40), FVector(b, Field->HeightAt(b.X, b.Y) + 40), 26, FLinearColor(.3f, 1.f, .75f), 7); } }
+	if (bPlan) for (auto& B : City->Bearings) { const FVector2D D = CityTurn(FVector2D(1, 0), B.Yaw); for (float s = 600; s < 42000; s += 700) { const FVector2D a = B.From + D * s, b = a + D * 420; if (!CityLand::Open(b, 3000)) break; Bar(FVector(a, Field->HeightAt(a.X, a.Y) + 40), FVector(b, Field->HeightAt(b.X, b.Y) + 40), 26, FLinearColor(.3f, 1.f, .75f), 7); } }
 	Bars->ClearInstances(); if (T.Num()) { Bars->AddInstances(T, false, true, false); for (int32 i = 0; i < T.Num(); ++i) Bars->SetCustomData(i, MakeArrayView(&BarData[i * 4], 4), false); Bars->MarkRenderStateDirty(); }
 	const int32 Key = City->Route.Num() * 10 + City->Drive.Leg; if (Key != StakesShown) { StakesShown = Key; for (auto& C : StakeParts) if (C) C->DestroyComponent(); StakeParts.Reset(); for (int32 i = City->Drive.Leg; i < City->Route.Num(); ++i) { const FCityStake& S = City->Route[i]; if (S.bAuto) continue; const FTransform At(FRotator(0, S.Yaw, 0), FVector(S.P, Field->HeightAt(S.P.X, S.P.Y) - 8), FVector(1.6f)); for (auto* N : {TEXT("Beacon"), TEXT("Beacon_Lens")}) if (WCA::Mesh(N)) StakeParts.Add(WCA::AddMesh(Land, Land->GetRootComponent(), N, At)); } }
 }
@@ -172,7 +174,7 @@ void AWCCityMode::Lookout(float Dt)
 		if ((DeepIn -= .5f) <= 0)
 		{
 			// Three deepest heaps, at least forty metres apart.
-			DeepIn = 6; Deep.Reset(); struct FD { FVector P; float H; }; TArray<FD> A; for (float x = AWCField::X0 + 1500; x < AWCField::X0 + 38500; x += 600) for (float y = -7800; y <= 7800; y += 600) { float h = 0; for (float a : {-200.f, 200.f}) for (float b : {-200.f, 200.f}) h += Field->HeightAt(x + a, y + b) / 4; if (h > 110) A.Add({FVector(x, y, h), h}); }
+			DeepIn = 6; Deep.Reset(); struct FD { FVector P; float H; }; TArray<FD> A; const FVector2D Ce = City->Frame().P; for (double x = Ce.X - 19000; x <= Ce.X + 19000; x += 600) for (double y = Ce.Y - 9000; y <= Ce.Y + 9000; y += 600) { float h = 0; for (float a : {-200.f, 200.f}) for (float b : {-200.f, 200.f}) h += Field->HeightAt(x + a, y + b) / 4; if (h > 110) A.Add({FVector(x, y, h), h}); }
 			A.Sort([](const FD& a, const FD& b) { return a.H > b.H; }); for (auto& a : A) { bool b = Deep.Num() < 3; for (auto& q : Deep) b &= FVector::Dist2D(q, a.P) > 4000; if (b) Deep.Add(a.P); if (Deep.Num() >= 3) break; }
 		}
 		for (auto& q : Deep) Sights.Add({FString::Printf(TEXT("%.1f m deep"), q.Z / 100), q + FVector(0, 0, 120), FColor(222, 212, 188)});
@@ -229,9 +231,10 @@ void AWCCityMode::Tick(float Dt)
 		if (!bLive) { City->Advance(1e-4f); break; } Played += H; Mobs->Advance(H, Clock + H * (i + 1)); City->Advance(H); Rigs->Advance(H);
 		// The louder it has been, the more there are. Standing still for a long time counts as loud too.
 		Mobs->Kits = AWCField::Town || City->Known[int(Round::R762)] ? .06f + .04f * Ship::Tier + .05f * AWCField::Town : 0; Mobs->Tough = 1 + float(FMath::Min(1.2, Played / 1500)) + .3f * AWCField::Town; const float Press = (1 + .4f * AWCField::Town) * (City->Lock > 0 || Played < 22 || Page != ECityPage::None ? 0 : .16f + FMath::Pow(City->Heat / 100, 1.1f) * 2.f + FMath::Min(.5f, float(Played) / 1500)); SpawnAcc += Press * H; const int32 Cap = 26 + int32(City->Heat * 3.4f) + 40 * AWCField::Town;
+		static float ByShip = 0; if (Mobs->Out()) { if ((ByShip -= H) < 0) { ByShip = Rng.FRandRange(35.f, 70.f); for (int32 k = Rng.RandRange(1, 3 + Ship::Tier); k > 0 && Mobs->Aboard() < 6; --k) Mobs->SpawnBy(City->Frame().P); } } else ByShip = 25;      // the ship gets a few of its own while its crew is out
 		while (SpawnAcc >= 1) { SpawnAcc -= 1; int32 Awake = Mobs->Alive(); if (Awake < Cap + (AWCField::Town ? 200 : 95)) Mobs->SpawnFar(Eye, P ? P->Camera->GetForwardVector() : FVector::ForwardVector); }
 	}
-	if (bLive) { AtPump(Dt); Border(Dt); if (const int32 K = City->Orders.Shipped * 100 + int32(City->Orders.Flight == FCityOrders::Idle) * 10 + Ship::Tier; K != SaveKey) { SaveKey = K; SaveIn = FMath::Min(SaveIn, 5.f); } if ((SaveIn -= Dt) <= 0) SaveIn = Save() ? 60 : 4; } Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
+	if (bLive) { AtPump(Dt); Border(Dt); if (const int32 K = City->Orders.Shipped * 100 + int32(City->Orders.Flight == FCityOrders::Idle) * 10 + Ship::Tier; K != SaveKey) { SaveKey = K; SaveIn = FMath::Min(SaveIn, 5.f); } if ((SaveIn -= Dt) <= 0) SaveIn = Save() ? 60 : 4; } Mobs->Draw(); Field->Anchors.Reset(); Field->Anchors.Add(City->Frame().P); if (P) Field->Anchors.Add(FVector2D(P->Feet())); Field->Advance(Dt, Eye); Scene->Advance(Field->Anchors, City, Mobs); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
 }
 
 // ---------------------------------------------------------------- unattended checks
@@ -792,6 +795,7 @@ void AWCCityMode::Clicks(float Real)
 	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
 	static const bool bCards = FParse::Param(FCommandLine::Get(), TEXT("wcpostcard")); if (bCards) { Postcards(Real); return; }
+	static const bool bLnd = FParse::Param(FCommandLine::Get(), TEXT("wcland")); if (bLnd) { Country(Real); return; }
 	static const bool bPnt = FParse::Param(FCommandLine::Get(), TEXT("wcpaint")); if (bPnt) { Painted(Real); return; }
 	static const bool bFrg = FParse::Param(FCommandLine::Get(), TEXT("wcforge")); if (bFrg) { Forged(Real); return; }
 	static const bool bBkt = FParse::Param(FCommandLine::Get(), TEXT("wcbucket")); if (bBkt) { Bucket(Real); return; }

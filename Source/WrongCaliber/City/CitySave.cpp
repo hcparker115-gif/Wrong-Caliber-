@@ -1,6 +1,7 @@
 // Saving. A save is a list of named boxes, so an older one still opens after the game has grown: a box nobody knows is skipped, a box that is missing leaves things as they were.
 // Loading earns everything again in the same order, then puts every number, belt, gun and heap of ammunition back where it was.
 #include "City/CityMode.h"
+#include "City/CityScene.h"
 #include "City/CityMobs.h"
 #include "City/CityPlayer.h"
 #include "City/CityRigs.h"
@@ -69,8 +70,19 @@ namespace
 // ---------------------------------------------------------------- the private parts
 void AWCField::Keep(FArchive& A)
 {
-	// A thirty-second of a centimetre is a thirty-second of a round.
-	for (auto* L : {&H, &Top}) { TArray<uint16> Q; if (!A.IsLoading()) { Q.SetNumUninitialized(L->Num()); for (int32 i = 0; i < L->Num(); ++i) Q[i] = uint16(FMath::Clamp(FMath::RoundToInt32((*L)[i] * 32), 0, 65535)); } A << Q; if (A.IsLoading() && Q.Num() == L->Num()) for (int32 i = 0; i < Q.Num(); ++i) (*L)[i] = Q[i] / 32.f; } A << Taken; if (A.IsLoading()) for (int32 c = 0; c < CX * CY; ++c) Redraw(c);
+	// A thirty-second of a centimetre is a thirty-second of a round. Only tiles somebody has dug are written down.
+	TArray<uint16> Q; if (!A.IsLoading()) Q.Add(2); A << Q; auto In = [](uint16 v) { return v / 32.f; }; auto Out = [](float v) { return uint16(FMath::Clamp(FMath::RoundToInt32(v * 32), 0, 65535)); }; constexpr int32 N = Chunk * Chunk;
+	if (A.IsLoading() && Q.Num() == 80000)
+	{
+		// From when the world was one street, 400 by 200.
+		TArray<uint16> T; A << T; if (T.Num() == Q.Num()) for (int32 i = 0; i < Q.Num(); ++i) { const int32 x = SI + i % 400, y = SJ + i / 400, k = y % Chunk * Chunk + x % Chunk; FTile& M = Mine(x, y); M.H[k] = In(Q[i]); M.Top[k] = In(T[i]); }
+	}
+	else
+	{
+		int32 n = Dug; A << n; if (!A.IsLoading()) for (int32 t : Live) { if (!Tiles[t]->bDug) continue; TArray<uint16> D; D.Reserve(N * 2); for (float v : Tiles[t]->H) D.Add(Out(v)); for (float v : Tiles[t]->Top) D.Add(Out(v)); A << t; A << D; }
+		else for (int32 i = 0; i < n && !A.IsError(); ++i) { int32 t = 0; TArray<uint16> D; A << t; A << D; if (t < 0 || t >= CX * CY || D.Num() != N * 2) continue; FTile& M = Mine(t % CX * Chunk, t / CX * Chunk); for (int32 k = 0; k < N; ++k) { M.H[k] = In(D[k]); M.Top[k] = In(D[N + k]); } }
+	}
+	A << Taken; if (A.IsLoading()) { for (auto& S : Slots) S.Dirty = 100; FarAt = FIntPoint(-1, -1); }
 }
 void AWCMobs::Sleepers(TArray<FVector2D>& Out) const { for (int32 i = 0; i < Max; ++i) if (Live(i) && M[i].bSleep) Out.Add(FVector2D(M[i].P)); }
 void FCityTrain::Owed(TArray<int32>& Kinds, int32& Scrap) const { for (auto& Q : Cargo) if (Q.bScrap) ++Scrap; else Kinds.Add(Q.Kind); }
@@ -157,6 +169,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 		{ auto& Q = C->Crane; K(Q.bGrab); K(Q.bGiven); K(Q.Bites); K(Q.Scooped); K.Row(Q.Held.GetData(), kRounds, &K.Rounds); K.Row(Q.Bunk.GetData(), kRounds, &K.Rounds); }
 	});
 	Box(TEXT("Forge"), [&](FKeep& K) { K(C->Frames); for (auto& Row : C->Loose) K.Row(Row, 6); int32 n = C->Rack.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityMake M; if (!bIn) M = C->Rack[i].Make; Made(K, M); if (bIn && C->Rack.IsValidIndex(i)) C->Rack[i].Make = M; } });
+	Box(TEXT("Country"), [&](FKeep& K) { Scene->Keep(K.A); });
 	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{

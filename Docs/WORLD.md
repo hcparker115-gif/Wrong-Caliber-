@@ -3,7 +3,7 @@
 Decided 2026-12-30. 16 x 16 km, no loading screens, always loaded around whoever is there. The source glows in the middle. Edge to middle takes hours.
 
 ## Measures
-World units are cm. The country runs X -61,250 .. 1,538,750 and Y -800,000 .. 800,000. The source stands at X 738,750, Y 0.
+World units are cm. The country runs X -61,000 .. 1,539,000 and Y -800,000 .. 800,000. The source stands at X 739,000, Y 0.
 The first street keeps its place at the western edge (X -6,000 .. 34,000, Y -10,000 .. 10,000). East is inward.
 Ground cell 1 m. Tile 25 m (25 x 25 cells). 640 x 640 tiles, one pointer each. A tile that nobody has touched is worked out from the seed and thrown away when everyone has left. A tile somebody has dug is kept and saved (about 2.5 KB).
 

@@ -5,7 +5,7 @@
 #include "City/CityField.h"
 #include "City/CityCrawler.h"
 #include "CityMode.generated.h"
-class AWCRigs; class AWCMobs; class AWCFx; class AWCCityPlayer; class SWCCityHud; class UInstancedStaticMeshComponent;
+class AWCRigs; class AWCScene; class AWCMobs; class AWCFx; class AWCCityPlayer; class SWCCityHud; class UInstancedStaticMeshComponent;
 
 enum class ECityPage : uint8 { None, Title, Pick, Pause, Settings, Report };
 // Something worth driving out for. Kind 0: fuel drum. 1 and up: gun part number Kind - 1.
@@ -29,7 +29,7 @@ class AWCCityMode : public AGameModeBase
 	GENERATED_BODY()
 public:
 	AWCCityMode(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; virtual void EndPlay(const EEndPlayReason::Type Why) override; static AWCCityMode* Get(const UObject* W);
-	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; UPROPERTY() TObjectPtr<AWCCityWorld> Land; UPROPERTY() TObjectPtr<AWCRigs> Rigs;
+	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; UPROPERTY() TObjectPtr<AWCCityWorld> Land; UPROPERTY() TObjectPtr<AWCRigs> Rigs; UPROPERTY() TObjectPtr<AWCScene> Scene;
 
 	ECityPage Page = ECityPage::Title; int32 PickHover = 1; void OpenPage(ECityPage P); void Back(); void Resume(); void Pick(int32 Cal); void Restart(); void ToTitle(); bool CineOn() const { return Page == ECityPage::Title || Page == ECityPage::Pick || Page == ECityPage::Report || bCam || (Page == ECityPage::Settings && From == ECityPage::Title); } bool Held() const { return Page != ECityPage::None && Page != ECityPage::Report; }
 	FVector CineAt = FVector::ZeroVector; FRotator CineLook = FRotator::ZeroRotator; float CineFov = 70; bool bCam = false;
@@ -42,7 +42,7 @@ public:
 	 float Leaving = 0; bool bTold = false;
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
-	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
+	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
 	void Guide(); void DrawWay(float Dt); void Lookout(float Dt); void Bridge(float Real); void Factory(float Real); void Overhead(float Real); float SightIn = 0, DeepIn = 0, CryIn = 25; bool bCried = false; TArray<FVector> Deep; void Shots(float Real); void Clicks(float Real); void Wheel(float Real); void Legs(float Real); void Belts(float Real); void Freight(float Real); void Corners(float Real); void Spliced(float Real); void Skipped(float Real); void Lanes(float Real); void Fences(float Real); void Twins(float Real); void Savings(float Real); void Salvage(float Real); void Widened(float Real); void Towns(float Real); void Stations(float Real); void Neighbours(float Real); void Tour(float Dt); void Snap(const FString& N);
 	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;

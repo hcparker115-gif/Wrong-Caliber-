@@ -160,6 +160,7 @@ public:
 	FVector LinkAt(int32 i) const { return LinkT.IsValidIndex(i) ? Frame().Out(LinkT[i].GetLocation()) : FVector::ZeroVector; }
 	void BeginWorks(); void AddDown(double X, double Y); void Splice(); int32 Pieces(const TCHAR* Name) const; void Works(float Dt); bool RoomToGrow() const; float WorksT = -1; bool bWide = false; struct FPlot { FVector2D P; UStaticMeshComponent* Part = nullptr; }; TArray<FPlot> Plots; int32 PlotKey = -1; void ShowPlots(); bool Bolted(const FVector2D& P) const { for (auto& Q : Plots) if (FVector2D::Distance(Q.P, P) < 1) return true; return false; } float Perk(ECityThing K) const { float b = 0; for (auto& T : Things) if (T.Is(K)) b = FMath::Max(b, Bolted(T.P) ? 1.5f : 1.f); return b; } TFunction<void()> OnSplice;      // the refit, and how far along it is
 	TArray<FCityBlock> Fixed;                // parts of the ship itself that stand on deck: intakes. Local
+	int32 Wall(int32 i, const FCityBlock& B) { if (!Blocks.IsValidIndex(i)) return Blocks.Add(B); Blocks[i] = B; return i; }      // a new one if i is none of ours. Tell the visitors yourself
 	const TArray<FCityBlock>& Walls() const { return Blocks; } FCityBlock HullBlock(const FCityFrame& F, float Grow = 0) const { return {F.P, FVector2D(Body().HalfL + Grow, Body().HalfW + Grow), F.Yaw, Body().DeckZ}; }
 	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;
 	UPROPERTY() TObjectPtr<USceneComponent> RampPart;

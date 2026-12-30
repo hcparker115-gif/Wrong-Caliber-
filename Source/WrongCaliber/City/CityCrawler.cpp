@@ -1,4 +1,5 @@
 #include "City/CityCrawler.h"
+#include "City/CityLand.h"
 #include "City/CityRigs.h"
 #include "City/CityMobs.h"
 #include "Game/WCFx.h"
@@ -189,7 +190,7 @@ void AWCCity::Roll(float Dt)
 	{
 		// Back out the way it came. A wall it is already touching never stops it leaving.
 		if (Hold != ECityHold::Reverse) { Hold = ECityHold::Reverse; Drive.V = 0; bGo = false; Drive.bFacing = false; } Drive.V = FMath::Max(-BackSpeed(), Drive.V - 110 * Dt); FCityFrame To = Drive.F; To.P += CityTurn(FVector2D(1, 0), To.Yaw) * Drive.V * Dt;
-		Flatten(HullBlock(To)); for (auto& B : Blocks) if (CityOverlap(HullBlock(To), B) && !CityOverlap(HullBlock(Drive.F), B)) { Drive.V = 0; return; } if (To.P.X < AWCField::X0 + 1800 + Ship::Sx) { Drive.V = 0; return; } Drive.F = To; Noise(Dt * 1.5f); return;
+		Flatten(HullBlock(To)); for (auto& B : Blocks) if (CityOverlap(HullBlock(To), B) && !CityOverlap(HullBlock(Drive.F), B)) { Drive.V = 0; return; } if (!CityLand::Open(To.P, 5000)) { Drive.V = 0; return; } Drive.F = To; Noise(Dt * 1.5f); return;
 	}
 	if (Hold == ECityHold::Reverse) Drive.V = 0;
 	if (!bHand && !Route.IsValidIndex(Drive.Leg)) { Hold = ECityHold::NoOrder; Drive.V = 0; bGo = false; return; }
@@ -221,7 +222,7 @@ void AWCCity::Roll(float Dt)
 	{
 		// By hand: two levers and a great deal of weight. It turns on the spot, slowly, and leans on what it touches without losing the plan.
 		FCityDrive D = Drive; const float Want = Gas > 0 ? Cap * Drive1 : Gas < 0 ? -BackSpeed() : 0.f; D.V = D.V < Want ? FMath::Min(Want, D.V + (D.V < 0 ? 200 : 70) * Dt) : FMath::Max(Want, D.V - (Want < 0 && D.V <= 0 ? 110 : 160) * Dt); Swing = FMath::FInterpTo(Swing, Wheel, Dt, 2.2f); if (Wheel == 0 && FMath::Abs(Swing) < .02f) Swing = 0;
-		D.F.Yaw += Swing * Body().Turn * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = D.F.P.X < AWCField::X0 + 1800 + Ship::Sx || D.F.P.X > AWCField::X0 + 38200 - Ship::Sx || FMath::Abs(D.F.P.Y) > 8200;
+		D.F.Yaw += Swing * Body().Turn * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = !CityLand::Open(D.F.P, 5000);
 		Flatten(HullBlock(D.F)); for (auto& B : Blocks) if (CityOverlap(HullBlock(D.F), B) && !CityOverlap(HullBlock(Drive.F), B)) bHit = true;
 		if (bHit) { if (FMath::Abs(Drive.V) > 60) Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(Ship::HalfL, 0, 200)), .9f, .1f, 9000); if (Hold != ECityHold::Corner && Toast) Toast(TEXT("Up against something. Back off, or turn away from it.")); Hold = ECityHold::Corner; Drive.V = 0; Swing = 0; return; }
 		Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; if (Gas != 0 || Swing != 0 || Hold != ECityHold::Corner) Hold = ECityHold::None; if (Moving() || Drive.bFacing) Noise(Dt * 2.3f); return;
@@ -658,7 +659,7 @@ void AWCCity::AddDown(double X, double Y)
 	FDown& D = Downs.AddDefaulted_GetRef(); D.P = FVector2D(X, Y); D.Yaw = Y > 0 ? 90 : -90; auto* Base = Pin(RootComponent, FVector(D.P, Body().DeckZ), D.Yaw); WCA::AddMesh(this, Base, TEXT("BW_Down_Base"), FTransform::Identity);
 	D.Yoke = Pin(Base, FVector(102, 0, -73), 0); WCA::AddMesh(this, D.Yoke, TEXT("BW_Down_Yoke"), FTransform::Identity); D.Gun = Pin(D.Yoke, FVector(0, 0, -52), 0); WCA::AddMesh(this, D.Gun, TEXT("BW_Down_Gun"), FTransform::Identity);
 }
-bool AWCCity::RoomToGrow() const { const FCityBlock N{Drive.F.P, Ship::bBig ? FVector2D(2460, 1980) : FVector2D(1860, 1330), Drive.F.Yaw}; for (auto& B : Blocks) if (B.High > Crushable && CityOverlap(N, B)) return false; return Drive.F.P.X > AWCField::X0 + 2500 && Drive.F.P.X < AWCField::X0 + 37500 && FMath::Abs(Drive.F.P.Y) < 7800; }
+bool AWCCity::RoomToGrow() const { const FCityBlock N{Drive.F.P, Ship::bBig ? FVector2D(2460, 1980) : FVector2D(1860, 1330), Drive.F.Yaw}; for (auto& B : Blocks) if (B.High > Crushable && CityOverlap(N, B)) return false; return CityLand::Open(Drive.F.P, 5000); }
 void AWCCity::BeginWorks()
 {
 	if (Ship::Tier > 1 || WorksT >= 0) return; WorksT = 0; bWide = Ship::bBig; Route.Reset(); Drive.Leg = 0; Drive.V = 0; Drive.bFacing = false; bGo = bBack = false;
@@ -727,15 +728,15 @@ void AWCCity::ShowPlots()
 bool AWCCity::Swept(const FVector2D& A, float Yaw0, const FVector2D& B) const
 {
 	// Turn on the spot towards B, then drive there, with a little room to spare.
-	const FVector2D D = B - A; const float To = float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))), E = FRotator::NormalizeAxis(To - Yaw0); const double L = D.Size(); auto Hit = [&](const FVector2D& P, float Y) { if (FMath::Abs(P.Y) > 8100 || P.X < AWCField::X0 + 1900 + Ship::Sx || P.X > AWCField::X0 + 38100 - Ship::Sx) return true; const FCityBlock H = HullBlock({P, Y}, 45); for (auto& X : Blocks) if (X.High > Crushable && CityOverlap(H, X)) return true; return false; };
+	const FVector2D D = B - A; const float To = float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))), E = FRotator::NormalizeAxis(To - Yaw0); const double L = D.Size(); auto Hit = [&](const FVector2D& P, float Y) { if (!CityLand::Open(P, 5000)) return true; const FCityBlock H = HullBlock({P, Y}, 45); for (auto& X : Blocks) if (X.High > Crushable && CityOverlap(H, X)) return true; return false; };
 	for (float a = 0; a < FMath::Abs(E); a += 9) if (Hit(A, Yaw0 + FMath::Sign(E) * a)) return false; for (double s = 0; s <= L; s += 160) if (Hit(A + D / FMath::Max(1., L) * s, To)) return false; return !Hit(B, To);
 }
 bool AWCCity::Plan(const FVector2D& A, float Yaw0, const FVector2D& B, TArray<FVector2D>& Out) const
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCCity_Plan);
 	// Whole city lengths of road on a coarse grid. A square is one of two states: heading along the map, or across it.
-	Out.Reset(); constexpr int32 W = 100, H = 41, N = W * H; constexpr double C = 400; auto Pos = [&](int32 i) { return FVector2D(AWCField::X0 + 200 + C * (i % W), -8000 + C * (i / W)); };
-	static thread_local TArray<uint8> Shut; Shut.Init(0, N * 2); for (int32 i = 0; i < N; ++i) for (int32 k = 0; k < 2; ++k) { const FVector2D P = Pos(i); if (P.X < AWCField::X0 + 1900 + Ship::Sx || P.X > AWCField::X0 + 38100 - Ship::Sx) { Shut[i * 2 + k] = 1; continue; } const FCityBlock Q = HullBlock({P, k * 90.f}, 45); for (auto& X : Blocks) if (X.High > Crushable && FMath::Abs(X.C.X - P.X) < 4500 && FMath::Abs(X.C.Y - P.Y) < 4500 && CityOverlap(Q, X)) { Shut[i * 2 + k] = 1; break; } }
+	Out.Reset(); constexpr int32 W = 120, H = 120, N = W * H; constexpr double C = 400; const FVector2D Org((FMath::RoundToDouble((A.X + B.X) / 2 / C) - W / 2 + .5) * C, (FMath::RoundToDouble((A.Y + B.Y) / 2 / C) - H / 2 + .5) * C); auto Pos = [&](int32 i) { return FVector2D(Org.X + C * (i % W), Org.Y + C * (i / W)); }; if (FMath::Abs(A.X - B.X) > W * C - 6000 || FMath::Abs(A.Y - B.Y) > H * C - 6000) return false;
+	static thread_local TArray<uint8> Shut; Shut.Init(0, N * 2); for (auto& X : Blocks) if (X.High > Crushable) { const int32 x0 = FMath::Max(0, FMath::CeilToInt32((X.C.X - 4500 - Org.X) / C)), x1 = FMath::Min(W - 1, FMath::FloorToInt32((X.C.X + 4500 - Org.X) / C)), y0 = FMath::Max(0, FMath::CeilToInt32((X.C.Y - 4500 - Org.Y) / C)), y1 = FMath::Min(H - 1, FMath::FloorToInt32((X.C.Y + 4500 - Org.Y) / C)); for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) for (int32 k = 0; k < 2; ++k) if (uint8& Z = Shut[(y * W + x) * 2 + k]; !Z && CityOverlap(HullBlock({Pos(y * W + x), k * 90.f}, 45), X)) Z = 1; }
 	auto Near = [&](const FVector2D& P) { int32 Best = -1; double Bd = 1e18; for (int32 i = 0; i < N; ++i) if (!Shut[i * 2] || !Shut[i * 2 + 1]) if (const double d = FVector2D::DistSquared(P, Pos(i)); d < Bd) { Bd = d; Best = i; } return Best; };
 	const int32 S = Near(A), G = Near(B); if (S < 0 || G < 0) return false; TArray<float> Cost; Cost.Init(1e9f, N * 2); TArray<int32> From; From.Init(-1, N * 2); struct FQ { float F; int32 S; bool operator<(const FQ& o) const { return F < o.F; } }; TArray<FQ> Q; auto Guess = [&](int32 i) { const FVector2D D = Pos(i) - Pos(G); return float(FMath::Abs(D.X) + FMath::Abs(D.Y)); };
 	for (int32 k = 0; k < 2; ++k) if (!Shut[S * 2 + k]) { Cost[S * 2 + k] = 0; Q.HeapPush({Guess(S), S * 2 + k}); } int32 End = -1;

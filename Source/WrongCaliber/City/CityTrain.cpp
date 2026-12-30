@@ -1,4 +1,5 @@
 #include "City/CityTrain.h"
+#include "City/CityLand.h"
 #include "City/CityCrawler.h"
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
@@ -23,14 +24,15 @@ void FCityTrain::Setup(AWCCity* InCity)
 }
 
 // ---------------------------------------------------------------- the lie of the land, on two-metre squares
-int32 FCityTrain::Cell(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X - AWCField::X0) / C), y = FMath::FloorToInt32((P.Y - AWCField::Y0) / C); return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; }
-FVector2D FCityTrain::Mid(int32 i) { return FVector2D(AWCField::X0 + (i % W + .5) * C, AWCField::Y0 + (i / W + .5) * C); }
+int32 FCityTrain::Cell(const FVector2D& P) const { const int32 x = FMath::FloorToInt32((P.X - O.X) / C), y = FMath::FloorToInt32((P.Y - O.Y) / C); return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; }
+FVector2D FCityTrain::Mid(int32 i) const { return FVector2D(O.X + (i % W + .5) * C, O.Y + (i / W + .5) * C); }
 void FCityTrain::Map()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCCity_TrainMap);
-	Shut.Init(0, W * H); auto Mark = [&](const FCityBlock& B, float Grow) { const FVector2D Hf = B.Half + FVector2D(Grow, Grow); const double R = Hf.Size(); const int32 x0 = FMath::Max(0, FMath::FloorToInt32((B.C.X - R - AWCField::X0) / C)), x1 = FMath::Min(W - 1, FMath::FloorToInt32((B.C.X + R - AWCField::X0) / C)), y0 = FMath::Max(0, FMath::FloorToInt32((B.C.Y - R - AWCField::Y0) / C)), y1 = FMath::Min(H - 1, FMath::FloorToInt32((B.C.Y + R - AWCField::Y0) / C)); for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) { const FVector2D q = CityTurn(Mid(y * W + x) - B.C, -B.Yaw); if (FMath::Abs(q.X) < Hf.X && FMath::Abs(q.Y) < Hf.Y) Shut[y * W + x] = 1; } };
+	const FVector2D At0 = City->Frame().P; O = FVector2D(FMath::RoundToDouble(At0.X / C) - W / 2, FMath::RoundToDouble(At0.Y / C) - H / 2) * C;      // the ship in the middle, always
+	Shut.Init(0, W * H); auto Mark = [&](const FCityBlock& B, float Grow) { const FVector2D Hf = B.Half + FVector2D(Grow, Grow); const double R = Hf.Size(); const int32 x0 = FMath::Max(0, FMath::FloorToInt32((B.C.X - R - O.X) / C)), x1 = FMath::Min(W - 1, FMath::FloorToInt32((B.C.X + R - O.X) / C)), y0 = FMath::Max(0, FMath::FloorToInt32((B.C.Y - R - O.Y) / C)), y1 = FMath::Min(H - 1, FMath::FloorToInt32((B.C.Y + R - O.Y) / C)); for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) { const FVector2D q = CityTurn(Mid(y * W + x) - B.C, -B.Yaw); if (FMath::Abs(q.X) < Hf.X && FMath::Abs(q.Y) < Hf.Y) Shut[y * W + x] = 1; } };
 	for (auto& B : City->Walls()) if (B.High > 0) Mark(B, 165); const FCityFrame& F = City->Frame(); Mark(City->HullBlock(F, 150), 0); Mark({FVector2D(F.Out(FVector(-2790, 0, 0))), FVector2D(390, 330), F.Yaw}, 110);      // the ship, and its ramp
-	for (int32 i = 0; i < W * H; ++i) { const FVector2D P = Mid(i); if (P.X < AWCField::X0 + 50 || P.X > AWCField::X0 + 39500 || FMath::Abs(P.Y) > 9500 || City->Ground(P) > 128) Shut[i] = 1; }
+	for (int32 i = 0; i < W * H; ++i) { const FVector2D P = Mid(i); if (!CityLand::Open(P, 3000) || City->Ground(P) > 128) Shut[i] = 1; }
 }
 void FCityTrain::Flood(const FVector2D& A)
 {
@@ -38,7 +40,7 @@ void FCityTrain::Flood(const FVector2D& A)
 	Far.Init(1e9f, W * H); From.Init(-1, W * H); const int32 S0 = Near(A, 900); if (S0 < 0) return; struct FN { float D; int32 I; bool operator<(const FN& o) const { return D < o.D; } }; TArray<FN> Q; Far[S0] = 0; Q.HeapPush({0, S0}); static const int32 X[] = {1, -1, 0, 0, 1, 1, -1, -1}, Y[] = {0, 0, 1, -1, 1, -1, 1, -1};
 	while (Q.Num()) { FN n; Q.HeapPop(n, EAllowShrinking::No); if (n.D > Far[n.I]) continue; const int32 x = n.I % W, y = n.I / W; for (int32 k = 0; k < 8; ++k) { const int32 a = x + X[k], b = y + Y[k]; if (a < 0 || b < 0 || a >= W || b >= H) continue; const int32 c = b * W + a; if (Shut[c] || (k > 3 && (Shut[y * W + a] || Shut[b * W + x]))) continue; const float D = n.D + (k > 3 ? 283.f : 200.f); if (D < Far[c]) { Far[c] = D; From[c] = n.I; Q.HeapPush({D, c}); } } }
 }
-int32 FCityTrain::Near(const FVector2D& P, double R) const { int32 B = -1; double Bd = R; const int32 n = int32(R / C) + 1, x = FMath::FloorToInt32((P.X - AWCField::X0) / C), y = FMath::FloorToInt32((P.Y - AWCField::Y0) / C); for (int32 b = -n; b <= n; ++b) for (int32 a = -n; a <= n; ++a) { const int32 X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= W || Y >= H || Shut[Y * W + X]) continue; const double d = FVector2D::Distance(P, Mid(Y * W + X)); if (d < Bd) { Bd = d; B = Y * W + X; } } return B; }
+int32 FCityTrain::Near(const FVector2D& P, double R) const { int32 B = -1; double Bd = R; const int32 n = int32(R / C) + 1, x = FMath::FloorToInt32((P.X - O.X) / C), y = FMath::FloorToInt32((P.Y - O.Y) / C); for (int32 b = -n; b <= n; ++b) for (int32 a = -n; a <= n; ++a) { const int32 X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= W || Y >= H || Shut[Y * W + X]) continue; const double d = FVector2D::Distance(P, Mid(Y * W + X)); if (d < Bd) { Bd = d; B = Y * W + X; } } return B; }
 bool FCityTrain::Clear(const FVector2D& A, const FVector2D& B) const { const double L = FVector2D::Distance(A, B); for (double s = 0; s <= L; s += 70) if (const int32 i = Cell(A + (B - A) * (s / FMath::Max(1., L))); i < 0 || Shut[i]) return false; return true; }
 bool FCityTrain::Path(int32 To)
 {
@@ -60,7 +62,7 @@ bool FCityTrain::Pick()
 bool FCityTrain::Send(FString* Why)
 {
 	auto No = [&](const TCHAR* X) { if (Why) *Why = X; return false; }; if (!bOn || Out()) return No(TEXT("It is already out")); if (City->WorksT >= 0 || City->Lock > 0) return No(TEXT("Not now")); if (FMath::Abs(City->Drive.V) > 5) return No(TEXT("Stop the ship first. It is a train, not a stuntman.")); if (!Within()) return No(TEXT("Nothing worth fetching within a hundred and forty metres"));
-	const FCityFrame& F = City->Frame(); for (int32 i = 0; i < 3; ++i) { const FVector2D P(F.Out(FVector(Aft, Berth(i).Y, 0))); if (City->Ground(P) > 170) return No(TEXT("Too much ammunition behind the ship to put it down")); for (auto& B : City->Walls()) if (B.High > 0 && CityOverlap({P, FVector2D(95, 165), F.Yaw}, B)) return No(TEXT("There is something in the way behind the ship")); if (FMath::Abs(P.Y) > 9500 || P.X < AWCField::X0 + 60) return No(TEXT("There is no ground behind the ship")); }
+	const FCityFrame& F = City->Frame(); for (int32 i = 0; i < 3; ++i) { const FVector2D P(F.Out(FVector(Aft, Berth(i).Y, 0))); if (City->Ground(P) > 170) return No(TEXT("Too much ammunition behind the ship to put it down")); for (auto& B : City->Walls()) if (B.High > 0 && CityOverlap({P, FVector2D(95, 165), F.Yaw}, B)) return No(TEXT("There is something in the way behind the ship")); if (FMath::Abs(P.Y) > 9500 || P.X < O.X + 60) return No(TEXT("There is no ground behind the ship")); }
 	S = Down; T = 0; V = 0; ++Trips; NoLoot.Reset(); NoFind.Reset(); City->Sound(TEXT("Purchase_Clunk")); return true;
 }
 void FCityTrain::Recall() { if (S == Going || (S == Taking && !bTaken)) { S = Home; Think = Still = 0; Way.Reset(); } }

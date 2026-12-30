@@ -1,5 +1,6 @@
 // The first street: a flat start, ruins on both sides, a bank of ammunition across the road, and a pump on the far side of it.
 #include "City/CityMode.h"
+#include "City/CityLand.h"
 #include "Game/WCScenery.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -53,18 +54,7 @@ void AWCCityWorld::Leave(const TArray<FCityFind>& Had, const USceneComponent* Ke
 void AWCCityWorld::Build(AWCField* Field, int32 Town)
 {
 	const bool bNew = Always.IsEmpty(); AWCField::Town = Town; Leaf[0] = Leaf[1] = nullptr; if (bNew) WCSky(this); FRandomStream R(77 + Town * 14);
-	// The ammunition does not stop where the map does.
-	if (bNew)
-	{
-	auto* M = NewObject<UProceduralMeshComponent>(this); M->SetupAttachment(RootComponent); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->RegisterComponent(); AddInstanceComponent(M); TArray<FVector> V, N; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> T; TArray<int32> I;
-	constexpr float x0 = AWCField::X0 + 50, y0 = AWCField::Y0 + 50, x1 = x0 + 39900, y1 = y0 + 19900; constexpr int32 Nx = 60, Ny = 48; TArray<float> Xs, Ys; auto Axis = [](TArray<float>& O, float a, float b, int32 n, int32 Out) { for (int32 i = Out; i > 0; --i) O.Add(a - 900 * FMath::Pow(1.45f, float(i)) + 900); for (int32 i = 0; i <= n; ++i) O.Add(FMath::Lerp(a, b, float(i) / n)); for (int32 i = 1; i <= Out; ++i) O.Add(b + 900 * FMath::Pow(1.45f, float(i)) - 900); }; Axis(Xs, x0, x1, Nx, 13); Axis(Ys, y0, y1, Ny, 13);
-	auto Out = [&](float X, float Y) { const float dx = FMath::Max3(x0 - X, X - x1, 0.f), dy = FMath::Max3(y0 - Y, Y - y1, 0.f), d = FMath::Sqrt(dx * dx + dy * dy); return d < 1 ? 40.f : 40 + Ease(0, 5000, d) * (140 + 260 * Wave(X, Y, 5200, 41) + 90 * Wave(X, Y, 1700, 2)); };
-	for (float Y : Ys) for (float X : Xs) { V.Add(FVector(X, Y, Out(X, Y))); N.Add(FVector(Out(X - 100, Y) - Out(X + 100, Y), Out(X, Y - 100) - Out(X, Y + 100), 200).GetSafeNormal()); UV.Add(FVector2D(X, Y) / 200); Col.Add(FLinearColor(0, 0, 1)); T.Add(FProcMeshTangent(1, 0, 0)); }
-	const int32 W = Xs.Num(); for (int32 y = 0; y + 1 < Ys.Num(); ++y) for (int32 x = 0; x + 1 < W; ++x) { const float cx = (Xs[x] + Xs[x + 1]) / 2, cy = (Ys[y] + Ys[y + 1]) / 2; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) continue; const int32 a = y * W + x; I.Append({a, a + W, a + 1, a + 1, a + W, a + W + 1}); }
-	M->CreateMeshSection_LinearColor(0, V, I, N, UV, Col, T, false); if (auto* X = WCA::Mat(TEXT("M_Pile"))) M->SetMaterial(0, X); M->SetCastShadow(false);
-	WCA::AddBox(this, RootComponent, FVector(14000, 0, -12), FRotator::ZeroRotator, FVector(41000, 21000, 10), TEXT("M_Ground_Yard"), true, false);
-		TArray<USceneComponent*> L; GetComponents(L); for (auto* C : L) Always.Add(C);
-	}
+	if (bNew) { CityLand::Make(); TArray<USceneComponent*> L; GetComponents(L); for (auto* C : L) Always.Add(C); }
 	auto Block = [&](const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); USceneComponent* Part = nullptr; if (WCA::Mesh(N)) Part = WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, 0)), false, true); else Part = WCA::AddBox(this, RootComponent, FVector(X, Y, Half.Z), FRotator(0, Yaw, 0), Half * 2, TEXT("M_Metal"), true, false); BlockParts.Add(Part); };
 	auto Find = [&](ECityThing K, const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { FCityFind& F = Finds.AddDefaulted_GetRef(); F.Kind = K; F.P = FVector(X, Y, 0); F.Yaw = Yaw; F.Block = Blocks.Num(); const bool bArt = WCA::Mesh(N) != nullptr; Block(N, X, Y, Yaw, Half); F.Part = BlockParts.Last(); F.Up = bArt ? 0 : Half.Z; if (const FString Ln = FString(N) + TEXT("_Lens"); WCA::Mesh(Ln)) F.Lens = WCA::AddMesh(this, RootComponent, Ln, FTransform(FRotator(0, Yaw, 0), F.P)); if (Half.Z > 135 && K != ECityThing::Bus) Blocks.Last().High = 301; };
 	const FVector A(1200, 700, 750), B(900, 800, 450), C(1500, 700, 1000); auto Shut = [&](float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); BlockParts.Add(nullptr); };
@@ -94,7 +84,7 @@ void AWCCityWorld::Build(AWCField* Field, int32 Town)
 	// Small buildings that nobody has got round to flattening. Too tall to drive over, not too heavy to steal.
 	Find(ECityThing::Kiosk, TEXT("FK_Kiosk"), 8900, 2300, -90, FVector(130, 180, 142.5)); Find(ECityThing::Gunsmith, TEXT("FK_Gunsmith"), 14700, -2250, 90, FVector(150, 200, 142.5)); Find(ECityThing::Signal, TEXT("FK_Signal"), 23300, 2700, 0, FVector(150, 150, 142.5));
 	}
-	Field->Fill([Town](float X, float Y) { return Town ? Shape2(X, Y) : Shape(X, Y); }); auto Ground = [&](float X, float Y) { return FVector(X, Y, Field->HeightAt(X, Y)); };
+	Field->Fill(Town ? AWCField::FShape([](double X, double Y) { return X > -6000 && X < 34000 && FMath::Abs(Y) < 10000 ? Shape2(float(X), float(Y)) : CityLand::Height(X, Y); }) : AWCField::FShape(&CityLand::Height), Town ? FVector2D(-2900, 0) : FVector2D::ZeroVector); auto Ground = [&](float X, float Y) { return FVector(X, Y, Field->HeightAt(X, Y)); };
 
 	// Skyline and set dressing: nothing out here is ever reached.
 	auto Far = [&](const TCHAR* N, float X, float Y, float Yaw, float S = 1) { if (WCA::Mesh(N)) WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, -40), FVector(S)), false, true)->SetCastShadow(FMath::Abs(Y) < 14000); };
