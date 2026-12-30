@@ -29,7 +29,7 @@ void AWCMobs::Setup(AWCCity* InCity, AWCField* InField)
 }
 void AWCMobs::Rewall(const FVector2D& P)
 {
-	const int32 X = FMath::FloorToInt32((P.X - AWCField::X0) / Cell), Y = FMath::FloorToInt32((P.Y - AWCField::Y0) / Cell); for (int32 y = FMath::Max(0, Y - 4); y <= FMath::Min(GY - 1, Y + 4); ++y) for (int32 x = FMath::Max(0, X - 4); x <= FMath::Min(GX - 1, X + 4); ++x)
+	const int32 X = FMath::FloorToInt32((P.X - AWCField::X0) / Cell), Y = FMath::FloorToInt32((P.Y - AWCField::Y0) / Cell); for (int32 y = FMath::Max(0, Y - 5); y <= FMath::Min(GY - 1, Y + 5); ++y) for (int32 x = FMath::Max(0, X - 5); x <= FMath::Min(GX - 1, X + 5); ++x)
 	{ const FCityBlock Me{FVector2D(AWCField::X0 + (x + .5) * Cell, AWCField::Y0 + (y + .5) * Cell), FVector2D(70, 70), 0}; uint8& S = Solid[y * GX + x]; S = 0; for (auto& B : City->Walls()) if (B.High > 0 && CityOverlap(Me, B)) { S = 1; break; } }
 }
 int32 AWCMobs::CellAt(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X - AWCField::X0) / Cell), y = FMath::FloorToInt32((P.Y - AWCField::Y0) / Cell); return x < 0 || y < 0 || x >= GX || y >= GY ? -1 : y * GX + x; }

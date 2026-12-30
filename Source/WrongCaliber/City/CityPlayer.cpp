@@ -1,4 +1,5 @@
 #include "City/CityPlayer.h"
+#include "City/CityRigs.h"
 #include "Framework/Application/SlateApplication.h"
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
@@ -161,7 +162,19 @@ void AWCCityPlayer::Use(float Dt)
 		// Reading the order board is using the dock.
 		const FCityFrame& F = C->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); if (D.X < -.1) if (const double t = (FCityOrders::BoardX + 9 - E.X) / D.X; t > 0 && t < 520) if (const FVector Q = E + D * t; FMath::Abs(Q.Y - FCityOrders::DockY) < 100 && Q.Z > 500 && Q.Z < 640) for (int32 i = 0; i < C->Things.Num(); ++i) if (C->Things[i].Is(ECityThing::Dock)) LookAt = i;
 	}
-	if (LookAt < 0) return; FCityThing& T = C->Things[LookAt];
+	if (LookAt < 0 || (C->Things[LookAt].Is(ECityThing::Panel) && GM->Rigs && GM->Rigs->Look(Camera->GetComponentLocation(), Camera->GetForwardVector(), 6500) >= 0))
+	{
+		// Shouting across to the neighbours, over the armour if need be.
+		AWCRigs* G = GM->Rigs; const int32 k = G ? G->Look(Camera->GetComponentLocation(), Camera->GetForwardVector(), 6500) : -1; if (k < 0) return; FCityRig& Q = G->R[k];
+		if (k == AWCRigs::Guild)
+		{
+			FString Why; const bool b = G->CanDeal(&Why); if (G->Left[G->Offer] <= 0 || Q.Mood != ERigMood::Trading || G->Gap(k) > AWCRigs::Near || C->Moving()) { Say(TEXT("Honest Weight, licensed guild traders.     ") + Why); return; }
+			Say(TEXT("Honest Weight: ") + G->OfferText() + (b ? FString(TEXT("     [E] Deal     [T] What else?")) : TEXT("     ") + Why + TEXT("     [T] What else?")), !b); if (bE && b) G->Deal(); if (Pressed(EKeys::T)) { G->NextOffer(); GM->Fx->PlayUI(TEXT("XP_Tick"), .4f); } return;
+		}
+		if (Q.Mood != ERigMood::Toll) { if (Q.Mood != ERigMood::Fight) Say(TEXT("Free Delivery. It is not clear what, or from whom.")); return; }
+		if (bHold) Break += Dt; else Break = 0; Say(Break > 0 ? FString::Printf(TEXT("Counting it out  %d%%"), int32(Break / 1.5f * 100)) : FString::Printf(TEXT("[Hold E] Pay %s %s     [T] Tell them no"), *FText::AsNumber(int64(G->TollSize())).ToString(), *Rn(G->TollIn()))); if (Break > 1.5f) { Break = 0; G->Pay(); } else if (Pressed(EKeys::T)) G->Refuse(); return;
+	}
+	FCityThing& T = C->Things[LookAt];
 	switch (T.Kind)
 	{
 	case ECityThing::Depot:
@@ -306,7 +319,7 @@ void AWCCityPlayer::Gunner(float Dt)
 	Heat = FMath::Max(0.f, Heat - Dt * (SinceShot > .35f ? .24f : .05f)); if (bHot && Heat < .3f) bHot = false; SinceShot += Dt;
 	if (!bShop && Down(EKeys::LeftMouseButton) && !bHot) for (int32 i = 0; i < 4 && Cool <= 0 && T.Mag > 0 && !bHot; ++i)
 	{
-		--T.Mag; Cool += float(1 / D.shotsPerSec); SinceShot = 0; Rig.Kick(); C->Noise(.12f); Heat += float(D.heat); if (Heat >= 1) { Heat = 1; bHot = true; GM->Fx->PlayUI(TEXT("Error_Buzz"), .3f); } const FVector From = Camera->GetComponentLocation(), Mz = Rig.Muzzle(), A = (R.Vector() + FMath::VRand() * (.005f + Heat * .007f)).GetSafeNormal(); FVector End = From + A * 12000; GM->Field->Trace(From, A, 12000, End);
+		--T.Mag; Cool += float(1 / D.shotsPerSec); SinceShot = 0; Rig.Kick(); C->Noise(.12f); Heat += float(D.heat); if (Heat >= 1) { Heat = 1; bHot = true; GM->Fx->PlayUI(TEXT("Error_Buzz"), .3f); } const FVector From = Camera->GetComponentLocation(), Mz = Rig.Muzzle(), A = (R.Vector() + FMath::VRand() * (.005f + Heat * .007f)).GetSafeNormal(); FVector End = From + A * 12000; GM->Field->Trace(From, A, 12000, End); { double Fr = 0; if (const int32 g = GM->Rigs ? GM->Rigs->Look(From, A, float(FVector::Dist(From, End)), &Fr) : -1; g >= 0) { End = From + A * Fr; GM->Rigs->Shot(g, float(D.damage) * 1.5f, End); if (g == AWCRigs::Pirate) HitMark = .12f; } }
 		TArray<FCityHit> Hs; GM->Mobs->HitRay(From, A, D.maxHits + 1, float(D.damage) * 1.5f, Hs, 7); for (auto& q : Hs) { GM->Fx->Blood(q.Point, A); HitMark = .12f; if (q.bKilled) KillMark = .22f; } if (Hs.Num()) GM->Fx->Play(TEXT("Impact_Flesh"), 5, Hs[0].Point, .6f, .05f, 5000); else GM->Fx->Dust(End, 40);
 		GM->Fx->Tracer(Mz, Hs.Num() ? Hs.Last().Point : End, WCA::RoundColor(Round::R762) * .4f + FLinearColor(1, .6f, .3f) * .6f, 3.2f); GM->Fx->Flash(Mz, A, .75f, true); GM->Fx->Play(TEXT("MachineGun_762"), 4, Mz, .75f, .02f, 12000); GM->Fx->Casing(Round::R762, Rig.Pitch->GetComponentLocation(), FVector(-A.Y, A.X, .1) * 150, C->Body().DeckZ); Kick += .18f;
 	}
@@ -424,7 +437,7 @@ void AWCCityPlayer::Tick(float Dt)
 bool AWCCityPlayer::FireHand(const FVector& Dir)
 {
 	const HandDef& D = Hand(); const Round Q = Mine(); if (Reload > 0 || Cool > 0) return false; if (Mag <= 0) { if (Pocket > 0) Reload = float(D.reload); else GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f, .8f); return false; }
-	--Mag; Cool += float(1 / D.shotsPerSec); GM->City->Noise(kRoundDefs[int(Q)].noise * .06f); const FCityLook& K = GHands[GM->City->Caliber][FMath::Min(GM->City->Level[4], 3)]; const FVector From = Camera->GetComponentLocation(), Mz = HandNode->GetComponentTransform().TransformPosition(FVector(K.Muzzle, 0, 0)), A = (Dir + FMath::VRand() * ((D.spread + Spread * .02f) * (Aim > .5f ? .35f : 1.f))).GetSafeNormal(); FVector End = From + A * 9000; GM->Field->Trace(From, A, 9000, End);
+	--Mag; Cool += float(1 / D.shotsPerSec); GM->City->Noise(kRoundDefs[int(Q)].noise * .06f); const FCityLook& K = GHands[GM->City->Caliber][FMath::Min(GM->City->Level[4], 3)]; const FVector From = Camera->GetComponentLocation(), Mz = HandNode->GetComponentTransform().TransformPosition(FVector(K.Muzzle, 0, 0)), A = (Dir + FMath::VRand() * ((D.spread + Spread * .02f) * (Aim > .5f ? .35f : 1.f))).GetSafeNormal(); FVector End = From + A * 9000; GM->Field->Trace(From, A, 9000, End); { double Fr = 0; if (const int32 g = GM->Rigs ? GM->Rigs->Look(From, A, float(FVector::Dist(From, End)), &Fr) : -1; g >= 0) { End = From + A * Fr; GM->Rigs->Shot(g, float(D.damage) * D.maxHits * 1.5f, End); if (g == AWCRigs::Pirate) HitMark = .12f; } }
 	TArray<FCityHit> Hs; GM->Mobs->HitRay(From, A, D.maxHits, float(D.damage), Hs, 7); bool bK = false; for (auto& h : Hs) { GM->Fx->Blood(h.Point, A); bK |= h.bKilled; HitMark = .12f; } if (bK) KillMark = .22f; if (Hs.Num()) GM->Fx->Play(TEXT("Impact_Flesh"), 5, Hs[0].Point, .6f, .05f, 5000); else { GM->Fx->Dust(End, 30); GM->Fx->Play(TEXT("Impact_Dirt"), 5, End, .3f, .07f, 4000); }
 	GM->Fx->Tracer(Mz, Hs.Num() >= D.maxHits ? Hs.Last().Point : End, WCA::RoundColor(Q) * .4f + FLinearColor(1, .6f, .3f) * .6f, 2.2f); GM->Fx->Flash(Mz, A, Q == Round::Slug ? .7f : .42f, true); GM->Fx->Play(Q == Round::R9mm ? TEXT("SMG_9mm") : Q == Round::R556 ? TEXT("Rifle_556") : TEXT("Shotgun"), Q == Round::R9mm ? 3 : 4, Mz, .7f, .02f, 9000);
 	if (!(GM->City->Caliber == 2 && GM->City->Level[4] == 0)) GM->Fx->Casing(Q, HandNode->GetComponentLocation() + A * 10 + FVector(0, 0, 4), Camera->GetRightVector() * Rng.FRandRange(110.f, 190.f) + FVector(0, 0, 90), Feet().Z); Kick += (Q == Round::Slug ? 1.5f : .5f) * (Aim > .5f ? .7f : 1.f); Slide = 1; Spread = FMath::Min(1.f, Spread + .16f); GunBusy = 2.2f; if (Mag <= 0 && Pocket > 0) Reload = float(D.reload) + .1f; return true;

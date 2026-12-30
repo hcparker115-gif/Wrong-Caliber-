@@ -48,6 +48,7 @@ struct Die
 
 // The test rig, pointer and printing press all use these same stops.
 // None is the requisitions desk, visible only while the pawn has bShop set.
+inline int32 ShopRows = 6;      // six rows fill the page; more than that and they close up
 Die Stop(PageId Page, int32 I)
 {
 	switch (Page)
@@ -59,7 +60,7 @@ Die Stop(PageId Page, int32 I)
 	case PageId::Report: return {1166, 673 + 85.f * I, 548, 76};
 	case PageId::None:
 		if (I >= TabBase) return {160 + 1600.f / NumDepts * (I - TabBase), 232, 1600.f / NumDepts - 5, 70};
-		return I < 0 ? Die{1510, 914, 250, 74} : Die{160, 334 + I * 89.f, 852, 83};
+		return I < 0 ? Die{1510, 914, 250, 74} : Die{160, 334 + I * FMath::Min(89.f, 534.f / ShopRows), 852, FMath::Min(83.f, 534.f / ShopRows - 6)};
 	default: return {};
 	}
 }
@@ -627,7 +628,7 @@ void Shop(Press& P, AWCCity& City, const TArray<int32>& Items, int32 Dept, int32
 		const FCityShopItem& Item=City.Shop[Items[I]];
 		const bool Hot = Sel==I, Can=Item.Can();
 		const Die D=Stop(PageId::None,I);
-		const float Y=D.Y+41;
+		const float Y=D.Y+D.H*.5f;
 		P.Box(D.X,D.Y,D.W,D.H,Hot ? Paper : Steel);
 		P.Box(D.X,D.Y,9,D.H,Can ? (Hot ? Teal : Mint) : Rule);
 		P.Text(Item.Name(),D.X+31,Y,21,Hot ? Ink : Can ? Paper : Soft,true,0,540);
@@ -734,7 +735,7 @@ void SWCCityMenu::Layout()
 			const auto& Item=GM->City->Shop[I];
 			if (Item.Column==Dept && Item.Shown()) Items.Add(I);
 		}
-		Count=Items.Num()+1;
+		Count=Items.Num()+1; ShopRows=FMath::Max(6,Items.Num());
 		Selected=FMath::Clamp(Selected,0,Count-1);
 		break;
 	default: Count=0; break;

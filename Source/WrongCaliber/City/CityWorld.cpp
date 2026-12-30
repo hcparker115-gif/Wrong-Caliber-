@@ -32,6 +32,12 @@ float AWCCityWorld::Shape2(float X, float Y)
 	return h + 380 * Ease(8900, 9800, Edge) * (.6f + Wave(X, Y, 1500, 31)) * Ease(1500, 4500, X);
 }
 
+// Something turned up on the road that was not there before.
+void AWCCityWorld::Litter(AWCField* Field, float X, float Y, int32 Kind)
+{
+	FCityLoot& K = Loot.AddDefaulted_GetRef(); K.Kind = Kind; K.P = FVector(X, Y, Field->HeightAt(X, Y)); const FTransform At(FRotator(4, X, -3), K.P - FVector(0, 0, 9)); const TCHAR* Nm = Kind ? TEXT("Parts_Crate") : TEXT("Fuel_Drum"); if (!WCA::Mesh(Nm)) return; K.Parts.Add(WCA::AddMesh(this, RootComponent, Nm, At)); if (Kind) K.Parts.Add(WCA::AddMesh(this, RootComponent, TEXT("Parts_Crate_Lens"), At));
+}
+
 // Everything goes except the sky, the horizon and whatever is already bolted to the ship.
 void AWCCityWorld::Leave(const TArray<FCityFind>& Had, const USceneComponent* Keep)
 {

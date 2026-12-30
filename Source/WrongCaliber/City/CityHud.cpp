@@ -3,6 +3,7 @@
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
 #include "City/CityPlayer.h"
+#include "City/CityRigs.h"
 #include "Game/WCFx.h"
 #include "Game/WCPlayer.h"
 #include "Camera/CameraComponent.h"
@@ -290,6 +291,19 @@ struct FDials
 		Print(TEXT("Control house"),X+12,Y+43,11,Soft,108);
 		Gauge(X+128,Y+41,154,4,City.HouseHP/City.HouseMax(),City.HouseHP < City.HouseMax()*.35f ? Red : Cream);
 	}
+	void Neighbour()
+	{
+		if (!Mode.Rigs) return;
+		const FCityRig& Rig = Mode.Rigs->R[AWCRigs::Pirate];
+		const bool bFight = Rig.Mood == ERigMood::Fight;
+		if (!bFight && Rig.Mood != ERigMood::Toll) return;
+		const float X = Margin, Y = Margin+116;
+		Sheet(X,Y,276,44);
+		Slash(X+11,Y+10,Red);
+		Print(TEXT("FREE DELIVERY"),X+44,Y+14,13,Red,130);
+		Print(bFight ? FString::Printf(TEXT("%.0f m"),Mode.Rigs->Gap(AWCRigs::Pirate)/100) : FString(TEXT("Waiting")),X+262,Y+14,12,Cream,76,1);
+		Gauge(X+12,Y+29,250,6,Rig.HP/AWCRigs::MaxHP,Red);
+	}
 	void Bins()
 	{
 		int32 Rows = 0;
@@ -559,6 +573,7 @@ int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const 
 	D.Condition(Now);
 	D.Tally();
 	D.Watch();
+	D.Neighbour();
 	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan) D.Bins();
 	if (P->bPlan) D.Road();
 	else if (P->bBuild) D.Rack();

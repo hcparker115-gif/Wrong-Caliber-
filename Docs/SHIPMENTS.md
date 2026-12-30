@@ -115,3 +115,13 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - Road 80 m, ammunition about twice as deep with heavier layers nearer the top, two barricades, more visitors. Shops not taken from the first street turn up again here, so nothing is lost by leaving early. One way for now.
 - Chemist heals while aboard, Welder mends panels, Pawnbroker pays more per kill. Plots add half as much again.
 - Tests: `-wctown`, `-wcfrom=12 -wcskip`.
+
+## M12: Four of a kind, and the neighbours (phase 12)
+
+- Orders `Quad` FOUR OF A KIND and `Twin` LARGE CHANGE bring the two gun stations. They stand on bolt-down plots only, are fed by a belt that ends at any side (GS_Chute bridges the gap), and cannot aim below -8 degrees, so close work stays with the small turrets.
+- `City/CityRigs`: exactly two rigs per district, from the Boulevard on.
+  - Guild rig (HONEST WEIGHT) parks at (8900, 2950). Look at it from the deck within 15 m with the ship stopped: E deals, T shows the next offer. Payment can be made in instalments; silos count; while parked alongside the courier leaves what the guild wants in the bins. Offers: parts, fuel, a bearing, cash, a letter of safe passage.
+  - Pirate rig (FREE DELIVERY) waits past the second barricade. It asks a toll (a quarter of your largest stock, at least 800, 45 s to answer). Pay (hold E), refuse (T), show the letter, or shoot first. HP 14000; shells 40 to the control house; armour panels in the line of fire take the shell; a turret that is hit stops for 6 s.
+  - Beaten: $1,800, 900 XP, a wreck you can drive over, three crates and a drum on the road. Lost (breaker trips): they take a fifth of the bins and leave, and may be back after four minutes.
+  - Rigs move out of the ship's way, and the ship waits for them without dropping its route.
+- `-wcfrom=13`: Boulevard with both stations in the kit, and the pirates in the first stretch. `-wcrigs`, `-wcguns`: checks.
