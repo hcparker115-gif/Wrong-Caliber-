@@ -173,7 +173,7 @@ def finish():
     if 'norender' not in args:bpy.ops.render.render(write_still=True)
 
 
-names=[['Survey','Witness','Long Division'],['Cistern','Water Board','Closed Circuit'],['Handbill','Print Run','Late Edition']]
+names=[['Survey','Witness','Long Division'],['Cistern','Water Works','Closed Circuit'],['Handbill','Print Run','Late Edition']]
 roles=[['straight pull','gas return','field guide'],['water jacket','chain drive','phase loop'],['twin index','rotary bank','induction rotor']]
 def foot(style):
     box('black',(0,0,1.8),(46,46,3.6),1.4)
@@ -412,7 +412,7 @@ def sockets():
         label(s,(x,y,0),5.8,'ink',True,'CENTER',False)
     for a,x,y in [('01  MOUNT',-83,-8),('02  FRAME',-41,32),('03  ACTION',-56,76),('04  TRIP',-164,60),('05  SIGHT',-51,89),('06  FEED',-142,29),('07  COOLER',-169,86),('08  BARREL',-15,82),('09  MUZZLE',18,48)]:note(a,x,y)
     rule(44,49,.4,83,'line')
-    for n,s in enumerate(['B2   /   WATER BOARD','One 7.62 action','Nine service parts','Three other fits below']):
+    for n,s in enumerate(['B2   /   WATER WORKS','One 7.62 action','Nine service parts','Three other fits below']):
         label(s,(56,80-n*12,0),7 if not n else 5.8,'rust' if not n else 'ink',True,'LEFT',n==0)
     for n,s in enumerate(['Pins stay on the frame.','Return all empty fittings.']):
         label(s,(56,24-n*7,0),5,'ink',True,'LEFT',False)

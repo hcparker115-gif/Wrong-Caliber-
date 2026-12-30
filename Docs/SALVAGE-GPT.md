@@ -1,6 +1,6 @@
 # Wrong Caliber  /  The return window
 
-**Build the 7.62 bench first.** Give two people one working rim, a parts crate promised to the courier, 60 spare rounds and a crowd at the pumps. One can keep all 60, the other can turn 20 into 16 that pass through the queue. Neither may spend the crate by accident. Let them watch the right handful travel all the way to the right gun. If that decision works with one caliber it will support six.
+**Build the 7.62 bench first.** Give two people one working rim, the free tool roll, a parts crate promised to the courier, 60 spare rounds and a crowd at the pumps. One can keep all 60, the other can turn 20 into 16 that pass through the queue. Neither may spend the crate by accident. Let them watch the right handful travel all the way to the right gun. If that decision works with one caliber it will support six.
 
 Design proposal for moving-city, 30 December 2026. Measurements below are from Blender. Costs, combat values and clearance allowances are starting values for playtests. The shipped milestones in [Shipments](SHIPMENTS.md) take precedence over the early [phase sketch](BREAKWATER-20.md). Use the twin **40 mm** in [Gun stations](GUNS12-KIT.md), keep [the Works](WORKS14-KIT.md), [Upstairs](UPSTAIRS15-KIT.md) and the [threat mix](THREATS.md). Keep the six live calibers. The spinal rail remains a separate ship installation.
 
@@ -68,7 +68,7 @@ Each cell below is a recipe by column. **Heavy lots** use 10 plain → 8 treated
 
 Try each recipe singly from the start, once that caliber is known. The **first correctly sorted 100** on the ship opens one stamped die seat. Pick a specific cell, for example 7.62 Queue. It now returns **18 instead of 16**, or **9 instead of 8** heavy, and supports automatic repeat. All other cells remain available manually at normal yield. A hand jig repeats only with an operator until Hull 02. Sorted XP already earned counts. Kill, rig and reprocessed XP do not.
 
-A second seat is an optional Hull 02 order for 600 plain of two different types each. A third comes with Works. No duplicate cells or stacking. To move a die, finish or cancel its reserved batch, then wait 45 s for a cold changeover. Free, persists through saves. An unstamped recipe never auto-repeats, so constantly changing dies cannot stock all eighteen efficiently. Personal favourites and a public sample rack let a new deckhand try a direction without moving a shared die.
+A second seat is an optional Hull 02 order for 600 plain rounds from each of two calibers. A third comes with Works. No duplicate cells or stacking. To move a die, finish or cancel its reserved batch, then wait 45 s for a cold changeover. Free, persists through saves. An unstamped recipe never auto-repeats, so constantly changing dies cannot stock all eighteen efficiently. Personal favourites and a public sample rack let a new deckhand try a direction without moving a shared die.
 
 Set a gun to **plain**, **prefer [mark] then plain**, or **strict [mark]**. Show the fallback on its tag. Default plain. Finish the current handful before changing. On immediate unload, return the remainder by ID before clearing the window. A strict gun waits visibly dry. Never display substitutes, stale links, other calibers or mixed magazines. Lifts and single-caliber silos keep separate treatment counts. Send oldest eligible request first, round-robin on ties. Default sale, plain shipment and automatic conversion ignore treated stock. A 60-round test with the die fitted and one lot spent leaves 40 plain + 18 Queue, and costs 2 S.
 
@@ -108,7 +108,7 @@ Read each row left to right. Each cell is an action and its matching barrel asse
 | Branch | I | II | III |
 |---|---|---|---|
 | A Hold a line | **Survey** · exposed straight-pull lever and long thin tube. Wait for alignment, one deliberate shot. | **Witness** · gas return rod, rear bridge and ported end. Quick follow-up on the same target, slower to change lane. | **Long Division** · twin white field guides and overhead capacitor. Extends the first sighted shot after a dwell, cancels on traverse. |
-| B Stay working | **Cistern** · reciprocating water-jacket action, filler loop and side drum. Long strings, lumbering first turn. | **Water Board** · upper chain case drives the breech, copper return pipe over a slotted jacket. Restarts under load, draws power continuously. | **Closed Circuit** · segmented ceramic phase sinks around the jacket. Trades each empty beat for cooling, needs a pause after a full uninterrupted run. |
+| B Stay working | **Cistern** · reciprocating water-jacket action, filler loop and side drum. Long strings, lumbering first turn. | **Water Works** · upper chain case drives the breech, copper return pipe over a slotted jacket. Restarts under load, draws power continuously. | **Closed Circuit** · segmented ceramic phase sinks around the jacket. Trades each empty beat for cooling, needs a pause after a full uninterrupted run. |
 | C Spend the reserve | **Handbill** · two vertically indexed bores and a windowed box. Fast alternating pairs, leaves the third target waiting. | **Print Run** · five-barrel rotary bank with finned motor. Half-second wind-up, then sweeps a queue. | **Late Edition** · seven-bore induction rotor, three capacitor cans and copper hoops. Instant stored burst, then slow rotation until recharged. |
 
 In the family view A wears olive, B worn works green, C red oxide. The shared pale blue plate always means 7.62. White ceramics and a thin cool witness light appear only around the future hardware. Keep the original bolts, scuffs and oil-black bases.
@@ -233,4 +233,76 @@ These are new modular interiors. Each can be entered on foot. The valuable load 
 | **Telephone exchange, footbridge** | 155 wide × 190 high, signed 500 kg limit. Take the 420 kg Meter across, magnet out the sealed relay box. A second drawer would overload the bridge. | One 65 kg relay worth 3 D and a survey bearing copied to the chart at the console. Leave the other case for another run. Never consume the marked round. |
 
 Give Cable a 215 × 230 culvert with a 280 kg reel behind a dogleg and Returns an open warehouse apron with two large consignments. Both can service the little cart's exit. Small saves a fabrication trip, medium recovers a heavy intact machine, large consolidates several stops. The train still wins for unattended roadside collection.
+
+
+## 6  /  One ship, two to eight hands
+
+The **ship** owns its world, chart, lots, unlocks, paid hardware, die settings, contracts and history. A clan owns access to that ship save. A visitor brings control bindings, appearance and blueprint preferences. Importing a drawing pays for every missing component from this ship's stock. It cannot bring ammunition, XP, discoveries or a second copy of a valuable gun. The ship stops simulating when empty. Take a checkpoint at the last logout and before each district crossing.
+
+| People aboard | How a busy minute divides |
+|---|---|
+| 1 | Beacons hold the course, plain feed carries defence, the driver can stop, refit and fetch a load. Solo retains every permission. |
+| 2 | Helm calls the route, takes a gun and watches the runner. Engineer trims the sorter, then takes the cart. Swap at the ramp. Either can recall a stop. |
+| 3–4 | Separate the quartermaster at the order board from the engineer at the bench. Fourth player takes the road, crane or wheel as needed. |
+| 5–6 | Add a lookout marking gaps and a gunner switching the threatened side from plain to specialist stock. A free crew member can scout a doorway on foot. |
+| 7–8 | Add a port engineer handling lift failures and a recovery hand working the winch, train or receiving pallet. The two may run a second line while the first crew is away. |
+
+**Jobs are invitations.** One occupant per helm, drive seat, hand-controlled gun or crane. Walk away to release instantly. On lost connection stop motion safely, hold the brake and release control after 5 s. Queue a takeover prompt for a live operator. A staffed crane still stops the ship. Automated turrets and belts never require idle people to hold buttons. A spotter can ping a jam without taking over a station. For eight people, raise simultaneous directions of attack before raising individual zombie health. Keep the rare rig count fixed.
+
+**Rights are separate from jobs.**
+
+| Ship rank | Allowed now | Needs another decision |
+|---|---|---|
+| Visitor | Move, scout, ping, bucket into shared bins, fire issued stock, use an offered station. | No withdrawals to private storage, dismantling, die changes, sale or shipment launch. |
+| Crew | Drive, run posted batches within their budget, withdraw unreserved ammo, unbolt their own unpinned assemblies at rest, cut unclaimed loose angles, spools and junk. | Request a whole crate, another builder's serial, a protected reserve or a change to the shared layout. |
+| Engineer | Refit any **unlocked, idle** assembly, approve shop jobs, strip unclaimed wrecks and spare panels, fit dies, set per-gun reserves. | Another person's signed equipment needs release by its builder or the steward. Never dismantle a live station or the last usable cart. |
+| Steward or owner | Manage ranks and budgets, pin assets, release dormant ownership, sign courier or guild departures, approve destruction of shared paid parts and intact crates. | A pinned serial or a pledged crate must first be released explicitly. If two qualified officers are online require a distinct second approval to destroy it. With one officer, show a 10 s named confirmation and retain a recovery record. |
+
+Before the first destructive action show the serial, builder, output and lost function. Stage it in the yellow return rack for 60 s. Cancel there for the exact object. Release proceeds only at expiry. A disconnected crew member's signed gun returns to the rack with its name, never to a scrap total. Do not let one player lock the only path forward. A steward can take custody and reassign without destroying it. Last playable fallback, marked rounds, active crew vehicles and goods actually loaded at the dock are never strip targets. Crates budgeted but still in general stores can be released by cancelling their claim at the board.
+
+**One authoritative transaction per action.** Store ship, actor, command ID, object serial, expected revision, exact lot quantities, destination and reservation ID. Resolve on the ship authority, check rights, distance, station and revision, move stock once, then acknowledge. Retry returns the same receipt. For two simultaneous pulls of the last drive, first valid reservation wins and the other player sees who has it. Keep a 100-entry public log with before/after counts, actor and reason. Order crates, held inputs, carts, train, guns, hands, belts and floor are mutually exclusive locations. A client renders a belt packet from its route and timestamp. It never pays or awards XP for the picture.
+
+Save occupied seats and riders in ship-local space while aboard, world space ashore, and transfer authority at the ramp threshold once. A moving ship, a fresh terrain cut and a handoff to the cart must agree after reconnect. Resolve a district change only when everyone is aboard or has explicitly accepted recovery. Give the road crew a return marker and time to choose. Bank paid vehicle hardware once, keep a labelled manifest of unrecovered cargo, and never strand a player in a discarded field. Restore a crashed session from the last checkpoint and replay committed receipts once.
+
+## 7  /  Model ledger and demo order
+
+Count **unique new production models**, one named deliverable per entry, not Blender objects, duplicated wheels, attachment instances or finished combinations. Prefix every entry with `SV_`. Moving details internal to a model use its own rig. Independent socket groups and the repeated track link are separate. The caliber badge, band, shot effects, recipe graphics, crew names and route signs are material or UI variants. The six ordinary rounds, cases, BW freight, existing cart, station posts, old guns, lifts, crane, Works, train, hull, existing character presentation and opponents are reused. No new soldier or crew-body kit. Place the new interiors inside existing building shells using repeated panels.
+
+| Batch | Exact new models | Count | Playable demonstration and exit test |
+|---|---|---:|---|
+| **A · The return window** | Angle, Spool, SortGate, ReturnBin, ToolRoll, HandJig, DieHead, PacketFlag | **8** | Existing 7.62 gun, plain plus three treatments, a tagged handful, one die and two people. Start with the die fitted to Punch, leaving Queue at 16 per lot. Run the opening dilemma, then reverse the ship with one player carrying a bucket. Disconnect during one press stroke. Count stock, observed noses and first-sort credit. |
+| **B · One saddle** | Frame. Mount_{Steady,Brake,Snap}, Trip_{Lever,Cam,Governor}, Sight_{Scope,Twin,Scanner}, Feed_{Stick,Drum,Box}, Cool_{Fins,Loop,Sink}, End_{Plain,Brake,Inductor}. 762 A1/B1/C1 action and barrel pairs. BenchVise, ReturnRack, TestStand. | **28** | Fit one short burst gun and one sustained gun on the same pin. Swap their auxiliaries, pack hot, unpack and run dry. Test the gun crew's contested strip request. Issue advanced accessories for this demonstration only. |
+| **C · The low door** | Chassis_S, Cab_S, Tyre_S, Battery, Shoe, Tote, Step, Lamp. LiftRunner, LiftSlide, HatchLanding. SampleCase. WallBay, Shutter, Header, LowPipe, Footbridge. ParcelDrawer, FilterSled, RelayCabinet. | **20** | Build Meter, fit the lamp, fold it at the baths, make a loaded return from each small site. Try the same routes in the existing tug. Test level recovery and an interrupted transfer. |
+| **D · Four working lines** | 762 II and III, three branches × two marks × two parts = 12. 556, 9mm and 12ga I and II, three calibers × three branches × two marks × two parts = 36. | **48** | Run a mixed runner and riot wave on each of the three starter choices. Compare a 7.62 core trial on a supplied endgame deck. Verify the default campaign still works without a custom gun. |
+| **E · Bring it back** | Chassis_{M,L}, Cab_{M,L}, Tyre_{M,L}, TrackCassette, TrackLink, Generator, CorePack, Winch, Pilot, ReelBed, FlatBed, BeaconReel, BedPedestal, CableLoad, ReturnChest, PullEye, LooseBarrier. | **20** | Pull a reel, recover two chests, then sacrifice cargo for a rear gun. Race the 4:15 to three roadside pickups. It should win there. Stop short of a blocked garage and check the hatch stays usable. |
+| **F · Hard traffic** | 50 and 40mm all marks = 36. 556, 9mm and 12ga III = 18. Same action/barrel pair rule. | **54** | Run the same core horde with and without charge, take a turned rig's feed apart, then pass a guild rig without a shot. Audit the gallery at full occupancy, the 40 mm interlock and all twenty-four ammo states. |
+| **G · Night shift** | WatchBoard, StationToken, CustodySeal | **3** | Eight hands, simultaneous route and press changes, two competing claims, officer disconnect, solo resumption and a clan handover. Checkpoint on a moving hull and cross district with a road crew. |
+
+**181 new models** = 8 + 28 + 20 + 48 + 20 + 54 + 3. Of these, 108 are six calibers × A/B/C × I/II/III × action/barrel. File them as `SV_{762,556,9mm,12ga,50,40mm}_{A1..C3}_{Action,Barrel}`, for example `SV_762_B2_Action`. Add the common frame and 18 auxiliaries for **127 gun models**. Three shop fixtures, eight salvage models, forty garage/interior models and three watch fittings account for the rest. One model per listed option, mirrored brackets and repeated port inserts included. No additional treatment meshes, one-time complete weapons, or bespoke clan ships hidden in the total.
+
+Each demo comes with an appropriate saved start and its own short run. Batch order is production order, independent of campaign progression. **Do A before paying for the 108 action and barrel models.** It tests whether sacrificing useful ammunition feels rational, whether the last ten metres of belt tell the truth, and whether two players can share a moving factory. If everyone converts everything, lower yield or tighten the die choice. If nobody converts, first put the shield and queue in the same sightline and make the predicted result visible. Do not increase base health to force crafting.
+
+## Where this departs from the first draft
+
+- Two recoverable materials win over seven separate bins. Keep the opportunity cost of a working drive visible. Let the Works own bulk conversion. A hand trial before Hull 02 lets players decide whether to save the first crate.
+- Tip colours alone disappear at belt distance. Apply three shape codes to whole packets and repeat them on the feed. Across all calibers each code predicts a job, and each caliber solves it differently.
+- Let sorting open a few shared die seats. Shipment goods still open technology. A newcomer can try any learned load and a ship can change direction without erasing hours of work.
+- Keep the serial, rebuild it indefinitely, and bound the calibration. A permanent quality escalator would eventually make the physical choice of mechanism irrelevant.
+- The garage has headroom, a hatch and a ramp crest as well as a width. A truck that fits indoors can still foul the roof on entry. Keep the powered level recovery, let small carts earn their place at real destinations and leave routine roadside work to the train.
+
+## Opening the studies
+
+- [01 · Family](../Art/Concepts/Salvage/SV_family.blend) · [PNG](../Art/Concepts/Salvage/SV_family.png)
+- [02 · Sockets](../Art/Concepts/Salvage/SV_sockets.blend) · [PNG](../Art/Concepts/Salvage/SV_sockets.png)
+- [03 · Fleet](../Art/Concepts/Salvage/SV_fleet.blend) · [PNG](../Art/Concepts/Salvage/SV_fleet.png)
+
+Select the named top-level empty in a collection to move the whole assembly, or its numbered child to remove a part. Leave camera view and hide **Photo stage & removable lettering** for a clear workbench. Geometry is at true size. New designs are scripted from primitives. Only the orange scale reference uses existing local cart art. The drawings are concept studies, not exported assets or swept-collision certificates. The project ignores concept binaries and stills in Git. Keep the local folder together or regenerate from [the Blender script](../Art/Blender/salvage_concepts.py).
+
+Run sequentially from the project root with Blender 5.3 on PATH. Use `measure` to reproduce the cart and garage probes. Use `family sockets fleet` to rebuild all studies, then `audit` to reopen the files and check their roots, numbered groups, packed resources and PNG sizes.
+
+```
+blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 -P Art/Blender/salvage_concepts.py -- measure
+blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 -P Art/Blender/salvage_concepts.py -- family sockets fleet
+blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 -P Art/Blender/salvage_concepts.py -- audit
+```
 
