@@ -20,6 +20,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("CORNER OFFICE"), TEXT("Corner tubs, a second old gun, four guns under the rim"), TEXT("The guns under the rim fire straight down and eat 7.62 from the bins"), {{Round::R762, 600}, {Round::Count, 1, true}}},
 		{TEXT("MORE SHIP, 1 OF 2"), TEXT("Belt, a picker, and a promise"), TEXT("The works has seen the bearings. The other half of the bill comes next."), {{Round::R556, 4000}, {Round::R9mm, 4000}, {Round::R762, 1500}}, ECityOrder::Corner},
 		{TEXT("MORE SHIP, 2 OF 2"), TEXT("Hull 02. Twelve metres longer, four wider."), TEXT("Park with room on every side. They cut it in half where it stands."), {{Round::Slug, 4000}, {Round::Count, 1, true}}, ECityOrder::ShipA},
+		{TEXT("BIGGER MOUTH"), TEXT("Third scoop, side ploughs, a deeper tray"), TEXT("Clears the whole width of the bow. Chews faster. Swallows more."), {{Round::R556, 2000}, {Round::R9mm, 2000}, {Round::R762, 1500}}, ECityOrder::ShipB},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();

@@ -37,7 +37,7 @@ bool FCityDrive::Step(const TArray<FCityStake>& Route, float Cap, float Dt)
 AWCCity::AWCCity() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); Rng.Initialize(7); }
 wc::Round AWCCity::BinRound(int32 k) { static const Round R[] = {Round::R556, Round::R9mm, Round::Slug, Round::R762, Round::R50}; return R[k]; }
 double AWCCity::Price(Round R) { static const double P[] = {.045, .035, .06, .13, .42, .55, 25, .012}; return P[int(R)]; }
-double AWCCity::SortRate() const { return 70 * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
+double AWCCity::SortRate() const { return (bMouth ? 105 : 70) * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
 const TCHAR* AWCCity::TriggerName(ECityTrigger T) const { return Txt(T); }
 const TCHAR* AWCCity::OddityName(ECityOddity T) const { return Txt(T); }
 
@@ -118,9 +118,9 @@ void AWCCity::Preview(const FCityStake* Extra, FCityPreview& Out) const
 		if (Out.DryAt < 0 && D.Gone - From > Fuel) Out.DryAt = Out.Line.Num();
 		if (FVector2D::Distance(D.F.P, Last.P) < 95 && FMath::Abs(Norm(D.F.Yaw - Last.Yaw)) < 4) continue;
 		Last = D.F; Out.Line.Add(D.F); if (Out.DryAt >= 0) continue;
-		for (float S : {-1.f, 1.f}) for (float y = -150; y <= 150; y += 100)
+		for (float y = -590; y <= 590; y += 100)
 		{
-			const FVector P = D.F.Out(FVector(Ship::HalfL + 380, S * ShoeY + y, 0)); const int32 x = AWCField::IX(P.X), c = AWCField::IY(P.Y); if (!Field->In(x, c)) continue; bool bWas = false; Been.Add(c * AWCField::NX + x, &bWas); if (bWas) continue;
+			if (!Mouthful(y, 0)) continue; const FVector P = D.F.Out(FVector(Ship::HalfL + 380, y, 0)); const int32 x = AWCField::IX(P.X), c = AWCField::IY(P.Y); if (!Field->In(x, c)) continue; bool bWas = false; Been.Add(c * AWCField::NX + x, &bWas); if (bWas) continue;
 			const float h = Field->Raw(x, c); Out.Rounds += h; Out.Heavy += FMath::Max(0.f, h - 110) * .6; Out.Deepest = FMath::Max(Out.Deepest, h);
 		}
 	}
@@ -158,7 +158,7 @@ void AWCCity::Roll(float Dt)
 	}
 	// The scoops can only swallow so much a second, so deep ground is slow ground.
 	double Deep = 0; int32 n = 0; for (float X = 1450; X < 1700; X += 80) for (float Y = -750 - Ship::Sy; Y <= 750 + Ship::Sy; Y += 100) { const FVector P = Drive.F.Out(FVector(X + Ship::Sx, Y, 0)); Deep += Field->HeightAt(P.X, P.Y); ++n; } Deep /= n;
-	const double Bite = 1600 * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]));
+	const double Bite = (bMouth ? 2300 : 1600) * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]));
 	// Learned taste: linger while the tray cannot keep up, hurry where there is nothing to eat. Hands are always a little quicker.
 	const bool bBare = Deep < 7; const float Drive1 = bHand ? 1.1f * (bBare ? 1.35f : 1) : !bTaste ? 1 : InTray() > TrayMax() * .85 ? .55f : bBare ? 1.35f : 1;
 	if (bHand)
@@ -190,7 +190,7 @@ void AWCCity::Scoop(float Dt)
 	{
 		if (!Field->In(x, y)) continue; const float h = Field->Raw(x, y); if (h < 3) continue;
 		const FVector L = F.In(FVector(AWCField::Mid(x, y), 0)); const float ay = FMath::Abs(float(L.Y)), Side = L.Y >= 0 ? 1 : -1; if (L.X > 1640 + Ship::Sx || L.X < -1230 - Ship::Sx || ay > 835 + Ship::Sy) continue;
-		const bool bShoe = L.X > 1240 + Ship::Sx && FMath::Abs(ay - ShoeY) < ShoeHalf + 20; if (!bShoe && L.X > 1420 + Ship::Sx) continue;
+		const bool bShoe = L.X > 1240 + Ship::Sx && Mouthful(L.Y, 20); if (!bShoe && L.X > 1420 + Ship::Sx) continue;
 		if (bShoe && !bShoesUp && Room > 1)
 		{
 			FCityLot Lot{InPlace, 0.}; const float Want = bInBank ? h : FMath::Min(h, FMath::Max(4.f, h * Dt * 9)); const double Got = Field->Take(x, y, FMath::Min(Want, float(Room)), &Lot);
@@ -201,7 +201,7 @@ void AWCCity::Scoop(float Dt)
 		int32 tx = 0, ty = 0; float Low = 1e9f;                       // into the lowest gap of a few, so it makes a bank and not a row of spires
 		for (int32 k = 0; k < (bDeep ? 7 : 2); ++k)
 		{
-			const FVector To = F.Out(bDeep ? FVector(L.X - Rng.FRandRange(200.f, 1500.f), Side * (Ship::Sy + Rng.FRandRange(930.f, 1750.f)), 0) : FVector(L.X + Rng.FRandRange(-80.f, 80.f), Side * (Ship::Sy + Rng.FRandRange(870.f, 1010.f)), 0));
+			const FVector To = F.Out(bDeep ? FVector(L.X - Rng.FRandRange(200.f, 1500.f), Side * (Ship::Sy + Rng.FRandRange(930.f, 1750.f)), 0) : FVector(L.X + Rng.FRandRange(-80.f, 80.f), Side * (Ship::Sy + (bMouth ? 230 : 0) + Rng.FRandRange(870.f, 1010.f)), 0));
 			const int32 qx = AWCField::IX(To.X), qy = AWCField::IY(To.Y); if (const float q = Field->Raw(qx, qy); q < Low) { Low = q; tx = qx; ty = qy; }
 		}
 		if (Low < 620) Field->Pour(tx, ty, float(G));
@@ -433,6 +433,15 @@ void AWCCity::Reward(ECityOrder O)
 	case ECityOrder::Taste: bTaste = true; break;
 	case ECityOrder::ShipA: Spare[int(ECityThing::Belt)] += 30; ++Spare[int(ECityThing::Picker)]; break;
 	case ECityOrder::ShipB: BeginWorks(); break;
+	case ECityOrder::Mouth:
+	{
+		if (!Ship::bBig || bMouth) break; bMouth = true; const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (auto* C : All) if (auto* S = Cast<UStaticMeshComponent>(C)) if (S->GetStaticMesh() && S->GetStaticMesh()->GetName() == TEXT("BW2_BlankingPlate")) S->DestroyComponent();
+		for (auto* N : {TEXT("BW2_Nose"), TEXT("BW2_SidePlough_L"), TEXT("BW2_SidePlough_R"), TEXT("BW2_Intake_M"), TEXT("BW2_Intake_M_Surface")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity);
+		auto* Pin = NewObject<USceneComponent>(this); Pin->SetMobility(EComponentMobility::Movable); Pin->SetupAttachment(RootComponent); Pin->SetRelativeLocation(FVector(Ship::HalfL, 0, 160)); Pin->RegisterComponent(); Shoes.Add(Pin); WCA::AddMesh(this, Pin, TEXT("City_Shoe"), FTransform::Identity);
+		// Down the middle, under the control house, up through the deck and over the lip of the tray. From the art.
+		TrunkLine[2] = {FVector(1800, 0, 187), FVector(1740, 0, 199), FVector(1620, 0, 227), FVector(1500, 0, 254), FVector(1380, 0, 281), FVector(1260, 0, 308), FVector(1140, 0, 335), FVector(1020, 0, 354), FVector(970, 0, 363), FVector(946, 0, 369), FVector(930, 0, 376), FVector(916, 0, 387), FVector(900, 0, 403), FVector(810, 0, 509), FVector(794, 0, 525), FVector(780, 0, 535), FVector(765, 0, 541), FVector(678, 0, 543)};
+		Fixed.Add({FVector2D(840, 0), FVector2D(108, 56), 0, 130}); Fx->Dust(Frame().Out(FVector(Ship::HalfL + 200, 0, 60)), 260); break;
+	}
 	default: break;
 	}
 	++Version; Sound(TEXT("Unlock_Chime")); if (Mobs) Mobs->Forget();
@@ -602,14 +611,14 @@ void AWCCity::Draw(float Dt)
 	for (auto& S : Shoes) S->SetRelativeRotation(FRotator(ShoeUp * 24 + (bWork ? FMath::Sin(float(Time) * 9 + float(S->GetRelativeLocation().Y)) * .5f : 0), 0, 0));
 	for (auto& P : RoundPool) P.Begin(); BeltT += Dt * 140; const float DZ = Body().DeckZ; const FTransform W(FRotator(0, Drive.F.Yaw, 0), FVector(Drive.F.P, 0)); static const float Sz[] = {2.1f, 2.4f, 1.9f, 1.9f, 1.4f, 1.6f, 1.5f, 2.f}; FVector P, D;
 	// Intake belts carry whatever the road is made of; feed belts carry one thing only.
-	for (int32 s = 0; s < 2; ++s)
+	for (int32 s = 0; s < 3; ++s)
 	{
-		const TArray<FVector>& L = TrunkLine[s]; const float Full = FMath::Clamp(Intake / 60, 0.f, 1.f); auto& Sl = TrunkRide[s]; if (!Sl.Num()) { Sl.Init(-1, 180); TrunkR[s].Init(-1, 180); }
+		if (!TrunkLine[s].Num()) continue; const TArray<FVector>& L = TrunkLine[s]; const float Half = s == 2 ? 13.f : 31.f; const float Full = FMath::Clamp(Intake / 60, 0.f, 1.f); auto& Sl = TrunkRide[s]; if (!Sl.Num()) { Sl.Init(-1, 180); TrunkR[s].Init(-1, 180); }
 		if (Full < .03f) { for (int32& k : Sl) k = -1; continue; } double Len = 0; for (int32 i = 1; i < L.Num(); ++i) Len += FVector::Dist(L[i], L[i - 1]);
 		for (int32 i = 0; i < 180; ++i)
 		{
 			const uint32 h = uint32(i + 1) * 2654435761u + s * 7919u; if ((h >> 8 & 255) > Full * 255 || !Along(L, FMath::Fmod(i * Len / 180 + BeltT * 1.6, Len), P, D)) { Sl[i] = -1; continue; }
-			float u = (h & 255) / 255.f; int32 r = 0; for (; r < 7 && (u -= AWCField::Mix[bInBank ? 1 : 0][r]) > 0; ++r) {} if (TrunkR[s][i] != r) { TrunkR[s][i] = r; Sl[i] = -1; } RoundPool[r].Add(Sl[i], FTransform(FRotator(0, h % 360, 0), P + FVector(-D.Y, D.X, 0) * (float(h >> 16 & 63) - 31), FVector(Sz[r] * 1.2f)) * W);
+			float u = (h & 255) / 255.f; int32 r = 0; for (; r < 7 && (u -= AWCField::Mix[bInBank ? 1 : 0][r]) > 0; ++r) {} if (TrunkR[s][i] != r) { TrunkR[s][i] = r; Sl[i] = -1; } RoundPool[r].Add(Sl[i], FTransform(FRotator(0, h % 360, 0), P + FVector(-D.Y, D.X, 0) * ((float(h >> 16 & 63) / 31.5f - 1) * Half), FVector(Sz[r] * 1.2f)) * W);
 		}
 	}
 	Line.Draw(RoundPool, W, Dt);

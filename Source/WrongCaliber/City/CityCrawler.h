@@ -93,7 +93,7 @@ public:
 
 	// ---- stock
 	FCityLot Tray{InPlace, 0.}, Bins{InPlace, 0.}, Seen{InPlace, 0.}; bool Known[wc::kRounds] = {}; double Sorted = 0, Sold = 0, Overboard = 0; double InTray() const { double n = 0; for (double v : Tray) n += v; return n; }
-	double TrayMax() const { return 3000; } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
+	bool bMouth = false; double TrayMax() const { return bMouth ? 4800 : 3000; } bool Mouthful(double Y, double Slack) const { return FMath::Abs(FMath::Abs(Y) - ShoeY) < ShoeHalf + Slack || (bMouth && FMath::Abs(Y) < ShoeHalf + Slack); } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
 	double Money = 150, Xp = 0, MoneyFlash = -10, XpFlash = -10; int32 Kills = 0; int32 Reserve = 400;
 	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R);
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
@@ -129,9 +129,9 @@ private:
 	mutable FVector2D WayFrom = FVector2D(1e9, 0), WayGoal = FVector2D(1e9, 0); mutable TArray<FVector2D> WayLast;
 	void Roll(float Dt); void Scoop(float Dt); void ClearLane(float Dt); void Flatten(const FCityBlock& Hull); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Under(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Draw(float Dt); void Tracks(); void Heaps();
 	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
-	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LinkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BigSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmallSet; TArray<FTransform> LinkT, BigT, SmallT; TArray<FVector> TrunkLine[2]; double Tread[2] = {}; FCityFrame TreadF; bool bTread = false; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LinkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BigSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmallSet; TArray<FTransform> LinkT, BigT, SmallT; TArray<FVector> TrunkLine[3]; double Tread[2] = {}; FCityFrame TreadF; bool bTread = false; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedGlass;
 	FWCInstPool RoundPool[8]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
 	UPROPERTY() TObjectPtr<USceneComponent> WorksRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Lifters; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> LifterFans; float SparkIn = 0;
-	TArray<int32> TrunkRide[2], TrunkR[2]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0, LaneIn = 0; int32 BinShown[8] = {}, FeedKey = -1; double Acc = 0; float Rumble = 0;
+	TArray<int32> TrunkRide[3], TrunkR[3]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0, LaneIn = 0; int32 BinShown[8] = {}, FeedKey = -1; double Acc = 0; float Rumble = 0;
 };

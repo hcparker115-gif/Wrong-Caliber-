@@ -69,3 +69,9 @@ More ship, in two loads: 4,000 5.56 + 4,000 9mm + 1,500 7.62, then 4,000 slugs +
 - Opening the second box starts the works (`BeginWorks`, 44 s). It refuses without room: 37 x 27 m clear of buildings.
 - `Ship::Fit` sets all sizes, `Ship::Moved` says where any spot on the old deck went. Use both, never write 1200 or 800 again.
 - `-wcfrom=6` starts with everything earned and the last order loaded. Test: `-wcsplice`, 13 checks.
+
+## Built in milestone 7 (2026-12-29)
+Bigger mouth: 2,000 5.56, 2,000 9mm, 1,500 7.62, after Hull 02. Third scoop on the centre line (`Mouthful`), its belt under the control house (`TrunkLine[2]`), side ploughs that drop the spoil 2.3 m further out, tray 4,800, faster bite, sorter half as fast again. `-wcfrom=7` starts there; test `-wcfrom=7 -wcskip`, 6 checks.
+
+## Stutters (2026-12-29)
+The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not from the game. The full packaged tour without them never went over 64 ms after start-up while sharing the card with another copy. Judge frame times only from runs without -wcpics.

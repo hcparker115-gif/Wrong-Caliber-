@@ -63,7 +63,8 @@ void AWCCityMode::Pick(int32 Cal)
 	// -wcfrom=6: everything earned, the last order loaded, one lever away from the big ship.
 	static int32 Ahead = 0; if (!Ahead) FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); if (Ahead >= 6)
 	{
-		auto& O = City->Orders; for (int32 i = 0; i <= int32(ECityOrder::ShipA); ++i) { O.Done[i] = true; City->Reward(ECityOrder(i)); } City->bCrossed = true; O.At = int32(ECityOrder::ShipB); O.Load[O.At][0] = 4000; O.Load[O.At][1] = 1; O.Touch();
+		auto& O = City->Orders; for (int32 i = 0; i <= int32(ECityOrder::ShipA); ++i) { O.Done[i] = true; City->Reward(ECityOrder(i)); } City->bCrossed = true; O.At = int32(ECityOrder::ShipB); O.Load[O.At][0] = 4000; O.Load[O.At][1] = 1;
+		if (Ahead >= 7) { O.Done[O.At] = true; City->Splice(); O.At = int32(ECityOrder::Mouth); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
 		City->Known[int(Round::R762)] = true; City->Bins[int(Round::R762)] = 900; for (int32 r = 0; r < 3; ++r) City->Bins[r] = 1200; City->SpareGun[Cal] = 6; City->Money = 1500; Announce(TEXT("SKIPPED AHEAD"), TEXT("Set your guns and belts first. Then pull the lever at the dock."));
 	}
 	// The ones behind the bank have been there some time.
@@ -81,7 +82,7 @@ void AWCCityMode::DrawWay(float Dt)
 	if (bWay) for (int32 i = 1; i < Way.Line.Num(); ++i)
 	{
 		const FCityFrame& A = Way.Line[i - 1]; const FCityFrame& B = Way.Line[i]; const bool bBad = Way.Blocked >= 0 && i >= Way.Blocked - 1, bDry = Way.DryAt >= 0 && i > Way.DryAt; const FLinearColor C = bBad ? Bad : bDry ? Dry : Good; const float I = bPlan ? 5.f : 1.6f;
-		for (float S : {-1.f, 1.f}) for (float e : {-200.f, 200.f}) Bar(Up(A.Out(FVector(1500 + Ship::Sx, S * AWCCity::ShoeY + e, 0))), Up(B.Out(FVector(1500 + Ship::Sx, S * AWCCity::ShoeY + e, 0))), bPlan ? 16 : 7, C, I);      // what the shoes will take
+		for (float S : {-1.f, 0.f, 1.f}) for (float e : {-200.f, 200.f}) if (S != 0 || City->bMouth) Bar(Up(A.Out(FVector(1500 + Ship::Sx, S * AWCCity::ShoeY + e, 0))), Up(B.Out(FVector(1500 + Ship::Sx, S * AWCCity::ShoeY + e, 0))), bPlan ? 16 : 7, C, I);      // what the shoes will take
 		if (bPlan && i % 6 == 0) for (float S : {-1.f, 1.f}) Bar(Up(B.Out(FVector(0, S * Ship::HalfW, 0))), Up(B.Out(FVector(260, S * Ship::HalfW, 0))), 12, C, I * .5f);
 	}
 	if (bWay && bPlan) { const FCityFrame& E = Way.Line.Last(); const FVector Q[] = {FVector(-Ship::HalfL, -Ship::HalfW, 0), FVector(Ship::HalfL, -Ship::HalfW, 0), FVector(Ship::HalfL + 450, 0, 0), FVector(Ship::HalfL, Ship::HalfW, 0), FVector(-Ship::HalfL, Ship::HalfW, 0)}; for (int32 k = 0; k < 5; ++k) { const FVector a = E.Out(Q[k]), b = E.Out(Q[(k + 1) % 5]); for (int32 s = 0; s < 6; ++s) Bar(Up(FMath::Lerp(a, b, s / 6.f)), Up(FMath::Lerp(a, b, (s + 1) / 6.f)), 22, Way.Blocked >= 0 ? Bad : Way.bDry ? Dry : Good, 6); } }
@@ -239,9 +240,18 @@ void AWCCityMode::Skipped(float Real)
 	// The skip-ahead start, played the way a person would: lever, wait, open the box, wait.
 	static float At = 0; static int32 K = 0; static float T0 = 0; At += Real; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& O = C->Orders; if (P->HP < 60) P->HP = 100;
 	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("SPLICE %s %s | at %.0f s, goal '%s' big %d things %d"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, At, *Goal, Ship::bBig, C->Things.Num())); Snap(FString(TEXT("j_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); ++K; T0 = At; };
+	static int32 Seven = 0; if (!Seven) { FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Seven); } static double In0 = 0; static FVector2D P0; auto All = [&] { return C->InTray() + C->Sorted; };
+	if (Seven >= 7 && K == 0 && At > 6) { FString Why; Is(TEXT("starts on the big ship"), Ship::bBig && O.At == int32(ECityOrder::Mouth) && O.Full() && O.Pull(&Why)); }
 	if (K == 0 && At > 6) { FString Why; const bool b = O.At == int32(ECityOrder::ShipB) && O.Full() && C->bCorner && C->bRear && C->Line.EdgeKind == 2; Is(TEXT("starts with everything earned"), b && O.Pull(&Why)); }
 	if (K == 1 && (O.Flight == FCityOrders::Landed || At > T0 + 120)) Is(TEXT("the works answers"), O.Flight == FCityOrders::Landed); if (K == 2 && At > T0 + 3) { P->L = FVector(Ship::PadX + 160, 0, C->Body().DeckZ + 8); const FRotator R = (C->Frame().Out(FVector(Ship::PadX + 40, 0, C->Body().DeckZ + 50)) - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }
-	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), C->WorksT >= 0); } if (K == 4 && At > T0 + 48) { Is(TEXT("hull 02"), Ship::bBig && C->WorksT < 0 && P->L.Z > 410); }
+	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), Seven >= 7 ? C->bMouth : C->WorksT >= 0); } if (Seven >= 7)
+	{
+		auto Cam = [&](const FVector& E, const FVector& L, float Fov) { bCam = true; CineAt = C->Frame().Out(E); CineLook = (C->Frame().Out(L) - CineAt).Rotation(); CineFov = Fov; };
+		if (K == 4 && At > T0 + 1) { C->Drive.F.P = FVector2D(4200, 0); C->AddStake({FVector2D(9000, 0), 0}); C->bGo = true; for (double& t : C->Tray) t = 0; In0 = All(); P0 = C->Frame().P; ++K; T0 = At; } if (K == 5) Cam(FVector(3700, 1500, 620), FVector(1700, 0, 200), 66);
+		if (K == 5 && At > T0 + 14) { int32 Left = 0; const FVector2D N = C->Frame().P; for (float y = -640; y <= 640; y += 80) if (Field->HeightAt(N.X, N.Y + y) > 6) ++Left; Note(FString::Printf(TEXT("mouth: went %.0f, took %.0f rounds, %d strips left under the hull, tray %.0f of %.0f"), N.X - P0.X, All() - In0, Left, C->InTray(), C->TrayMax())); Is(TEXT("three scoops eat the whole width"), N.X > P0.X + 1200 && All() > In0 + 1500 && Left == 0); }
+		if (K == 6 || K == 7) for (double& t : C->Tray) t *= .5; if (K == 6) Cam(FVector(1150, 420, 900), FVector(820, 0, 480), 70); if (K == 6 && At > T0 + 3) Is(TEXT("middle belt runs"), C->Intake > 20); if (K == 7) Cam(FVector(-2600, 2700, 900), FVector(400, 900, 60), 66); if (K == 7 && At > T0 + 3) { Is(TEXT("ploughs push it wide"), Field->HeightAt(C->Frame().P.X, C->Frame().P.Y + 1060) < 60); bCam = false; }
+	}
+	else if (K == 4 && At > T0 + 48) { Is(TEXT("hull 02"), Ship::bBig && C->WorksT < 0 && P->L.Z > 410); }
 }
 void AWCCityMode::Spliced(float Real)
 {
