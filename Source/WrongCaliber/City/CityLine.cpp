@@ -112,7 +112,9 @@ void FCityLine::Advance(float Dt)
 			if (Q.bPicker && Q.Cool <= 0 && L.R == Q.Pick && Was < 52 && L.S >= 45) { FLineLot M = L; if (Send(i, Q.Out + (Q.Side > 0 ? 1 : 3) & 3, M)) { Moved += L.N; ++Q.Picked; Q.Cool = City->PickerRest(); Q.Head = 1; Q.Lots.RemoveAt(a--); continue; } }
 			if (a == 0 && L.S >= Len) { FLineLot M = L; M.S = 0; if (Send(i, Q.Out, M)) { Q.Lots.RemoveAt(a--); continue; } L.S = Len; bHeld = true; } Limit = L.S - Gap;
 		}
-		Q.bStuck = bHeld;
+		Q.bStuck = bHeld; Q.Stall = bHeld ? Q.Stall + Dt : 0;
+		// A round nobody at the end can use gets swept into the bins. It takes four seconds, which is what pickers are for.
+		if (Q.Stall > 4) { Q.Stall = 0; const int32 n = Next(i, Q.Out); const FLineLot L = Q.Lots[0]; if (n >= 0 && (Is(n) ? C[n].K == FLineCell::Edge && City->EdgeRoom(L.R) == 0 : City->Wrong(Mid(n), L.R))) { City->Stock(int(L.R), L.N); Q.Lots.RemoveAt(0); } }
 	}
 }
 int32 FCityLine::EdgeNear(const FVector2D& G, FVector2D* From, float* Yaw) const

@@ -240,6 +240,11 @@ bool AWCCity::Tip(const FVector2D& P, Round R, float N)
 	}
 	return false;
 }
+bool AWCCity::Wrong(const FVector2D& P, Round R) const
+{
+	for (auto& T : Things) if (!T.Is(ECityThing::Pad) && CityOverlap({P, FVector2D(18, 18), 0}, Foot(T))) return T.Is(ECityThing::Hopper) || T.Is(ECityThing::Gun) ? T.R != R && T.R != Round::Count : T.Is(ECityThing::Heavy) ? R != Round::R762 : false;
+	return false;
+}
 int32 AWCCity::EdgeRoom(Round R) const { int32 n = 0; for (auto& T : Things) if (((T.Is(ECityThing::Gun) && T.R == R) || (T.Is(ECityThing::Heavy) && R == Round::R762)) && Line.EdgeNear(T.P) >= 0) ++n; return FMath::Min(54, n * 12); }
 void AWCCity::Sort(float Dt)
 {

@@ -85,7 +85,7 @@ public:
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
 
 	// ---- the line
-	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N); int32 EdgeRoom(wc::Round R) const; float PickerRest() const { return .5f / (1 + Level[6]); }
+	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N); bool Wrong(const FVector2D& At, wc::Round R) const; int32 EdgeRoom(wc::Round R) const; float PickerRest() const { return .5f / (1 + Level[6]); }
 
 	// ---- the deck
 	UPROPERTY() TArray<FCityThing> Things; int32 Spare[int(ECityThing::Count)] = {}, SpareGun[wc::kRounds] = {}; int32 Triggers[int(ECityTrigger::Count)] = {}, Oddities[int(ECityOddity::Count)] = {};

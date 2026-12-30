@@ -1,9 +1,9 @@
-// Every screen of the moving-city game. Same look as the first demo.
+// The instruments on deck and the menu surface above them.
 #pragma once
 #include "CoreMinimal.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
-class AWCCityMode; class AWCCityPlayer;
+class AWCCityMode; class AWCCityPlayer; namespace DeckHud { struct FCache; }
 
 class SWCCityHud : public SCompoundWidget
 {
@@ -16,4 +16,5 @@ private:
 	TSharedRef<SWidget> Button(TFunction<FString()> Label, TFunction<void()> Do, TFunction<bool()> Can = {}, float Width = 340, TFunction<FString()> Sub = {});
 	TSharedRef<SWidget> TitlePanel(); TSharedRef<SWidget> PickPanel(); TSharedRef<SWidget> ShopPanel(); TSharedRef<SWidget> PausePanel(); TSharedRef<SWidget> SettingsPanel(); TSharedRef<SWidget> ReportPanel();
 	TWeakObjectPtr<AWCCityMode> GM;
+	mutable TSharedPtr<DeckHud::FCache> Instruments;
 };

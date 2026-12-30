@@ -9,7 +9,7 @@ struct FLineLot { float S = 0; wc::Round R = wc::Round::Count; float N = 0; uint
 struct FLineCell
 {
 	enum EKind : uint8 { None, Belt, Edge }; EKind K = None; int8 In = 0, Out = 0; TArray<FLineLot> Lots;                  // front one first
-	bool bPicker = false; wc::Round Pick = wc::Round::R9mm; int8 Side = 1; float Cool = 0, Head = 0; int32 Picked = 0; bool bStuck = false;
+	bool bPicker = false; wc::Round Pick = wc::Round::R9mm; int8 Side = 1; float Cool = 0, Head = 0; int32 Picked = 0; float Stall = 0; bool bStuck = false;
 	bool Turns() const { return In != Out; } float Len() const { return Turns() ? 78.54f : 100.f; }
 };
 

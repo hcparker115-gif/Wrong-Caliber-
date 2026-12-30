@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CommandLine.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
@@ -124,56 +125,448 @@ TSharedRef<SWidget> SWCCityHud::ReportPanel()
 	return SNew(SBox).Padding(FMargin(0, 40, 80, 40)).VAlign(VAlign_Center)[SNew(SBorder).BorderImage(White()).BorderBackgroundColor(FLinearColor(.80f, .75f, .64f, 1)).Padding(FMargin(34, 30))[SNew(SBox).WidthOverride(400)[V]]];
 }
 
-int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 L, const FWidgetStyle& Style, bool bEnabled) const
+// A single batch for the instrument faces, with Slate type over the top.
+// Keep the working buffers across paints. Counters only reformat on a change.
+namespace DeckHud
 {
-	auto* P = Player(); if (!P || !GM.IsValid() || !GM->City || GM->Page != ECityPage::None || GM->bCam) return SCompoundWidget::OnPaint(Args, Whole, Cull, Out, L, Style, bEnabled);
-	constexpr float Big = 1.25f; const FGeometry G = Whole.MakeChild(Whole.GetLocalSize() / Big, FSlateLayoutTransform(Big)); const AWCCity* C = GM->City; const FVector2D Z = FVector2D(G.GetLocalSize()); const TSharedRef<FSlateFontMeasure> Meas = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-	auto Rect = [&](double X, double Y, double W, double H, const FLinearColor& Cl) { FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(float(W), float(H)), FSlateLayoutTransform(FVector2f(float(X), float(Y)))), White(), ESlateDrawEffect::None, Cl); }; auto Wide = [&](const FString& S, int32 Size, bool bBold) { return FVector2D(Meas->Measure(S, Font(Size, bBold))); };
-	auto Text = [&](const FString& S, double X, double Y, int32 Size, bool bBold, const FLinearColor& Cl, double Al = 0) { const FSlateFontInfo F = Font(Size, bBold); const FVector2D M = Wide(S, Size, bBold); const FVector2f At(float(X - M.X * Al), float(Y)); FSlateDrawElement::MakeText(Out, L + 1, G.ToPaintGeometry(FVector2f(M), FSlateLayoutTransform(At + FVector2f(1, 1))), S, F, ESlateDrawEffect::None, FLinearColor(0, 0, 0, .7f * Cl.A)); FSlateDrawElement::MakeText(Out, L + 2, G.ToPaintGeometry(FVector2f(M), FSlateLayoutTransform(At)), S, F, ESlateDrawEffect::None, Cl); };
-	auto Bar = [&](double X, double Y, double W, double H, double F, const FLinearColor& Cl) { Rect(X, Y, W, H, FLinearColor(0, 0, 0, .65f)); Rect(X, Y, W * FMath::Clamp(F, 0., 1.), H, Cl); }; auto Plate = [&](const FString& S, double X, double Y, int32 Size, bool bBold, const FLinearColor& Cl, double Al = 0) { const FVector2D M = Wide(S, Size, bBold); Rect(X - M.X * Al - 10, Y - 5, M.X + 20, M.Y + 10, FLinearColor(.0085f, .0125f, .0143f, .80f)); Text(S, X, Y, Size, bBold, Cl, Al); };
-	const double Now = GM->GetWorld()->GetTimeSeconds(), CX = Z.X * .5, CY = Z.Y * .5, ML = Z.X * .022, MT = Z.Y * .034; auto* PC = Cast<APlayerController>(P->GetController()); if (P->Fade > 0) Rect(0, 0, Z.X, Z.Y, FLinearColor(0, 0, 0, FMath::Min(1.f, P->Fade))); const float Hurt = float(FMath::Clamp(1 - (Now - P->HurtAt) * 1.4, 0., 1.)); if (Hurt > 0) { const FLinearColor R(.6f, .02f, .01f, Hurt * .35f); Rect(0, 0, Z.X, 46, R); Rect(0, Z.Y - 46, Z.X, 46, R); Rect(0, 0, 46, Z.Y, R); Rect(Z.X - 46, 0, 46, Z.Y, R); }
+using V = FVector2f;
+using Dye = FColor;
+constexpr Dye Black(9,20,23), Enamel(16,30,33,239), Metal(33,52,54), Rule(68,89,88);
+constexpr Dye Cream(242,235,210), Soft(184,200,190), Amber(255,187,47), Mint(124,221,183), Red(255,121,83);
+constexpr float Margin = 22;
 
-	if (!P->bShop)
+struct FCache
+{
+	TArray<FSlateVertex> Verts;
+	TArray<SlateIndex> Indices;
+	TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	FString Names[kRounds];
+	struct FReading { int64 Last = MIN_int64; FString Value; } Readings[3 + kRounds];
+	bool bResume = true, bReduced = false, bTime = FParse::Param(FCommandLine::Get(), TEXT("wchudperf"));
+	double Previous = -1, TotalMs = 0, PeakMs = 0;
+	int32 Samples = 0;
+	float Needle = 0;
+
+	FCache()
 	{
-		// Top left: what the city has done, what it has, how far it can go.
-		Rect(ML, MT, 292, 118, Ink); Text(TEXT("SORTED"), ML + 14, MT + 9, 10, true, Dim); Text(N(C->Sorted), ML + 14, MT + 22, 25, true, Paper); Text(TEXT("$") + N(C->Money), ML + 278, MT + 12, 15, true, FMath::Lerp(Green, Paper, float(FMath::Clamp(1 - (Now - C->MoneyFlash) * 4, 0., 1.))), 1); Text(N(C->Xp) + TEXT(" XP"), ML + 278, MT + 35, 12, true, Paper, 1);
-		const int32 Legs = FMath::RoundToInt32(C->FuelMax / AWCCity::FuelLeg); const double Wl = (264. - 4 * (Legs - 1)) / Legs; for (int32 i = 0; i < Legs; ++i) Bar(ML + 14 + i * (Wl + 4), MT + 64, Wl, 8, C->Fuel / AWCCity::FuelLeg - i, C->Fuel < 3500 ? Fault : Focus); Text(FString::Printf(TEXT("Fuel  %.0f m"), C->Fuel / 100), ML + 14, MT + 77, 11, false, C->Fuel < 3500 ? Fault : Paper);
-		static const TCHAR* Hd[] = {TEXT("Rolling"), TEXT("No route"), TEXT("Holding"), TEXT("Waiting for you"), TEXT("Blocked"), TEXT("Out of fuel"), TEXT("Locked down"), TEXT("Reversing")}; Text(C->Hold == ECityHold::None ? FString::Printf(TEXT("%.1f m/s"), C->Drive.V / 100) : FString(Hd[int(C->Hold)]), ML + 278, MT + 77, 11, true, C->Hold == ECityHold::None ? Paper : Focus, 1); const double Tr = C->InTray() / C->TrayMax(); Text(TEXT("Tray"), ML + 14, MT + 95, 10, false, Dim); Bar(ML + 48, MT + 100, 230, 6, Tr, C->bShoesUp ? Fault : Tr > .6 ? Focus : Dim);
-		// Top centre: who has noticed.
-		const double HW = 330, HX = CX - HW / 2; Rect(HX, MT, HW, 58, Ink); const FLinearColor HC = C->Heat < 25 ? FLinearColor(.42f, .56f, .6f) : C->Heat < 55 ? Focus : Fault; Text(AWCCityMode::HeatName(C->Heat), HX + 14, MT + 7, 13, true, HC); if (GM->Mobs->Aboard()) Text(FString::Printf(TEXT("%d aboard"), GM->Mobs->Aboard()), HX + HW - 14, MT + 9, 12, true, Fault, 1); Bar(HX + 14, MT + 29, HW - 28, 7, C->Heat / 100, HC); Text(TEXT("Control house"), HX + 14, MT + 39, 9, false, Dim); Bar(HX + 100, MT + 43, HW - 114, 5, C->HouseHP / C->HouseMax(), C->HouseHP < C->HouseMax() * .35f ? Fault : Paper * .7f);
-		if (!GM->Goal.IsEmpty()) { Plate(GM->Goal, ML + 14, MT + 132, 13, true, Paper); Rect(ML, MT + 127, 3, 30, Focus); }
-		if (GM->bGoalMark && PC) { FVector2D At; int32 VX = 1, VY = 1; PC->GetViewportSize(VX, VY); const float D = float(FVector::Dist(GM->GoalAt, P->Feet()) / 100); if (D > 3) { if (PC->ProjectWorldLocationToScreen(GM->GoalAt, At)) { const double X = FMath::Clamp(At.X / VX, .04, .96) * Z.X, Y = FMath::Clamp(At.Y / VY, X < ML + 560 ? .30 : .16, .80) * Z.Y; for (int32 i = 0; i < 9; ++i) Rect(X - 9 + i, Y + i * 1.4, 18 - i * 2, 2, Focus); Plate(FString::Printf(TEXT("%.0f m"), D), X, Y - 28, 11, true, Paper, .5); } else { const bool bR = FRotator::NormalizeAxis((GM->GoalAt - P->Feet()).Rotation().Yaw - PC->GetControlRotation().Yaw) > 0; const double X = bR ? Z.X - 40 : 40; for (int32 i = 0; i < 11; ++i) Rect(bR ? X + i * 1.5 : X - i * 1.5, CY - 11 + i, 2, 22 - i * 2, Focus); } } }
+		Verts.Reserve(1400);
+		Indices.Reserve(2100);
+		for (int32 I = 0; I < kRounds; ++I) Names[I] = WCA::RoundName(Round(I)).ToString();
+	}
+	const FString& Count(int32 I, double Value)
+	{
+		FReading& R = Readings[I];
+		if (R.Last != int64(Value))
+		{
+			R.Last = int64(Value);
+			R.Value = N(Value);
+			if (I == 1) R.Value.InsertAt(0, TCHAR('$'));
+			if (I == 2) R.Value += TEXT(" XP");
+		}
+		return R.Value;
+	}
+	void Begin(double Now, float Tray)
+	{
+		Verts.Reset();
+		Indices.Reset();
+		if (bResume) GConfig->GetBool(TEXT("WrongCaliber"), TEXT("ReduceMotion"), bReduced, GGameUserSettingsIni);
+		const float Dt = float(Now - Previous);
+		Needle = bReduced || bResume || Dt < 0 || Dt > .25f ? Tray : FMath::FInterpTo(Needle, Tray, Dt, 14.f);
+		Previous = Now;
+		bResume = false;
+	}
+};
 
-		// Right: the bins, while aboard.
-		if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan)
+struct FDials
+{
+	FCache& Cache;
+	const FGeometry& G;
+	FSlateWindowElementList& Out;
+	int32 Layer;
+	float Width, Height, Mid, Horizon;
+	const AWCCity& City;
+	const AWCCityPlayer& Pawn;
+	const AWCCityMode& Mode;
+
+	void Quad(V A, V B, V C, V D, Dye Pigment)
+	{
+		const SlateIndex I = SlateIndex(Cache.Verts.Num());
+		const auto& Transform = G.GetAccumulatedRenderTransform();
+		for (V Pt : {A,B,C,D})
+			Cache.Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Transform, Pt, V(.5f,.5f), Pigment));
+		Cache.Indices.Append({I, SlateIndex(I+1), SlateIndex(I+2), I, SlateIndex(I+2), SlateIndex(I+3)});
+	}
+	void Box(float X, float Y, float W, float H, Dye Pigment)
+	{
+		Quad({X,Y}, {X+W,Y}, {X+W,Y+H}, {X,Y+H}, Pigment);
+	}
+	void Sheet(float X, float Y, float W, float H, Dye Pigment = Enamel, float Cut = 9)
+	{
+		Box(X,Y,W-Cut,H,Pigment);
+		Quad({X+W-Cut,Y}, {X+W,Y+Cut}, {X+W,Y+H}, {X+W-Cut,Y+H}, Pigment);
+	}
+	void Slash(float X, float Y, Dye Pigment, int32 Count = 3)
+	{
+		for (int32 I=0; I<Count; ++I, X+=8)
+			Quad({X,Y+8}, {X+4,Y}, {X+9,Y}, {X+5,Y+8}, Pigment);
+	}
+	void Mark(float X, float Y, Dye Pigment)
+	{
+		for (int32 I=0; I<3; ++I)
 		{
-			int32 Rows = 0; for (int32 k = 0; k < 5; ++k) Rows += C->Known[int(AWCCity::BinRound(k))]; const double RX = Z.X - ML - 196; double Wo = 0; const double Sp = C->Surplus(&Wo); Rect(RX, MT, 196, 34 + Rows * 21 + 22, Ink); Text(TEXT("IN THE BINS"), RX + 12, MT + 8, 9, true, Dim); double Y = MT + 26; for (int32 k = 0; k < 5; ++k) { const Round R = AWCCity::BinRound(k); if (!C->Known[int(R)]) continue; Rect(RX + 12, Y + 3, 4, 12, WCA::RoundColor(R)); Text(WCA::RoundName(R).ToString(), RX + 24, Y, 11, false, Paper); Text(N(C->Bins[int(R)]), RX + 184, Y, 11, true, Paper, 1); Y += 21; }
-			static const TCHAR* Sk[] = {TEXT(""), TEXT("Courier inbound"), TEXT("Courier loading"), TEXT("Courier away")}; Text(C->Skiff != ECitySkiff::Away ? FString(Sk[int(C->Skiff)]) : Sp < 200 ? FString(TEXT("Nothing spare to sell")) : FString::Printf(TEXT("[C] Sell %s for $%s"), *N(Sp), *N(Wo)), RX + 12, Y + 4, 11, true, C->Skiff != ECitySkiff::Away ? Focus : Sp < 200 ? Dim : Green);
+			const float U = X + 7*I;
+			Quad({U,Y}, {U+5,Y}, {U+9,Y+11}, {U+4,Y+11}, Pigment);
 		}
-		if (P->bPlan)
+		Box(X+4,Y+13,19,2,Pigment);
+	}
+	void Gauge(float X, float Y, float W, float H, double Fraction, Dye Pigment)
+	{
+		Box(X,Y,W,H,Rule);
+		if (Fraction > 0) Box(X,Y,W*float(FMath::Min(Fraction,1.)),H,Pigment);
+	}
+	float Span(const FString& S, int32 Size) const { return float(Cache.Measure->Measure(S, Font(Size,true)).X); }
+
+	// Each readout has a physical stop, including changing amounts and long prompts.
+	void Print(const FString& S, float X, float Y, int32 Size, Dye Pigment, float Limit, float Align = 0, bool Bold = true)
+	{
+		if (S.IsEmpty()) return;
+		const FSlateFontInfo Face = Font(Size,Bold);
+		const V Extent(Cache.Measure->Measure(S,Face));
+		const float Scale = FMath::Min(1.f, Limit / FMath::Max(Extent.X,1.f));
+		const V At(X - Extent.X*Align*Scale, Y - Extent.Y*.5f*Scale);
+		FSlateDrawElement::MakeText(Out,Layer+1,G.ToPaintGeometry(Extent,FSlateLayoutTransform(Scale,At)),S,Face,
+			ESlateDrawEffect::None,FLinearColor::FromSRGBColor(Pigment));
+	}
+	void Strip(const FString& S, float X, float Y, float Max, Dye Pigment, Dye Edge, int32 Size = 13, bool Center = true)
+	{
+		if (S.IsEmpty()) return;
+		const float W = FMath::Min(Max,Span(S,Size)+32), Left = Center ? X-W*.5f : X;
+		Sheet(Left,Y-15,W,30,Enamel,7);
+		Box(Left,Y-15,4,30,Edge);
+		Print(S,Left+16,Y,Size,Pigment,W-30);
+	}
+	void Tally()
+	{
+		const float X = Margin, Y = Margin;
+		Sheet(X,Y,276,108);
+		Mark(X+12,Y+10,Amber);
+		Print(TEXT("SORTED"),X+44,Y+17,12,Soft,65);
+		Print(FString::Printf(TEXT("L%d/6"),City.Level[0]),X+112,Y+17,11,Soft,35);
+		Print(Cache.Count(0,City.Sorted),X+12,Y+42,22,Cream,145);
+		Print(Cache.Count(1,City.Money),X+262,Y+18,16,Mint,108,1);
+		Print(Cache.Count(2,City.Xp),X+262,Y+42,13,Cream,100,1);
+		Box(X+12,Y+60,250,1.5f,Rule);
+
+		const Dye Fuel = City.Fuel < 3500 ? Red : Amber;
+		Print(FString::Printf(TEXT("Fuel  %.0f m"),City.Fuel/100),X+12,Y+74,12,City.Fuel < 3500 ? Red : Cream,107);
+		static const TCHAR* const States[] = { TEXT("Rolling"), TEXT("No route"), TEXT("Holding"), TEXT("Waiting for you"),
+			TEXT("Blocked"), TEXT("Out of fuel"), TEXT("Locked down"), TEXT("Reversing") };
+		const bool Moving = City.Hold == ECityHold::None;
+		Print(Moving ? FString::Printf(TEXT("%.1f m/s"),City.Drive.V/100) : FString(States[int32(City.Hold)]),
+			X+262,Y+74,12,Moving ? Cream : Amber,131,1);
+		const int32 Legs = FMath::Max(1,FMath::RoundToInt32(City.FuelMax/AWCCity::FuelLeg));
+		const float Pitch = 114.f/Legs;
+		for (int32 I=0; I<Legs; ++I)
+			Gauge(X+12+I*Pitch,Y+90,Pitch-3,6,City.Fuel/AWCCity::FuelLeg-I,Fuel);
+		Print(TEXT("Tray"),X+135,Y+93,12,Soft,38);
+		const float T = Cache.Needle, Start = X+178;
+		Gauge(Start,Y+92,83,3,T,City.bShoesUp ? Red : T>.6f ? Amber : Mint);
+		for (int32 I=0; I<=10; ++I) Box(Start+8.3f*I,Y+88,1.3f,I%5 ? 3 : 9,Soft);
+		const float Pin = Start+83*T;
+		Quad({Pin-4,Y+85}, {Pin+4,Y+85}, {Pin+1,Y+93}, {Pin-1,Y+93}, City.bShoesUp ? Red : Cream);
+	}
+	void Watch()
+	{
+		const float X = Mid-147, Y = Margin;
+		const Dye Alarm = City.Heat < 25 ? Mint : City.Heat < 55 ? Amber : Red;
+		const int32 Boarders = Mode.Mobs->Aboard();
+		Sheet(X,Y,294,55);
+		Slash(X+11,Y+11,Alarm);
+		Print(AWCCityMode::HeatName(City.Heat),X+44,Y+15,13,Alarm,Boarders ? 141 : 236);
+		if (Boarders) Print(FString::Printf(TEXT("%d aboard"),Boarders),X+282,Y+15,12,Red,88,1);
+		Gauge(X+12,Y+27,270,5,City.Heat/100,Alarm);
+		for (int32 I=1; I<10; ++I) Box(X+11+27*I,Y+27,2,5,Black);
+		Print(TEXT("Control house"),X+12,Y+43,11,Soft,108);
+		Gauge(X+128,Y+41,154,4,City.HouseHP/City.HouseMax(),City.HouseHP < City.HouseMax()*.35f ? Red : Cream);
+	}
+	void Bins()
+	{
+		int32 Rows = 0;
+		for (int32 K=0; K<5; ++K) Rows += City.Known[int32(AWCCity::BinRound(K))];
+		const float X = Width-Margin-190;
+		Sheet(X,Margin,190,53+Rows*20);
+		Print(TEXT("IN THE BINS"),X+12,Margin+13,11,Soft,128);
+		Slash(X+150,Margin+9,Rule);
+		float Y = Margin+34;
+		for (int32 K=0; K<5; ++K)
 		{
-			// What this road is worth.
-			const FCityPreview& V = GM->Way; const double W2 = 470, X = CX - W2 / 2, Y = Z.Y - MT - 118; Rect(X, Y, W2, 92, Ink); const bool bBad = V.Blocked >= 0; Text(bBad ? TEXT("A CORNER WILL NOT CLEAR") : V.bDry ? TEXT("NOT ENOUGH FUEL FOR ALL OF IT") : TEXT("THE ROAD AHEAD"), X + 14, Y + 9, 13, true, bBad ? Fault : V.bDry ? Blue : Focus); Text(FString::Printf(TEXT("%.0f m"), V.Length / 100), X + W2 - 14, Y + 9, 13, true, Paper, 1); Text(FString::Printf(TEXT("About %s rounds"), *N(FMath::RoundToDouble(V.Rounds / 100) * 100)), X + 14, Y + 35, 12, true, Paper); Text(V.Heavy > 50 ? FString::Printf(TEXT("%s of them heavy"), *N(V.Heavy)) : FString(TEXT("Nothing heavy. Look for deeper ground.")), X + W2 - 14, Y + 35, 12, false, V.Heavy > 50 ? WCA::RoundColor(Round::R762) : Dim, 1); Text(FString::Printf(TEXT("Fuel left after: %.0f m"), FMath::Max(0., C->Fuel - V.Length) / 100), X + 14, Y + 61, 11, false, V.bDry ? Blue : Dim); Text(FString::Printf(TEXT("%d of 4 beacons set"), FMath::Max(0, C->Route.Num() - C->Drive.Leg)), X + W2 - 14, Y + 61, 11, false, Dim, 1);
-			Plate(TEXT("[Mouse] Move     [Wheel] Turn     [Shift + Wheel] Height     [Left mouse] Set beacon     [X] Remove last     [F] Roll out     [Right mouse] Done"), CX, Z.Y - MT - 14, 11, false, Dim, .5); Rect(CX - 1, CY - 9, 2, 18, Paper); Rect(CX - 9, CY - 1, 18, 2, Paper);
+			const Round R = AWCCity::BinRound(K);
+			const int32 I = int32(R);
+			if (!City.Known[I]) continue;
+			const Dye Tint = WCA::RoundColor(R).ToFColorSRGB();
+			Box(X+12,Y-4,5,9,Tint);
+			Box(X+12,Y+6,5,1.5f,Tint);
+			Box(X+13,Y-7,3,3,Tint);
+			Print(Cache.Names[I],X+25,Y,12,Cream,83,0,false);
+			Print(Cache.Count(3+I,City.Bins[I]),X+178,Y,12,Cream,68,1);
+			Y += 20;
 		}
-		else if (P->bBuild)
+		static const TCHAR* const Skiff[] = { TEXT(""), TEXT("Courier inbound"), TEXT("Courier loading"), TEXT("Courier away") };
+		double Worth = 0;
+		const double Spare = City.Surplus(&Worth);
+		const bool Busy = City.Skiff != ECitySkiff::Away;
+		Box(X,Y-9,190,28,Metal);
+		Print(Busy ? FString(Skiff[int32(City.Skiff)]) : Spare < 200 ? FString(TEXT("Nothing spare to sell")) :
+			FString::Printf(TEXT("[C] Sell %s for $%s"),*N(Spare),*N(Worth)),X+12,Y+5,12,Busy ? Amber : Spare < 200 ? Soft : Mint,166);
+	}
+	void Sight(float X, float Y, float W, float H, Dye Color)
+	{
+		Box(X-1,Y-1,W+2,H+2,Black);
+		Box(X,Y,W,H,Color);
+	}
+	void Road()
+	{
+		const FCityPreview& Roadway = Mode.Way;
+		const float X = Mid-241, Y = Height-Margin-121;
+		const bool Blocked = Roadway.Blocked >= 0;
+		const Dye Status = Blocked || Roadway.bDry ? Red : Amber;
+		Sheet(X,Y,482,84);
+		Box(X,Y,4,84,Status);
+		Print(Blocked ? TEXT("A CORNER WILL NOT CLEAR") : Roadway.bDry ? TEXT("NOT ENOUGH FUEL FOR ALL OF IT") :
+			TEXT("THE ROAD AHEAD"),X+15,Y+16,13,Status,355);
+		Print(FString::Printf(TEXT("%.0f m"),Roadway.Length/100),X+466,Y+16,13,Cream,90,1);
+		Box(X+15,Y+30,451,1.5f,Rule);
+		Print(FString::Printf(TEXT("About %s rounds"),*N(FMath::RoundToDouble(Roadway.Rounds/100)*100)),X+15,Y+46,12,Cream,179);
+		Print(Roadway.Heavy > 50 ? FString::Printf(TEXT("%s of them heavy"),*N(Roadway.Heavy)) :
+			FString(TEXT("Nothing heavy. Look for deeper ground.")),X+466,Y+46,12,
+			Roadway.Heavy > 50 ? WCA::RoundColor(Round::R762).ToFColorSRGB() : Soft,262,1,false);
+		Print(FString::Printf(TEXT("Fuel left after: %.0f m"),FMath::Max(0.,City.Fuel-Roadway.Length)/100),
+			X+15,Y+68,12,Roadway.bDry ? Red : Soft,218);
+		Print(FString::Printf(TEXT("%d of 4 beacons set"),FMath::Max(0,City.Route.Num()-City.Drive.Leg)),X+466,Y+68,12,Soft,218,1);
+		Strip(TEXT("[Mouse] Move     [Wheel] Turn     [Shift + Wheel] Height     [Left mouse] Set beacon     [X] Remove last     [F] Roll out     [Right mouse] Done"),
+			Mid,Height-Margin-15,Width-2*Margin,Cream,Rule,12);
+		Sight(Mid-1,Horizon-9,2,18,Cream);
+		Sight(Mid-9,Horizon-1,18,2,Cream);
+	}
+	void Rack()
+	{
+		const int32 Slots = Pawn.Kit.Num();
+		const float Pitch = FMath::Min(139.f,(Width-2*Margin)/FMath::Max(Slots,1));
+		const float Start = Mid-Pitch*Slots*.5f, Y = Height-Margin-91;
+		ECityThing Chosen = ECityThing::Count;
+		for (int32 I=0; I<Slots; ++I)
 		{
-			const int32 n = P->Kit.Num(); const double W2 = 118, X = CX - n * (W2 + 4) / 2, Y = Z.Y - MT - 82; for (int32 i = 0; i < n; ++i) { const FCityPick& K = P->Kit[i]; const bool bS = i == P->Slot && P->Held < 0; const double x = X + i * (W2 + 4); Rect(x, Y, W2, 48, bS ? FLinearColor(.20f, .135f, .035f, .98f) : Ink); Rect(x, Y, W2, 3, bS ? Focus : K.R == Round::Count ? Faint : WCA::RoundColor(K.R)); Text(FString::Printf(TEXT("%d"), i + 1), x + 8, Y + 9, 10, false, Dim); FString Nm = K.R == Round::Count ? FString(kCityThings[int(K.Kind)].Name) : WCA::RoundName(K.R).ToString(); Text(Nm, x + 22, Y + 8, 10, true, Paper); Text(FString::Printf(TEXT("%d to place"), K.N), x + 22, Y + 26, 10, false, Green); }
-			Plate(TEXT("[1-9] Choose     [Wheel] Turn     [Left mouse] Place     [Shift] Finer steps     [B] Done"), CX, Z.Y - MT - 14, 11, false, Dim, .5); Rect(CX - 2, CY - 2, 4, 4, P->bPutOk ? Green : Fault);
+			const FCityPick& Part = Pawn.Kit[I];
+			const bool Active = I == Pawn.Slot && Pawn.Held < 0;
+			if (Active) Chosen = Part.Kind;
+			const float X = Start+Pitch*I+2, W = Pitch-4;
+			const Dye Tint = Part.R == Round::Count ? Rule : WCA::RoundColor(Part.R).ToFColorSRGB();
+			Sheet(X,Y,W,54,Active ? Amber : Enamel);
+			if (I < 10) Box(X+9,Y+6,22,19,Active ? Black : Metal);
+			if (I < 10) Print(FString::FromInt((I+1)%10),X+20,Y+15,11,Active ? Amber : Cream,21,.5f);
+			Box(X+37,Y+13,18,4,Active ? Black : Tint);
+			Print(Part.Kind == ECityThing::Belt ? FString::Printf(TEXT("%d m"),Part.N) : FString::Printf(TEXT("x %d"),Part.N),
+				X+W-11,Y+15,13,Active ? Black : Mint,W-71,1);
+			Print(Part.R == Round::Count ? FString(kCityThings[int32(Part.Kind)].Name) : Cache.Names[int32(Part.R)],
+				X+9,Y+39,13,Active ? Black : Cream,W-18);
+		}
+		const TCHAR* Keys = Chosen == ECityThing::Belt ?
+			TEXT("[1-9, 0] Choose     [Left mouse] Hold and drag     [R] Flip bend     [X] Take up     [Wheel] Turn     [B] Done") :
+			Chosen == ECityThing::Picker ?
+			TEXT("[1-9, 0] Choose     [Wheel] Drop side     [Left mouse] Place     [X] Take up     [B] Done") :
+			TEXT("[1-9, 0] Choose     [Wheel] Turn     [Left mouse] Place     [Shift] Finer steps     [B] Done");
+		Strip(Keys,Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+		Sight(Mid-2,Horizon-2,4,4,Pawn.bPutOk ? Mint : Red);
+	}
+	void Station()
+	{
+		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun;
+		const float X = Width-Margin-218, Y = Height-Margin-70;
+		Sheet(X,Y,218,70);
+		if (Cart || Helm)
+		{
+			const int32 Beacons = FMath::Max(0,City.Route.Num()-City.Drive.Leg);
+			const int32 Drums = Cart ? Pawn.Drums() : 0;
+			Print(Cart ? TEXT("CART") : City.bHand ? TEXT("BY HAND") : City.bGo ? TEXT("AUTOPILOT") : TEXT("AUTOPILOT, HOLDING"),
+				X+12,Y+15,12,Cart ? Cream : City.bHand ? Amber : Mint,190);
+			Box(X+12,Y+28,194,1.5f,Rule);
+			Print(Cart ? FString::Printf(TEXT("%.0f"),FMath::Abs(Pawn.CartV)*.036) : FString::Printf(TEXT("%.1f"),FMath::Abs(City.Drive.V)/100),
+				X+12,Y+48,20,Cream,48);
+			Print(Cart ? TEXT("km/h") : City.Drive.V < -5 ? TEXT("m/s back") : TEXT("m/s"),X+64,Y+50,11,Soft,58);
+			if (Cart)
+				Print(Pawn.Cargo.IsEmpty() ? FString(TEXT("Empty")) : FString::Printf(TEXT("%d drum, %d crates"),Drums,Pawn.Cargo.Num()-Drums),
+					X+206,Y+50,11,Pawn.Cargo.IsEmpty() ? Soft : Amber,99,1);
+			else
+				Print(Beacons ? FString::Printf(TEXT("%d beacon%s"),Beacons,Beacons == 1 ? TEXT("") : TEXT("s")) : FString(TEXT("No beacons")),
+					X+206,Y+50,11,Beacons ? Cream : Soft,80,1);
 		}
 		else
 		{
-			const bool bGun = P->Where == ECityWhere::Gun; const double BX = Z.X - ML - 226, BY = Z.Y - MT - 82;
-			if (P->Where == ECityWhere::Cart) { Rect(BX, BY, 226, 82, Ink); Text(TEXT("Cart"), BX + 12, BY + 8, 12, true, Paper); Text(FString::Printf(TEXT("%.0f"), FMath::Abs(P->CartV) * .036), BX + 12, BY + 28, 26, true, Paper); Text(TEXT("km/h"), BX + 62, BY + 43, 11, false, Dim); Text(P->Cargo.IsEmpty() ? FString(TEXT("Empty")) : FString::Printf(TEXT("%d drum, %d crates"), P->Drums(), P->Cargo.Num() - P->Drums()), BX + 214, BY + 43, 11, true, P->Cargo.IsEmpty() ? Dim : Focus, 1); }
-			else if (P->Where == ECityWhere::Helm) { Rect(BX, BY, 226, 82, Ink); Text(C->bHand ? TEXT("By hand") : C->bGo ? TEXT("Autopilot") : TEXT("Autopilot, holding"), BX + 12, BY + 8, 12, true, C->bHand ? Focus : Green); Text(FString::Printf(TEXT("%.1f"), FMath::Abs(C->Drive.V) / 100), BX + 12, BY + 28, 26, true, Paper); Text(C->Drive.V < -5 ? TEXT("m/s back") : TEXT("m/s"), BX + 72, BY + 43, 11, false, Dim); const int32 Lf = FMath::Max(0, C->Route.Num() - C->Drive.Leg); Text(Lf ? FString::Printf(TEXT("%d beacon%s"), Lf, Lf == 1 ? TEXT("") : TEXT("s")) : FString(TEXT("No beacons")), BX + 214, BY + 43, 11, true, Lf ? Paper : Dim, 1); }
-			else if (bGun) { const int32 h = C->HeavyThing(), n = h >= 0 ? C->Things[h].Mag : 0; Rect(BX, BY, 226, 82, Ink); Text(TEXT("Water-cooled gun, 1917"), BX + 12, BY + 8, 12, true, Paper); Rect(BX + 12, BY + 34, 4, 26, WCA::RoundColor(Round::R762)); Text(N(n), BX + 24, BY + 28, 22, true, n < 20 ? Fault : Paper); Bar(BX + 12, BY + 67, 202, 6, P->Heat, P->bHot ? Fault : FMath::Lerp(Dim, Fault, P->Heat)); if (P->bHot) Text(TEXT("COOLING"), BX + 214, BY + 40, 10, true, Fault, 1); }
-			else { const auto& D = P->Hand(); Rect(BX, BY, 226, 82, Ink); Text(UTF8_TO_TCHAR(D.name), BX + 12, BY + 8, 12, true, Paper); Rect(BX + 12, BY + 38, 4, 30, WCA::RoundColor(P->Mine())); Text(P->Reload > 0 ? FString(TEXT("...")) : N(P->Mag), BX + 24, BY + 31, 26, true, P->Mag <= D.magazine / 5 ? Fault : Paper); Text(FString::Printf(TEXT("/ %d"), P->Pocket), BX + 74, BY + 45, 13, false, Dim); Text(P->BoxN ? FString::Printf(TEXT("Bucket: %d"), P->BoxN) : WCA::RoundName(P->Mine()).ToString(), BX + 214, BY + 46, 11, P->BoxN > 0, P->BoxN ? WCA::RoundColor(P->Box) : Dim, 1); }
-			if (P->HP < 99) { Rect(BX, BY - 18, 226, 12, Ink); Bar(BX + 3, BY - 15, 220, 6, P->HP / 100, P->HP < 35 ? Fault : Paper); } if (P->Where != ECityWhere::Cart && P->Where != ECityWhere::Helm) { const FLinearColor K = P->KillMark > 0 ? Fault : Paper; const double q = bGun ? 7 + P->Heat * 8 : 5 + P->Spread * 9; if (!P->Aiming()) { Rect(CX - q - 7, CY - 1, 7, 2, K); Rect(CX + q, CY - 1, 7, 2, K); Rect(CX - 1, CY + q, 2, 7, K); } if (P->HitMark > 0) for (int32 a = 0; a < 4; ++a) { const double sx = a & 1 ? 1 : -1, sy = a & 2 ? 1 : -1; for (int32 k = 0; k < 5; ++k) Rect(CX + sx * (5 + k * 2) - 1, CY + sy * (5 + k * 2) - 1, 2, 2, K); } }
-			if (P->Where == ECityWhere::Helm) Plate(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"), ML + 10, Z.Y - MT - 14, 11, false, Dim); else if (P->Where == ECityWhere::Aboard) Plate(FString::Printf(TEXT("[Q] Route     [F] %s     [V] Reverse     [B] Build     [Tab] Requisitions"), C->bGo ? TEXT("Hold") : TEXT("Roll out")), ML + 10, Z.Y - MT - 14, 11, false, Dim); else if (P->Where != ECityWhere::Gun) Plate(TEXT("[Hold R] Winch home, without the cargo"), ML + 10, Z.Y - MT - 14, 11, false, Dim);
+			const int32 Heavy = Gun ? City.HeavyThing() : -1;
+			const int32 Ammo = Gun ? (Heavy >= 0 ? City.Things[Heavy].Mag : 0) : Pawn.Mag;
+			const Round Caliber = Gun ? Round::R762 : Pawn.Mine();
+			const Dye Brass = WCA::RoundColor(Caliber).ToFColorSRGB();
+			const bool Low = Ammo <= (Gun ? 19 : Pawn.Hand().magazine/5);
+			Print(Gun ? TEXT("Water-cooled gun, 1917") : UTF8_TO_TCHAR(Pawn.Hand().name),X+12,Y+15,13,Cream,194);
+			Box(X+12,Y+28,194,1.5f,Rule);
+			Box(X+12,Y+40,7,14,Brass);
+			Box(X+12,Y+56,7,2,Brass);
+			Quad({X+12,Y+40}, {X+14,Y+35}, {X+17,Y+35}, {X+19,Y+40},Brass);
+			Print(!Gun && Pawn.Reload > 0 ? FString(TEXT("...")) : FString::FromInt(Ammo),X+27,Y+47,22,Low ? Red : Cream,Gun ? 80 : 48);
+			if (Gun)
+			{
+				Gauge(X+12,Y+62,194,4,Pawn.Heat,Pawn.bHot ? Red : Amber);
+				if (Pawn.bHot) Print(TEXT("COOLING"),X+206,Y+47,12,Red,90,1);
+			}
+			else
+			{
+				Print(FString::Printf(TEXT("/ %d"),Pawn.Pocket),X+78,Y+50,13,Soft,48);
+				Print(Pawn.BoxN ? FString::Printf(TEXT("Bucket: %d"),Pawn.BoxN) : Cache.Names[int32(Caliber)],
+					X+206,Y+50,12,Pawn.BoxN ? WCA::RoundColor(Pawn.Box).ToFColorSRGB() : Soft,76,1);
+			}
+			const Dye Hit = Pawn.KillMark > 0 ? Red : Cream;
+			const float Gap = Gun ? 7+Pawn.Heat*8 : 5+Pawn.Spread*9;
+			if (!Pawn.Aiming())
+			{
+				Sight(Mid-Gap-7,Horizon-1,7,2,Hit);
+				Sight(Mid+Gap,Horizon-1,7,2,Hit);
+				Sight(Mid-1,Horizon+Gap,2,7,Hit);
+			}
+			if (Pawn.HitMark > 0)
+				for (float A : {-1.f,1.f}) for (float B : {-1.f,1.f})
+					Quad({Mid+A*4,Horizon+B*6},{Mid+A*6,Horizon+B*4},{Mid+A*14,Horizon+B*12},{Mid+A*12,Horizon+B*14},Hit);
 		}
-		if (!P->Prompt.IsEmpty()) Plate(P->Prompt, CX, P->Where == ECityWhere::Gun ? Z.Y - MT - 50 : CY + 52, 13, true, P->PromptColor, .5); if (C->Hold == ECityHold::LastBite && int32(Now * 2) % 3) Plate(TEXT("[F] BREAK THROUGH"), CX, Z.Y * .72, 18, true, Focus, .5);
-		if (GM->ToastAge < 3.4f) { const float A = FMath::Clamp((3.4f - GM->ToastAge) * 2, 0.f, 1.f); Plate(GM->ToastText, CX, Z.Y * .66, 13, true, FLinearColor(1.f, .72f, .35f, A), .5); }
-		if (GM->BannerAge < 3.2f) { const float A = FMath::Clamp(FMath::Min(GM->BannerAge * 4, (3.2f - GM->BannerAge) * 2), 0.f, 1.f); const double W = FMath::Max(Wide(GM->Banner, 27, true).X, Wide(GM->BannerNote, 13, false).X) + 50, Y = Z.Y * .185; Rect(CX - W / 2, Y - 8, W, 76, FLinearColor(.0085f, .0125f, .0143f, .78f * A)); Rect(CX - W / 2, Y - 8, W, 2, FLinearColor(Focus.R, Focus.G, Focus.B, A)); Text(GM->Banner, CX, Y, 27, true, FLinearColor(Paper.R, Paper.G, Paper.B, A), .5); Text(GM->BannerNote, CX, Y + 42, 13, false, FLinearColor(Focus.R, Focus.G, Focus.B, A), .5); }
+		const float Room = X-Margin-12;
+		if (Helm) Strip(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"),
+			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (Pawn.Where == ECityWhere::Aboard)
+			Strip(FString::Printf(TEXT("[Q] Route     [F] %s     [V] Reverse     [B] Build     [Tab] Requisitions"),City.bGo ? TEXT("Hold") : TEXT("Roll out")),
+				Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (!Gun) Strip(TEXT("[Hold R] Winch home, without the cargo"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 	}
-	return SCompoundWidget::OnPaint(Args, Whole, Cull, Out, L + 4, Style, bEnabled);
+	void Finder()
+	{
+		const auto* PC = Cast<APlayerController>(Pawn.GetController());
+		if (!Mode.bGoalMark || !PC) return;
+		const FVector Delta = Mode.GoalAt-Pawn.Feet();
+		const double Distance = Delta.Size()/100;
+		if (Distance <= 3) return;
+		int32 VX = 0, VY = 0;
+		PC->GetViewportSize(VX,VY);
+		if (!VX || !VY) return;
+		FVector2D At;
+		const bool Front = PC->ProjectWorldLocationToScreen(Mode.GoalAt,At);
+		const bool Side = !Front || At.X < 0 || At.X > VX;
+		const bool Right = Front ? At.X > VX : FRotator::NormalizeAxis(Delta.Rotation().Yaw-PC->GetControlRotation().Yaw) > 0;
+		const float X = Side ? (Right ? Width-61 : 61) : FMath::Clamp(float(At.X/VX)*Width,61.f,Width-61);
+		float Y = Side ? Horizon : FMath::Clamp(float(At.Y/VY)*Height-24,200.f,Height-207);
+		// Reserve the sight, prompt stack, and the area occupied by a fresh docket.
+		const bool InSight = FMath::Abs(X-Mid) < 76 && FMath::Abs(Y-Horizon) < 53;
+		const bool InText = (!Pawn.Prompt.IsEmpty() || Mode.ToastAge < 3.4f || City.Hold == ECityHold::LastBite) &&
+			FMath::Abs(X-Mid) < 606 && Y > Horizon+17 && Y < Horizon+190;
+		if (InSight || InText)
+			Y = Y < Horizon+64 ? Horizon-53 : Horizon+190;
+		if (Mode.BannerAge < 3.2f && FMath::Abs(X-Mid) < 450) Y = FMath::Max(Y,251.f);
+		Sheet(X-35,Y-13,70,26,Enamel,6);
+		Print(FString::Printf(TEXT("%.0f m"),Distance),X,Y,12,Cream,58,.5f);
+		if (Side)
+		{
+			const float Sign = Right ? 1.f : -1.f;
+			Quad({X+Sign*36,Y-10},{X+Sign*47,Y},{X+Sign*36,Y+10},{X+Sign*36,Y},Amber);
+		}
+		else
+		{
+			Quad({X-12,Y+13},{X+12,Y+13},{X,Y+27},{X,Y+27},Black);
+			Quad({X-9,Y+14},{X+9,Y+14},{X,Y+24},{X,Y+24},Amber);
+		}
+	}
+	void Dispatch()
+	{
+		Strip(Mode.Goal,Mid,100,Width-644,Cream,Amber);
+		const bool Warning = Pawn.PromptColor.G < .7f;
+		Strip(Pawn.Prompt,Mid,Horizon+62,1100,Warning ? Red : Cream,Warning ? Red : Mint,14);
+		if (Mode.ToastAge < 3.4f) Strip(Mode.ToastText,Mid,Horizon+100,1060,Amber,Amber);
+		if (City.Hold == ECityHold::LastBite) Strip(TEXT("[F] BREAK THROUGH"),Mid,Horizon+138,400,Amber,Red,15);
+		if (Mode.BannerAge < 3.2f && !Mode.Banner.IsEmpty())
+		{
+			const float Fall = Cache.bReduced ? 0 : FMath::Clamp(1.f-Mode.BannerAge/.14f,0.f,1.f);
+			const float W = FMath::Min(736.f,FMath::Max(Span(Mode.Banner,21),Span(Mode.BannerNote,13))+64);
+			const float X = Mid-W*.5f, Y = 145-15*Fall*Fall;
+			Sheet(X+3,Y+4,W,68,Black);
+			Sheet(X,Y,W,68,Cream);
+			Box(X,Y,6,68,Amber);
+			Slash(X+13,Y+13,Metal,2);
+			Print(Mode.Banner,Mid,Y+20,21,Black,W-64,.5f);
+			Print(Mode.BannerNote,Mid,Y+48,13,Metal,W-36,.5f);
+		}
+	}
+	void Condition(double Now)
+	{
+		if (Pawn.Fade > 0) Box(0,0,Width,Height,Dye(0,0,0,uint8(255*FMath::Min(1.f,Pawn.Fade))));
+		const float Hurt = FMath::Clamp(1.f-float(Now-Pawn.HurtAt)*1.4f,0.f,1.f);
+		if (Hurt > 0 || Pawn.HP < 35)
+		{
+			const float Band = Hurt > 0 ? 15 : 5;
+			const Dye Signal(209,46,18,uint8(154*Hurt+(Pawn.HP < 35 ? 88 : 0)));
+			Box(0,0,Width,Band,Signal);
+			Box(0,Height-Band,Width,Band,Signal);
+			Box(0,Band,Band,Height-2*Band,Signal);
+			Box(Width-Band,Band,Band,Height-2*Band,Signal);
+		}
+		if (Pawn.HP < 99)
+		{
+			const float X = Width-Margin-218, Y = Height-Margin-(Pawn.bBuild || Pawn.bPlan ? 152 : 99);
+			const Dye Color = Pawn.HP < 35 ? Red : Cream;
+			Sheet(X,Y,218,24);
+			Box(X+10,Y+10,12,4,Color);
+			Box(X+14,Y+6,4,12,Color);
+			Gauge(X+31,Y+9,174,6,Pawn.HP/100,Color);
+		}
+	}
+};
+}
+
+int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 L, const FWidgetStyle& Style, bool bEnabled) const
+{
+	auto* P = Player();
+	if (!P || !GM.IsValid() || !GM->City || !GM->Mobs || GM->Page != ECityPage::None || GM->bCam || P->bShop)
+	{
+		if (Instruments) Instruments->bResume = true;
+		return SCompoundWidget::OnPaint(Args,Whole,Cull,Out,L,Style,bEnabled);
+	}
+	if (!Instruments) Instruments = MakeShared<DeckHud::FCache>();
+	DeckHud::FCache& Cache = *Instruments;
+	const double Start = Cache.bTime ? FPlatformTime::Seconds() : 0;
+	const double Now = GM->GetWorld()->GetTimeSeconds();
+	const AWCCity& City = *GM->City;
+	Cache.Begin(Now,FMath::Clamp(float(City.InTray()/City.TrayMax()),0.f,1.f));
+	const FVector2f Extent(Whole.GetLocalSize());
+	const float Scale = FMath::Max(.01f,FMath::Min(Extent.X/1600,Extent.Y/900));
+	const FVector2f Size = Extent/Scale;
+	const FGeometry G = Whole.MakeChild(Size,FSlateLayoutTransform(Scale));
+	DeckHud::FDials D{Cache,G,Out,L,Size.X,Size.Y,Size.X*.5f,Size.Y*.5f,City,*P,*GM.Get()};
+	D.Condition(Now);
+	D.Tally();
+	D.Watch();
+	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan) D.Bins();
+	if (P->bPlan) D.Road();
+	else if (P->bBuild) D.Rack();
+	else D.Station();
+	D.Finder();
+	D.Dispatch();
+	FSlateDrawElement::MakeCustomVerts(Out,L,FSlateResourceHandle(),Cache.Verts,Cache.Indices,nullptr,0,0);
+	const int32 Last = SCompoundWidget::OnPaint(Args,Whole,Cull,Out,L+2,Style,bEnabled);
+	if (Cache.bTime)
+	{
+		const double Ms = 1000*(FPlatformTime::Seconds()-Start);
+		Cache.TotalMs += Ms;
+		Cache.PeakMs = FMath::Max(Cache.PeakMs,Ms);
+		if (++Cache.Samples == 120)
+		{
+			UE_LOG(LogTemp,Display,TEXT("HUD PAINT 120 avg %.5f ms peak %.5f ms"),Cache.TotalMs/Cache.Samples,Cache.PeakMs);
+			Cache.Samples = 0;
+			Cache.TotalMs = Cache.PeakMs = 0;
+		}
+	}
+	return Last;
 }

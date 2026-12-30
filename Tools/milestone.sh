@@ -12,5 +12,6 @@ D="$LOCALAPPDATA/WrongCaliber/Saved/Checks"
 bash Tools/demo.sh ${tag}s 80 -wccal=1 -wcship -wcset=${tag}s | head -1
 bash Tools/demo.sh ${tag}w 84 -wccal=1 -wcwheel -wcset=${tag}w | head -1
 bash Tools/demo.sh ${tag}c 92 -wcclick -wcset=${tag}c | head -1
-bash Tools/demo.sh ${tag}t 345 -wctour=1 -wcpics -wcset=${tag}t | head -1
-for k in s w c t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+bash Tools/demo.sh ${tag}b 75 -wccal=1 -wcbelt -wcset=${tag}b | head -1
+bash Tools/demo.sh ${tag}t 385 -wctour=1 -wcpics -wcset=${tag}t | head -1
+for k in s w c b t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
