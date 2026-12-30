@@ -18,9 +18,10 @@ struct FWCGunRig
 	UPROPERTY() TObjectPtr<USceneComponent> Barrel;       // recoils or spins
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts;
 	UPROPERTY() TObjectPtr<USceneComponent> Feed;         // the visible belt, hidden when there is nothing in it
-	float PivotZ = 30, MuzzleX = 60, MuzzleZ = 0, Travel = 2; bool bSpins = false; float Recoil = 0, Spin = 0, SpinRate = 0;
+	float PivotZ = 30, MuzzleX = 60, MuzzleZ = 0, MuzzleY = 0, Travel = 2, Back = 12; bool bSpins = false; float Recoil = 0, Spin = 0, SpinRate = 0;
 	void BuildTurret(AActor* Owner, USceneComponent* Parent, const FTransform& At, wc::Kind K, int32 Tier);
 	void BuildEmplacement(AActor* Owner, USceneComponent* Parent, const FTransform& At, int32 Stage);
+	void BuildStation(AActor* Owner, USceneComponent* Parent, bool bTwin);      // the big ones that bolt to a plot
 	void Destroy();
 	void Aim(float YawDeg, float PitchDeg);
 	void Kick();

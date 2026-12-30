@@ -293,15 +293,15 @@ struct FDials
 	void Bins()
 	{
 		int32 Rows = 0;
-		for (int32 K=0; K<5; ++K) Rows += City.Known[int32(AWCCity::BinRound(K))];
+		for (int32 K=0; K<6; ++K) Rows += City.Known[int32(AWCCity::PickRound(K))];
 		const float X = Width-Margin-190;
 		Sheet(X,Margin,190,53+Rows*20);
 		Print(TEXT("IN THE BINS"),X+12,Margin+13,11,Soft,128);
 		Slash(X+150,Margin+9,Rule);
 		float Y = Margin+34;
-		for (int32 K=0; K<5; ++K)
+		for (int32 K=0; K<6; ++K)
 		{
-			const Round R = AWCCity::BinRound(K);
+			const Round R = AWCCity::PickRound(K);
 			const int32 I = int32(R);
 			if (!City.Known[I]) continue;
 			const Dye Tint = WCA::RoundColor(R).ToFColorSRGB();

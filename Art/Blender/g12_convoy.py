@@ -56,13 +56,16 @@ def review(k,h):
         bpy.context.scene.render.use_simplify=True
         bpy.context.scene.cycles.texture_limit_render='1024'
         h.shot(obs,'RR_Breakwater',-21,29,(2000,1340),focus=(-1.7,-6,3.4),focus_radius=23.6,lens=80)
-    elif k=='distance':
+    elif k in ('distance','wide'):
         rig('Guild',(-1060,0,0));rig('Pirate',(1060,0,0))
+        if k=='wide':
+            h.shot(obs,'RR_150m_wide',0,1,(1800,540),focus=(0,0,4.4),focus_radius=39,lens=18*150/39*540/1800)
+            return
         h.shot(obs,'RR_150m',0,1,(1800,470),focus=(0,0,4.4),focus_radius=6.45,lens=18*150/6.45*470/1800)
     else:
         rig(k,O)
         if k=='Hull':tracktest(h,cache)
-        h.shot(obs,'RR_'+k,-32,17,(1510,915),focus=(0,0,3.48 if k=='Hull' else 4.08),focus_radius=6.22)
+        h.shot(obs,'RR_'+k,-32,17,(1510,915),focus=(0,0,3.16 if k=='Hull' else 3.8),focus_radius=6.94)
         if k!='Hull':
             h.shot(obs,'RR_'+k+'_reverse',146,23,(1440,896),focus=(0,0,4.08),focus_radius=6.34)
 def tracktest(h,cache):

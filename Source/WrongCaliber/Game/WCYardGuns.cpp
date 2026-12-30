@@ -31,6 +31,12 @@ void FWCGunRig::BuildTurret(AActor* Owner, USceneComponent* Parent, const FTrans
 	if (Tier >= 2 && WCA::Mesh(TEXT("Auto_Kit3"))) Mesh(Owner, TEXT("Auto_Kit3"), Pitch, FVector::ZeroVector);
 }
 
+void FWCGunRig::BuildStation(AActor* Owner, USceneComponent* Parent, bool bTwin)
+{
+	Destroy(); Nodes(Owner, Parent, FTransform(FVector(0, 0, 200)), 144); Pitch->SetRelativeLocation(FVector(18, 0, 144)); const FString N = bTwin ? TEXT("GS_40") : TEXT("GS_50"); if (!WCA::Mesh(N + TEXT("_Gun"))) { Parts.Add(WCA::AddBox(Owner, Pitch, FVector(60, 0, 0), FRotator::ZeroRotator, FVector(300, 90, 60), TEXT("M_Metal"), true, false)); MuzzleX = 210; return; }
+	Mesh(Owner, N + TEXT("_Yoke"), Yaw, FVector::ZeroVector); Mesh(Owner, N + TEXT("_Gun"), Pitch, FVector::ZeroVector); Mesh(Owner, N + TEXT("_Barrels"), Barrel, FVector::ZeroVector); MuzzleX = bTwin ? 312 : 235; Travel = bTwin ? 28 : 7; Back = bTwin ? 3.2f : 14;
+}
+
 void FWCGunRig::BuildEmplacement(AActor* Owner, USceneComponent* Parent, const FTransform& At, int32 Stage)
 {
 	Destroy(); const FString N = Stage == 0 ? TEXT("EmpWater") : Stage == 1 ? TEXT("EmpAir") : TEXT("EmpRotary");
@@ -73,6 +79,6 @@ void FWCGunRig::Advance(float Dt)
 		if (SpinRate > 0) { Spin += SpinRate * 1500 * Dt; SpinRate = FMath::Max(0.f, SpinRate - Dt * 1.1f); Barrel->SetRelativeRotation(FRotator(0, 0, FMath::Fmod(Spin, 360.f))); }
 		return;
 	}
-	if (Recoil > 0) { Recoil = FMath::Max(0.f, Recoil - Dt * 12); Barrel->SetRelativeLocation(FVector(-Travel * Recoil, 0, 0)); }
+	if (Recoil > 0) { Recoil = FMath::Max(0.f, Recoil - Dt * Back); Barrel->SetRelativeLocation(FVector(-Travel * Recoil, 0, 0)); }
 }
-FVector FWCGunRig::Muzzle() const { return Pitch ? Pitch->GetComponentTransform().TransformPosition(FVector(MuzzleX, 0, MuzzleZ)) : FVector::ZeroVector; }
+FVector FWCGunRig::Muzzle() const { return Pitch ? Pitch->GetComponentTransform().TransformPosition(FVector(MuzzleX, MuzzleY, MuzzleZ)) : FVector::ZeroVector; }

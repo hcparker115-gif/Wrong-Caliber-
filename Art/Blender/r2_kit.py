@@ -46,6 +46,9 @@ def build(k):
         if '--cached' not in sys.argv:
             subprocess.run(['python','-B',str(here/'r2_maps.py'),asset,*keys[asset]],check=True,creationflags=subprocess.CREATE_NO_WINDOW)
         o=assemble(asset);objs.append(o);total+=len(o.data.polygons)
+        if k=='Gate':
+            from g12_gate import sign_uv
+            sign_uv(o,keys[asset])
         if k=='Store':
             # Cloth follows the catenary. Projecting a rectangle clips the painted border.
             g=math.ceil(math.sqrt(len(keys[asset])));idx=keys[asset].index('sale')

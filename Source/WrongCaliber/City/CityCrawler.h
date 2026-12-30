@@ -45,8 +45,10 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
+// The big guns stand on plots, eat from belts, and only bother with what is far away.
+inline bool CityBig(ECityThing K) { return K == ECityThing::Quad || K == ECityThing::Twin; }
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
 extern const FCityThingDef kCityThings[int(ECityThing::Count)];
 
@@ -57,7 +59,7 @@ struct FCityThing
 	ECityThing Kind = ECityThing::Panel; FVector2D P = FVector2D::ZeroVector; float Yaw = 0; wc::Round R = wc::Round::Count; double N = 0; float HP = 0;
 	ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; UPROPERTY() FWCGunRig Rig; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Heap; int32 HeapN = 0;
-	int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1;
+	int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1, Shot = 0;
 	bool Is(ECityThing K) const { return Kind == K; }
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
@@ -119,7 +121,7 @@ public:
 	FCityBlock Foot(const FCityThing& T, float Grow = 0) const { FVector2D H = kCityThings[int(T.Kind)].Half; return {T.P, H + FVector2D(Grow, Grow), T.Yaw, kCityThings[int(T.Kind)].High}; }
 	int32 HopperFor(int32 Gun) const; int32 DryGuns() const; void Fit(int32 Gun, bool bOddity); const TCHAR* TriggerName(ECityTrigger T) const; const TCHAR* OddityName(ECityOddity T) const;
 	int32 HeavyThing() const { if (Things.IsValidIndex(Manned) && Things[Manned].Is(ECityThing::Heavy)) return Manned; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Heavy)) return i; return -1; }
-	FVector2D BinAt(int32 k) const { return FVector2D(Ship::DepotX - 195, -180 + 90 * k); } static wc::Round BinRound(int32 k);
+	FVector2D BinAt(int32 k) const { return FVector2D(Ship::DepotX - 195, -180 + 90 * k); } static wc::Round BinRound(int32 k); static wc::Round PickRound(int32 k) { return k > 4 ? wc::Round::R40mm : BinRound(k); }
 	bool ClearShot(const FVector& From, const FVector& To, int32 Skip) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
 
@@ -137,7 +139,7 @@ public:
 private:
 	bool Plan(const FVector2D& A, float Yaw0, const FVector2D& B, TArray<FVector2D>& Out) const; bool Swept(const FVector2D& A, float Yaw0, const FVector2D& B) const; UPROPERTY() TObjectPtr<USceneComponent> RailPart; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BackLamps;
 	mutable FVector2D WayFrom = FVector2D(1e9, 0), WayGoal = FVector2D(1e9, 0); mutable TArray<FVector2D> WayLast;
-	void Roll(float Dt); void Scoop(float Dt); void ClearLane(float Dt); void Flatten(const FCityBlock& Hull); void Sort(float Dt); void Feed(float Dt); void Guns(float Dt); void Under(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Draw(float Dt); void Tracks(); void Heaps();
+	void Roll(float Dt); void Scoop(float Dt); void ClearLane(float Dt); void Flatten(const FCityBlock& Hull); void Sort(float Dt); void Feed(float Dt); void Chutes(); UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ChuteSet; void Guns(float Dt); void Under(float Dt); void Fire(FCityThing& T, const FVector& To); void FlySkiff(float Dt); void Draw(float Dt); void Tracks(); void Heaps();
 	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LinkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BigSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmallSet; TArray<FTransform> LinkT, BigT, SmallT; TArray<FVector> TrunkLine[3]; double Tread[2] = {}; FCityFrame TreadF; bool bTread = false; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedGlass;

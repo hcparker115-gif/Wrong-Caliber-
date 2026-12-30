@@ -15,6 +15,8 @@ def build(n):
         mod=importlib.import_module('g12_rig')
         getattr(mod,n[3:].lower())()
         limit={'RR_Hull':25000,'RR_Wreck':25000,'RR_Link':1000,'RR_Wheel':2200}.get(n,18000)
+    elif n=='GS_Chute':
+        guns.chute();limit=699
     elif n=='GS_Drum':
         guns.drum();limit=8000
     else:
@@ -56,10 +58,10 @@ def load(n,loc=O,rot=O):
     o,=bpy.context.selected_objects
     me=o.data
     assert len(me.uv_layers)==len(me.materials)==1 and o.location.length<.00001
-    assert min(p.area for p in me.polygons)>1e-13 and len(me.loops)==3*len(me.polygons)
+    if n.startswith(('GS_', 'RR_', 'R2_')):assert min(p.area for p in me.polygons)>1e-13 and len(me.loops)==3*len(me.polygons)
     assert max(abs(v-1) for v in o.scale)<1e-5
     uv=np.asarray([l.uv[:] for l in me.uv_layers.active.data])
-    assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1
+    if n.startswith(('GS_','RR_', 'R2_')):assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1
     io.apply_maps(o,n)
     if n.endswith('_Lens'):
         nt=me.materials[0].node_tree

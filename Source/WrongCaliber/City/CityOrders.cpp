@@ -26,6 +26,8 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("FINDERS, KEEPERS"), TEXT("Travelling salvage crane"), TEXT("It lifts wrecks, and small shops. Where you put them is your problem."), {{Round::R556, 4000}, {Round::R9mm, 3000}, {Round::R762, 3000}}, ECityOrder::Savings},
 		{TEXT("OUTRIGGERS, 1 OF 2"), TEXT("Two shops' worth of belt, and planning permission"), TEXT("Somebody at the works owns a harbour. Owned."), {{Round::R556, 6000}, {Round::R9mm, 6000}, {Round::R762, 4000}}, ECityOrder::Finders},
 		{TEXT("OUTRIGGERS, 2 OF 2"), TEXT("Twelve metres longer, twelve wider, with plots"), TEXT("Park with room on every side and put the crane away. Shops on a plot work half as hard again."), {{Round::Slug, 6000}, {Round::Count, 2, true}}, ECityOrder::WideA},
+		{TEXT("FOUR OF A KIND"), TEXT("Four-barrel .50 station, for a plot"), TEXT("Reaches a hundred metres. Feed it by belt, and never stop."), {{Round::R762, 5000}, {Round::R50, 1500}, {Round::Count, 1, true}}, ECityOrder::WideB},
+		{TEXT("LARGE CHANGE"), TEXT("Twin 40 mm station, for a plot"), TEXT("For crowds, and for things with wheels. It needs a picker of its own."), {{Round::R50, 3000}, {Round::R40mm, 800}, {Round::Count, 2, true}}, ECityOrder::Quad},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();

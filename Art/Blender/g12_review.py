@@ -2,7 +2,23 @@
 from fk_common import *
 def review(k,h):
     h.fk.init()
-    if k in ('50','40','50plot','40plot','50test','40test'):
+    if k=='Chute':
+        drum=h.load('GS_Drum')
+        trough=h.load('GS_Chute',(180,0,0))
+        if '--solo' in h.args:
+            drum.hide_render=True
+            h.shot([trough],'GS_Chute',-48,22)
+            drum.hide_render=False
+        overlaps=h.bvh(drum).overlap(h.bvh(trough))
+        if overlaps:
+            print('CONTACT',[(h.points(drum)[list(drum.data.polygons[i].vertices)],h.points(trough)[list(trough.data.polygons[j].vertices)]) for i,j in overlaps[:3]],flush=True)
+        assert not overlaps
+        tree=h.bvh(trough)
+        for x in (-19.99,0,26,50,71.99):
+            hit=tree.ray_cast((180+x,0,80),(0,0,-1))[0]
+            assert hit and abs(hit.z-40-(x+20)*10/92)<.005
+        h.shot([drum,trough],'GS_Chute_fit',-36,25,(1060,790),focus=(2.03,0,.45),focus_radius=.69)
+    elif k in ('50','40','50plot','40plot','50test','40test'):
         station(k,h)
     else:
         import g12_convoy

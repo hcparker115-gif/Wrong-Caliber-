@@ -102,5 +102,8 @@ if __name__=='__main__':
     name,*ks=sys.argv[1:]
     wm.keys[name]=ks
     wm.bake(name)
+    if name=='R2_Gate':
+        from g12_gate import sign_maps
+        sign_maps(wm,name)
     import scenery_audit
     scenery_audit.maps(name)
