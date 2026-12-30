@@ -157,7 +157,8 @@ def plant(n):
             for s in S:
                 box((.029,.018,.046),(.379,.548+s*.121,z+.006),'iron')
                 drum((.404,.548+s*.121,z+.012),.007,.011,'steel',6,'X')
-            for i in range(8):drum((.305+i*.012,-.694,1.095),.045,.005,'iron',12,'X') if not j else None
+            if not j:
+                for i in range(8):drum((.305+i*.012,-.694,1.095),.045,.005,'iron',12,'X')
         for y in (-.981,.981):
             for x in (-.274,.274):drum((x,y,.949),.011,.002,'patina',6,'Z')
     else:
@@ -180,9 +181,8 @@ def cargo(n):
         if n=='BW_Crate' and k=='yellow':o['swatch']='secondary'
     for s in S:
         if n=='BW_Board':
-            for t in S:
-                for z in (1.017,2.02):drum((.076,.942*t,z),.011,.014,'steel',6,'X')
-                box((.011,.019,.991),(-.063,s*.889,1.515),'iron')
+            for z in (1.017,2.02):drum((.076,.942*s,z),.011,.014,'steel',6,'X')
+            box((.011,.019,.991),(-.063,s*.889,1.515),'iron')
             box((.031,.032,1.142),(-.074,s*.816,1.51),'iron')
         elif n=='BW_Dock':
             for x in (-1,0,1):
@@ -211,3 +211,145 @@ def detail(n):
     elif 'Ladder' in n or n=='BW_PadArm':return climbing(n)
     else:ship(n)
     return 1
+
+def props(n):
+    import dress as d,courier
+    d.bits=[]
+    if n.startswith('Dress'):getattr(d,n[6:])()
+    else:getattr(courier,n)()
+    for o,k in d.bits:
+        p=o.location
+        if n.startswith('Courier'):
+            k={'teal':'company','yellow':'ivory','glass':'lens16'}.get(k,k)
+            if n=='Courier_Fan' and k=='iron' and o.name.startswith('poly'):k='company'
+        elif n=='City_Pad':
+            if k=='iron' and abs(p.z-2.7)<.01:k='teal'
+            if k=='iron' and abs(p.z-6.2)<.01:k=['deck','deck2','deck3'][int((p.x+275)/110+(p.y+165)/110)%3]
+            if k=='yellow':k='walk'
+        else:
+            k={'green':'teal','scarlet':'secondary','grey':'fixed','gun':'blued','rust':'oxide',
+               'ochre':'yellow','orange':'cone','steel':'iron'}.get(k,k)
+            if n=='Dress_Chest' and k=='red':k='teal'
+            if n=='Dress_Jack' and k=='yellow':k='teal'
+            if n=='Dress_Generator' and k=='yellow' and p.z>55:k='secondary'
+            if n=='Dress_Chair' and k=='olive':k='secondary'
+        o['swatch']=k
+        if n!='Courier_Fan' and not o.name.startswith('poly') and o.rotation_euler.to_matrix().is_identity:
+            refine([o],.002 if n.startswith('Dress') else .003,.01)
+    # Additional hardware is in centimetres here, as are the production kits.
+    if n=='Courier_Bin':
+        for s in S:
+            for t in S:
+                for z in (32,78):C(1.04,1.1,(s*64.1,t*60,z),'patina','X',6)
+            B((.64,41,1.4),(s*64,0,40),'ivory',0)
+    if n=='Courier_Skiff':
+        for s in S:
+            for t in S:
+                for j in range(8):
+                    a=tau*j/8
+                    C(1.6,1.4,(220*s+71*cos(a),100*t+71*sin(a),135.65),'patina','Z',6)
+    if n=='Courier_Fan':
+        for j in range(9):
+            a=tau*j/9;C(1.5,.5,(10*cos(a),10*sin(a),7),'patina','Z',12)
+    if n=='Dress_Board':
+        for s in S:
+            for z in (128,165):C(.94,.57,(5.24,s*71,z),'patina','X',6)
+    if n=='Dress_Chest':
+        for j in range(6):
+            for s in S:C(.64,.7,(27.16,s*30,[23,39,52,62,71,80][j]),'patina','X',6)
+    if n=='Dress_Generator':
+        for y in (5,35):
+            for z in (26,46):C(.72,.8,(26.72,y,z),'silver','X',6)
+    if n=='Dress_Cone':
+        for s in S:
+            for t in S:C(.88,.3,(s*14,t*14,5.42),'iron','Z',6)
+    return .01
+def ship(n):
+    fn={'BW_Hull':deck.hull,'BW2_Hull':second.hull,'BW2_Section':second.section,'BW3_Hull':third.hull,
+        'BW3_Flank_L':lambda:third.flank(1),'BW3_Flank_R':lambda:third.flank(-1),
+        'BW2_Nose':bow.nose,'BW3_Nose':third.nose}[n]
+    fn()
+    for o in list(bpy.context.scene.objects):
+        k=o['swatch'];p=o.location;poly=o.name.startswith('poly')
+        if k=='con':
+            # Secondary pairs frame a wide uninterrupted central run of main paint.
+            bay=abs(p.x)
+            if 'Flank' in n:accent=abs(bay-11.445)<.01
+            elif abs(p.z-3.53)<.001:accent=abs(p.y)<5
+            else:accent=round(bay) in ({7} if n=='BW_Hull' else {9,11} if n=='BW2_Hull' else {11,13,21})
+            o['swatch']='secondary' if accent else 'guard'
+            if not poly and n!='BW_Hull':refine([o],.005)
+        if k=='yellow' and n!='BW_Hull':
+            o['swatch']='walk' if p.z>4.17 else 'safety'
+            if 'Nose' in n and poly and len(o.data.vertices)>8:o['swatch']='secondary'
+            if 'Flank' in n and not poly:o['swatch']='yellow'
+        if k=='orange':o['swatch']='yellow'
+        if k=='rolled':o['swatch']='deck2'
+        if k=='slate' and (p.z>3.95 or (p.z<1 and n=='BW_Hull')):o['swatch']='fixed'
+        if k=='teal' and p.z>4.16:o['swatch']='fixed'
+        if k=='blue' and n=='BW2_Section' and abs(p.z-.317)<.001:o['swatch']='guard'
+        if n=='BW2_Section' and abs(p.z-.675)<.001:o['swatch']='deck2'
+        if n.endswith('Hull') and k in ('blue','slate','steel') and 3.99<p.z<4.09 and o.name.startswith('box'):
+            if max(abs(v.co.z) for v in o.data.vertices)>.09:o['swatch']='deck3' if k=='slate' else 'deck2'
+        if o.name.startswith('paint'):
+            o['swatch']='cream'
+        if 'Nose' in n and k=='teal':refine([o],.003)
+    if n=='BW2_Section':
+        for s in S:
+            for j in range(-5,6,2):
+                box((1.92,.008,.03),(j,1.992*s,.527),'secondary')
+                for t in S:drum((j+t*.78,1.994*s,.493),.014,.011,'steel',6)
+def climbing(n):
+    if n=='BW_PadArm':
+        first.padarm()
+        for o in list(bpy.context.scene.objects):
+            if o['swatch']=='yellow':o['swatch']='safety'
+            if o.name.startswith('box'):refine([o],.003)
+        for s in S:
+            for x in (-12.38,-14.3,-16.27):
+                box((.124,.013,.131),(x,s*3.197,4.091),'teal')
+                for z in (4.05,4.128):drum((x,s*3.208,z),.012,.013,'steel',6)
+        return 1
+    kind=n.split('_')[-1];i=['Top','Mid','Low'].index(kind)
+    if n.startswith('BW'):
+        ladder.table['Ladder_'+kind][0]()
+        for o in list(bpy.context.scene.objects):
+            p=o.location;k=o['swatch']
+            if o.name.startswith('box'):
+                if k in ('orange','patina','yellow'):o['swatch']='secondary' if i==1 else 'teal'
+                if k=='black' and i==2:o['swatch']='rubber'
+                if k!='iron':refine([o],.0016)
+                if i==0 and k=='yellow' and p.z>0:
+                    o.scale.x=.83;o.scale.y=.84
+            elif k=='orange':o['swatch']='yellow' if p.z>1 else 'iron'
+            elif k=='steel' and abs(p.y)<.001:o['swatch']='rung'
+        x=[.262,.324,.386][i];y=[.302,.25,.2][i]
+        for s in S:
+            # Recessed web between rolled lips. All details lie within the original guide planes.
+            for t in S:
+                box((.004,.006,1.245),(x+t*.02395,s*(y+.0142),-.778),'patina')
+            box((.017,.003,1.228),(x,s*(y+.016),-.778),'iron')
+            if i==0:
+                for z in (.11,.93):
+                    box((.052,.034,.039),(x,y*s,z),'yellow')
+                box((.052,.034,.67),(x,y*s,.52),'grip',.001)
+                for z in (.189,.858):box((.052,.034,.015),(x,y*s,z),'patina')
+        return 1
+    import dress as d,up15_models,bt13_gear
+    d.bits=[]
+    if n.startswith('UP'):up15_models.ladder(i)
+    else:bt13_gear.ladder(kind)
+    for o,k in d.bits:
+        p=o.location
+        if k=='yellow':k='teal' if abs(p.y)>41-5*i else 'patina'
+        elif k=='peacock':k='secondary'
+        elif k in ('silver','steel') and abs(p.y)<.001:k='rung'
+        o['swatch']=k
+        if k=='teal':refine([o],.0016,.01)
+    x=-11*i;y=42-5*i;z=267 if n.startswith('UP') else 257
+    for s in S:
+        for t in S:
+            if t<0:B((.53,5.7,98),(x+3.24,s*y,z),'iron',0)
+            B((.72,5.7,2.7),(x+3.22,s*y,z+t*45),'yellow',0)
+            C(1.13,.72,(x+4.08,s*y,z+t*55.5),'steel','X',6)
+    return .01

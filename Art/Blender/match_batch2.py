@@ -3,14 +3,15 @@ import os,sys,random,struct,tempfile,subprocess,traceback
 sys.dont_write_bytecode=True
 sys.path.insert(0,os.path.dirname(__file__))
 from match_common import *
-import bmesh,numpy as np
+import bmesh,numpy as np,shutil
 from mathutils.bvhtree import BVHTree
 line="""BW_Belt50 BW_BeltLeft BW_BeltRight BW_BeltUp BW_BeltEnd BW_EdgeTurn BW_Feed BW_Picker BW_Picker_Head BW_Rails_3 BW_Rails_4 City_Depot City_House City_Bench BW_Board BW_Dock BW_Intake_L BW_Intake_R BW_Chute_A BW_Chute_B BW_PartBox BW_Crate City_Pad City_Shoe Courier_Bin Courier_Skiff Courier_Fan Dress_Bench Dress_Bin Dress_Board Dress_Chair Dress_Chest Dress_Cone Dress_Crates Dress_Generator Dress_Jack""".split()
 sides="BW_Hull BW2_Hull BW2_Section BW3_Hull BW3_Flank_L BW3_Flank_R BW2_Nose BW3_Nose BW2_Rails BW3_Rails".split()
 access=[p+'_Ladder_'+s for p in ['BW','UP','BT'] for s in ['Low','Mid','Top']]+['BW_PadArm']
 review="BW_Belt50_Surface BW_BeltLeft_Surface BW_BeltRight_Surface BW_BeltUp_Surface BW_Crate_Lid BW_Dock_Lever BW_EdgeTurn_Surface BW_Feed_Window BW_Intake_L_Surface BW_Intake_R_Surface BW_Picker_Lens Courier_Skiff_Lens Dress_Brass Dress_Broken Dress_Cans Dress_Coil Dress_Drain Dress_Paint Dress_Sign Dress_Spill Dress_Sweep Dress_Tarp Dress_Tea".split()
+maps_only=['BW_Crate_Lid','BW_Dock_Lever','BW_Feed_Window']
 allparts=line+sides+access
-selected=[n for n in allparts+review if n in args or ('all' in args and n in allparts) or ('line' in args and n in line) or ('sides' in args and n in sides) or ('access' in args and n in access)]
+selected=[n for n in allparts+review if n in args or ('all' in args and n in allparts) or (('maps' in args or 'all' in args) and n in maps_only) or ('line' in args and n in line) or ('sides' in args and n in sides) or ('access' in args and n in access)]
 basefile=proof/'batch2_baseline.json'
 if 'baseline' in args:
     data={}
@@ -126,11 +127,23 @@ def validate(n,stage,size):
         bpy.data.images.remove(im)
     return dict(data,size=size,before=ref['tris'])
 def run(n):
-    a,size,layout=mesh(n)
+    if n in maps_only:
+        size=baseline[n]['size']
+        # Source kit projects into sorted, square semantic tiles with a 3.8% inset.
+        keys={'BW_Crate_Lid':['cream','iron','patina','slate','steel','teal','yellow'],
+              'BW_Dock_Lever':['black','iron','safety','steel'],
+              'BW_Feed_Window':['black','oxide','patina','steel']}[n]
+        count=math.ceil(math.sqrt(len(keys)));step=size//count;pad=round(step*.038)
+        layout=[[k,'plane',2,0,i%count*step+pad,i//count*step+pad,step-2*pad,step-2*pad] for i,k in enumerate(keys)]
+    else:a,size,layout=mesh(n)
     if 'test' in args:return
     stage=Path(tempfile.mkdtemp(prefix='wc-match2-'))
     assert stage.drive==dest.drive
-    w.EXPORT=str(stage);w.export(a)
+    if n in maps_only:
+        (stage/n).mkdir();file=f'SM_{n}.fbx';shutil.copyfile(old/n/file,stage/n/file)
+        assert (old/n/file).read_bytes()==(stage/n/file).read_bytes()
+    else:
+        w.EXPORT=str(stage);w.export(a)
     subprocess.run(['python','-B',str(here/'match_maps.py'),n,str(size),str(stage)],input=json.dumps(layout).encode(),check=True,
         creationflags=subprocess.CREATE_NO_WINDOW|subprocess.IDLE_PRIORITY_CLASS,stdout=sys.stdout,stderr=sys.stderr)
     data=validate(n,stage,size)
