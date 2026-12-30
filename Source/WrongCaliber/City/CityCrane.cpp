@@ -20,7 +20,7 @@ void FCityCrane::Build()
 	else for (float s : {-1.f, 1.f}) { for (int32 i = 0; i < Legs; ++i) { const FTransform At(FRotator(0, s > 0 ? 0 : 180, 0), FVector(PostX(i), s * 728, DZ)); Own.Add(WCA::AddMesh(C, Root, TEXT("BW3_Crane_Leg"), At)); WCA::AddMesh(C, Lift, TEXT("BW3_Crane_Rod"), At); } for (float x : {-1997.f, 797.f}) WCA::AddMesh(C, Lift, TEXT("BW3_Crane_Stop"), FTransform(FVector(x, s * Rail, Run))); }
 	Rails = WCA::AddInstanced(C, Lift, WCA::Mesh(TEXT("BW2_Crane_Rail")), false, true); Rails->SetHasPerInstancePrevTransforms(false); TArray<FTransform> T; for (float s : {-1.f, 1.f}) for (int32 i = 0; i < RailN(); ++i) T.Add(FTransform(FVector(TileX(i), s * Rail, i % (RailN() - 1) ? 840 : 839.6)));
 	Rails->AddInstances(T, false, false, false);      // joints fall so that a gap can open halfway between two legs
-	Bridge = Pin(Lift); WCA::AddMesh(C, Bridge, TEXT("BW2_Crane_Bridge2"), FTransform::Identity); Boom = Pin(Bridge); WCA::AddMesh(C, Boom, bLong ? TEXT("BW3_Crane_Sleeve") : TEXT("BW2_Crane_Boom"), FTransform::Identity); BoomTip = nullptr; if (bLong) { BoomTip = Pin(Bridge); WCA::AddMesh(C, BoomTip, TEXT("BW3_Crane_Boom_Tip"), FTransform::Identity); } Head = Pin(Bridge); WCA::AddMesh(C, Head, TEXT("BW2_Crane_Head"), FTransform::Identity); HookPart = Pin(Root); WCA::AddMesh(C, HookPart, TEXT("BW2_Crane_Hook"), FTransform::Identity); Own.Add(HookPart);
+	Bridge = Pin(Lift); WCA::AddMesh(C, Bridge, TEXT("BW2_Crane_Bridge2"), FTransform::Identity); Boom = Pin(Bridge); WCA::AddMesh(C, Boom, bLong ? TEXT("BW3_Crane_Sleeve") : TEXT("BW2_Crane_Boom"), FTransform::Identity); BoomTip = nullptr; if (bLong) { BoomTip = Pin(Bridge); WCA::AddMesh(C, BoomTip, TEXT("BW3_Crane_Boom_Tip"), FTransform::Identity); } Head = Pin(Bridge); WCA::AddMesh(C, Head, TEXT("BW2_Crane_Head"), FTransform::Identity); HookPart = Pin(Root); WCA::AddMesh(C, HookPart, TEXT("BW2_Crane_Hook"), FTransform::Identity); Own.Add(HookPart); BuildGrab(Pin);
 	for (auto& R : Rope) R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(4, 4, 100), TEXT("M_Metal"), true, false); for (auto& R : Chain) R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(4, 4, 100), TEXT("M_Metal"), false, false);
 	if (auto* M = WCA::Mat(TEXT("M_Ghost"))) MarkMat = UMaterialInstanceDynamic::Create(M, C); for (auto& R : Mark) { R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(100, 9, 5), TEXT("M_Ghost"), false, false); if (MarkMat) R->SetMaterial(0, MarkMat); R->SetCastShadow(false); }
 	for (auto* R : Rope) Own.Add(R); for (auto* R : Chain) Own.Add(R); for (auto* R : Mark) Own.Add(R);
@@ -39,15 +39,15 @@ void FCityCrane::Strip()
 {
 	// Off it comes, before the deck under it changes size.
 	if (!bOn) return; bOn = bManned = false; Y = Drop = 0; V = FVector::ZeroVector; Swing = SwingV = FVector2D::ZeroVector; Near = -1; for (int32 g = 0; g < 2; ++g) { Gate[g] = 0; GateI[g] = -1; }
-	for (auto* R : Own) if (R) { TArray<USceneComponent*> All; R->GetChildrenComponents(true, All); for (auto* Q : All) Q->DestroyComponent(); R->DestroyComponent(); } Own.Reset(); Rails = nullptr; City->Fixed.RemoveAll([](const FCityBlock& B) { return B.High == 420; });
+	for (auto* R : Own) if (R) { TArray<USceneComponent*> All; R->GetChildrenComponents(true, All); for (auto* Q : All) Q->DestroyComponent(); R->DestroyComponent(); } Own.Reset(); Rails = nullptr; GrabPart = nullptr; bAuto = bBite = bSpill = false; Jaw = JawTo = SwapT = 0; HoleAt = FVector2D::ZeroVector; City->Fixed.RemoveAll([](const FCityBlock& B) { return B.High == 420; });
 }
 
 // ---------------------------------------------------------------- what is in the way
 FCityBlock FCityCrane::Under() const
 {
-	const FVector T = Tip(); if (Load < 0) return {FVector2D(T), FVector2D(26, 26), 0, 0}; const FVector H = Half(Load); return {FVector2D(T), FVector2D(H), LoadYaw, float(H.Z)};
+	const FVector T = Tip(); if (Load < 0) return {FVector2D(T), bGrab ? GrabHalf() : FVector2D(26, 26), 0, 0}; const FVector H = Half(Load); return {FVector2D(T), FVector2D(H), LoadYaw, float(H.Z)};
 }
-float FCityCrane::Bottom() const { return float(Tip().Z) - (Load < 0 ? 4 : Slack + float(Half(Load).Z)); }
+float FCityCrane::Bottom() const { if (bGrab && Load < 0) return float(Tip().Z) + Seat - Low(); return float(Tip().Z) - (Load < 0 ? 4 : Slack + float(Half(Load).Z)); }
 bool FCityCrane::OverDeck() const { return CityOverlap(Under(), {FVector2D::ZeroVector, FVector2D(Ship::HalfL, Ship::HalfW), 0}); }
 bool FCityCrane::Blocked(const FCityBlock& B, float Zb) const { return Floor(B) > Zb + 2; }
 float FCityCrane::Floor(const FCityBlock& B) const
@@ -61,7 +61,7 @@ float FCityCrane::Floor(const FCityBlock& B) const
 		for (auto& S : C->Fixed) if (CityOverlap(B, S)) Z = FMath::Max(Z, DZ + (S.High > 400 ? S.High + Rise * Ease() : S.High)); for (auto& h : C->Hoists) if (CityOverlap(B, {h.P, FVector2D(46, 46), h.Yaw})) Z = FMath::Max(Z, DZ + 210);
 		for (float x = -1; x <= 1; x += .5f) for (float y = -1; y <= 1; y += .5f) { const FVector2D Q = B.C + CityTurn(FVector2D(B.Half.X * x, B.Half.Y * y), B.Yaw); const int32 i = FCityLine::At(Q); if (C->Line.Is(i)) Z = FMath::Max(Z, DZ + (C->Line.C[i].bPicker ? 134.f : 50.f)); } return Z;
 	}
-	const FCityFrame& F = C->Frame(); const FVector2D W(F.Out(FVector(B.C, 0))); FCityBlock Wb = B; Wb.C = W; Wb.Yaw = B.Yaw + F.Yaw; for (auto& K : C->Walls()) if (K.High > 0 && CityOverlap(Wb, K)) Z = FMath::Max(Z, K.High); return FMath::Max(Z, C->Ground(W) - 10);
+	const FCityFrame& F = C->Frame(); const FVector2D W(F.Out(FVector(B.C, 0))); FCityBlock Wb = B; Wb.C = W; Wb.Yaw = B.Yaw + F.Yaw; for (auto& K : C->Walls()) if (K.High > 0 && CityOverlap(Wb, K)) Z = FMath::Max(Z, K.High); return FMath::Max(Z, C->Ground(W) - (bGrab && Load < 0 ? 32 : 10));
 }
 bool FCityCrane::CanFold(float At) const
 {
@@ -101,7 +101,7 @@ bool FCityCrane::CanSet(FVector2D* At, float* Yaw)
 }
 bool FCityCrane::Act()
 {
-	if (Load < 0) { if (Near < 0) { Why = TEXT("Lower the hook onto a roof first"); return false; } Hook(Near); Near = -1; return true; }
+	if (bGrab) return GrabAct(); if (SwapT > 0) return true; if (Load < 0) { if (Near < 0) { Why = TEXT("Lower the hook onto a roof first"); return false; } Hook(Near); Near = -1; return true; }
 	FCityFind& F = Finds[Load]; const FCityFrame& Fr = City->Frame(); const float Zb = Bottom(), Fl = Floor(Under());
 	if (OverDeck())
 	{
@@ -130,20 +130,20 @@ void FCityCrane::Scrap(int32 k)
 // ---------------------------------------------------------------- moving
 void FCityCrane::Advance(float Dt)
 {
-	if (!bOn) return; Fall(Dt); const FCityFrame& Fr = City->Frame(); FVector Go = FVector::ZeroVector; const FVector Was = V; Clank = FMath::Max(0.f, Clank - Dt); Near = -1;
-	if (bManned) Go = Push; else
+	if (!bOn) return; Fall(Dt); GrabStep(Dt); const FCityFrame& Fr = City->Frame(); FVector Go = FVector::ZeroVector; const FVector Was = V; Clank = FMath::Max(0.f, Clank - Dt); Near = -1;
+	if (bManned) Go = bAuto && Up >= 1 ? Errand(Dt) : Push; else
 	{
 		// Nobody at the controls: reel in, come inboard, fold down.
 		Go.Z = Drop > 1 ? 1 : 0; if (Drop < 30) { Go.Y = FMath::Clamp(-Y / 60, -1.f, 1.f); if (Load < 0 && FMath::Abs(Y) < 5) { if ((FoldIn -= Dt) <= 0) { FoldIn = .5f; FoldX = X; for (float d = 0; d < X1 - X0 && !CanFold(FoldX); d += 50) for (float s : {-1.f, 1.f}) if (const float x = X + s * d; x > X0 && x < X1 && CanFold(x)) { FoldX = x; break; } } if (CanFold(FoldX)) Go.X = FMath::Clamp((FoldX - X) / 60, -1.f, 1.f); } }
 	}
 	const bool bRest = !bManned && Load < 0 && FMath::Abs(Y) < 6 && Drop < 2 && CanFold(X), bUpWas = Up > 0 && Up < 1; Up = FMath::FInterpConstantTo(Up, bRest ? 0.f : 1.f, Dt, .22f); if (Up > 0 && Up < 1) { if (Clank <= 0) { Clank = .5f; City->FxPlay(TEXT("Purchase_Clunk"), Fr.Out(FVector(X, 0, 700)), .35f); } Go = FVector::ZeroVector; } else if (bUpWas) City->FxPlay(TEXT("Wall_Hit"), Fr.Out(FVector(X, 0, 700)), .5f);
-	if (Up < 1) Go = FVector::ZeroVector;
+	if (Up < 1 || SwapT > 0 || bBite) Go = FVector::ZeroVector;
 	// Past the rail the ropes need a gap: a metre of rail folds away under the bridge, but only for a hook that is all the way up.
-	const float Ay = FMath::Abs(Y), Sy = Y < 0 ? -1 : 1; const bool bCross = Ay > 600 && Ay < 800, bToward = Go.Y * Sy * (Rail - Ay) > 0; if (bCross && Drop > 8 && Go.Y != 0 && bToward) { Go.Z = 1; Go.X = 0; }
+	const float Ay = FMath::Abs(Y), Sy = Y < 0 ? -1 : 1; const bool bCross = Ay > 600 && Ay < 800, bToward = Go.Y * Sy * (Rail - Ay) > 0, bLine = bGrab && !bCross && bToward && Ay < 830 + GrabHalf().Y && Ay > 570 - GrabHalf().Y;      // a wide bucket lines itself up with the gap before it gets there if (bCross && Drop > 8 && Go.Y != 0 && bToward) { Go.Z = 1; Go.X = 0; }
 	if (Load >= 0 && Slack < Sling) Go.X = Go.Y = 0;      // take up the chains before anything else
-	V.X = FMath::FInterpTo(V.X, Go.X * 270, Dt, 3.2f); V.Y = FMath::FInterpTo(V.Y, Go.Y * 340, Dt, 3.2f); V.Z = FMath::FInterpTo(V.Z, Go.Z * 300, Dt, 5); Gates(Dt);
-	auto Try = [&](float Nx, float Ny) { FCityBlock B = Under(); const FCityBlock Now = B; B.C += FVector2D(Nx - X, Ny - Y); const float Zb = Bottom(); if (Blocked(B, Zb) && !(Blocked(Now, Zb) && Floor(B) <= Floor(Now))) { if (!bThud && V.Size2D() > 90) City->FxPlay(TEXT("Wall_Hit"), Fr.Out(FVector(B.C, Zb)), .35f); bThud = true; bool bLeg = false; for (auto& S : City->Fixed) bLeg |= S.High > 400 && CityOverlap(B, S); StuckT = 1; Stuck = bLeg ? TEXT("A crane leg is in the way. Turn the load with Q or R, or go between them.") : TEXT("Lift it higher"); return false; } return true; }; bThud = false;
-	if (bCross) { float Tile = FMath::Clamp(100 * FMath::RoundToFloat(X / 100), X0 + 100, X1 - 100); if (Load < 0) for (int32 i = 0; i < Legs; ++i) if (const float d = Tile - PostX(i); FMath::Abs(d) < LegHalf.X + 34) Tile += d >= 0 ? 100 : -100;      /* an empty hook never picks the gap beside a leg */ const float Nx = FMath::FInterpConstantTo(X, Tile, Dt, 130); if (Try(Nx, Y)) X = Nx; V.X = 0; }
+	V.X = FMath::FInterpTo(V.X, Go.X * 270 * Quick(), Dt, 3.2f); V.Y = FMath::FInterpTo(V.Y, Go.Y * 340 * Quick(), Dt, 3.2f); V.Z = FMath::FInterpTo(V.Z, Go.Z * 300 * Quick(), Dt, 5); Gates(Dt);
+	auto Try = [&](float Nx, float Ny) { FCityBlock B = Under(); const FCityBlock Now = B; B.C += FVector2D(Nx - X, Ny - Y); const float Zb = Bottom(); if (Blocked(B, Zb) && !(Blocked(Now, Zb) && Floor(B) <= Floor(Now))) { if (!bThud && V.Size2D() > 90) City->FxPlay(TEXT("Wall_Hit"), Fr.Out(FVector(B.C, Zb)), .35f); bThud = true; bool bLeg = false; for (auto& S : City->Fixed) bLeg |= S.High > 400 && CityOverlap(B, S); StuckT = 1; Stuck = bLeg && bGrab ? TEXT("A crane leg is in the way. Go between them.") : bLeg ? TEXT("A crane leg is in the way. Turn the load with Q or R, or go between them.") : TEXT("Lift it higher"); return false; } return true; }; bThud = false;
+	if (bCross || bLine) { float Tile = FMath::Clamp(100 * FMath::RoundToFloat(X / 100), X0 + 100, X1 - 100); if (Load < 0) for (int32 i = 0; i < Legs; ++i) if (const float d = Tile - PostX(i), Gap = LegHalf.X + (bGrab ? float(GrabHalf().X) + 8 : 34); FMath::Abs(d) < Gap) Tile = PostX(i) + (d >= 0 ? 1 : -1) * (50 + 100 * FMath::CeilToFloat((Gap - 50) / 100));      /* an empty hook never picks the gap beside a leg */ const float Nx = FMath::FInterpConstantTo(X, Tile, Dt, 130); if (Try(Nx, Y)) X = Nx; V.X = 0; if (bLine && FMath::Abs(X - Tile) > 4) V.Y = 0; }
 	else if (const float Nx = FMath::Clamp(X + float(V.X) * Dt, X0, X1); Try(Nx, Y)) X = Nx; else V.X = 0;
 	float Ny = FMath::Clamp(Y + float(V.Y) * Dt, -Reach, Reach); if (FMath::Abs(Ny) >= Reach) V.Y = 0; const int32 g = Sy > 0; if (((Ay <= 645) != (FMath::Abs(Ny) <= 645) || (Ay >= 755) != (FMath::Abs(Ny) >= 755)) && FMath::Abs(FMath::Abs(Ny) - Rail) < 56 && (Gate[g] < .97f || Drop > 8)) { Ny = Y; V.Y = 0; } if (Try(X, Ny)) Y = Ny; else V.Y = 0;
 	const float D0 = Drop; Drop = FMath::Max(0.f, Drop - float(V.Z) * Dt); if (bCross && Drop > D0 && Ay > 630 && Ay < 770) Drop = D0; if (Load >= 0 && Drop < D0) Slack = FMath::Min(Sling, Slack + D0 - Drop); if (Drop > D0) { const float Fl = Floor(Under()), Zb = Bottom(); if (Zb < Fl) { Drop = FMath::Max(0.f, FMath::Min(Drop, FMath::Max(D0, Drop - (Fl - Zb)))); if (Bottom() < Fl - 60) Drop = D0; V.Z = 0; } }
@@ -158,7 +158,7 @@ void FCityCrane::Advance(float Dt)
 		// A shop on a rope is also a wrecking ball.
 		const FVector2D Vh = FVector2D(V) + SwingV; const FVector T = Tip(), W = Fr.Out(FVector(T.X, T.Y, Bottom())); if (Vh.Size() > 110 && W.Z < City->Ground(FVector2D(W)) + 130 && HitIn <= 0) { HitIn = .12f; const FVector H = Half(Load); const int32 K = City->Mob()->HitArea(W, float(FMath::Max(H.X, H.Y)) + 45, float(Vh.Size()) * 1.6f, 8); Squashed += K; if (K) { City->FxPlay(TEXT("Impact_Flesh"), W, .9f); City->FxDust(W, 120); } }
 	}
-	if (bManned && Load < 0 && Up >= 1)
+	if (bManned && Load < 0 && Up >= 1 && !bGrab)
 	{
 		const FVector T = Fr.Out(Tip()); double Bd = 125; for (int32 i = 0; i < Finds.Num(); ++i)
 		{
@@ -180,13 +180,13 @@ void FCityCrane::Draw(float Dt)
 {
 	const float U = Rise * Ease(); Lift->SetRelativeLocation(FVector(0, 0, U)); Bridge->SetRelativeLocation(FVector(X, 0, Run)); const float s = FMath::Max(0.f, FMath::Abs(Y) - Rail) * (Y < 0 ? -1 : 1); if (BoomTip) { Boom->SetRelativeLocation(FVector(0, s * 1100 / 1700, 0)); BoomTip->SetRelativeLocation(FVector(0, s, 0)); } else Boom->SetRelativeLocation(FVector(0, s, 0)); Head->SetRelativeLocation(FVector(0, Y, 0)); const FVector T = Tip(), Piv = T + FVector(0, 0, Seat), Top(X, Y, Run + U + 25), D = Top - Piv;
 	auto Line = [](UStaticMeshComponent* M, const FVector& A, const FVector& B, float W) { const FVector d = B - A; const double l = d.Size(); M->SetVisibility(l > 3); if (l > 3) M->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(d).ToQuat(), (A + B) / 2, FVector(W / 100, W / 100, l / 100))); };
-	const FQuat Lean = D.SizeSquared() > 25 ? FRotationMatrix::MakeFromZX(D, FVector::ForwardVector).ToQuat() : FQuat::Identity; HookPart->SetRelativeLocationAndRotation(Piv, Lean); for (int32 i = 0; i < 2; ++i) { const float x = i ? 23.1f : -23.1f; Line(Rope[i], Piv + Lean.RotateVector(FVector(x, 0, 0)), Top + FVector(x, 0, 0), 3.4f); }
+	const FQuat Lean = D.SizeSquared() > 25 ? FRotationMatrix::MakeFromZX(D, FVector::ForwardVector).ToQuat() : FQuat::Identity; HookPart->SetRelativeLocationAndRotation(Piv, Lean); for (int32 i = 0; i < 2; ++i) { const float x = i ? 23.1f : -23.1f; Line(Rope[i], Piv + Lean.RotateVector(FVector(x, 0, 0)), Top + FVector(x, 0, 0), 3.4f); } DrawGrab(Piv, Lean);
 	const bool b = Load >= 0; if (b)
 	{
 		const FVector H = Half(Load), P = FVector(T.X, T.Y, Bottom()) + Blend; const FCityFrame& Fr = City->Frame(); Stand(Load, Fr.Out(P), LoadYaw + Fr.Yaw); const bool bShop = H.Z > 280; const FVector2D E = bShop ? FVector2D(90, 110) : FVector2D(H.X > 250 ? 320 : 130, FMath::Min(H.Y - 30, 110.)); for (int32 i = 0; i < 4; ++i) { const FVector2D q = CityTurn(FVector2D(i & 1 ? E.X : -E.X, i & 2 ? E.Y : -E.Y), LoadYaw); Line(Chain[i], T + FVector(0, 0, 6), P + FVector(q, bShop ? 273 : H.Z - 4), 4.5f); }
 	}
 	else for (auto* M : Chain) M->SetVisibility(false);
 	// Where it will land, painted on whatever is underneath.
-	const bool bM = bManned && Up >= 1; for (auto* M : Mark) M->SetVisibility(bM); if (!bM) return; FCityBlock B = Under(); bool bGood = Near >= 0; float Z = 0; if (b) { if (OverDeck()) { FVector2D P; float Yw; bGood = CanSet(&P, &Yw); B.C = P; B.Yaw = Yw; Z = FMath::Min(Floor(B), City->Body().DeckZ + 50); } else { bGood = true; Z = Floor(B); } } else Z = Floor(B);
+	const bool bM = bManned && Up >= 1; for (auto* M : Mark) M->SetVisibility(bM); if (!bM) return; FCityBlock B = Under(); bool bGood = bGrab ? OverDeck() ? InGrab() < 1 || OverBin() : InGrab() < 1 : Near >= 0; float Z = 0; if (b) { if (OverDeck()) { FVector2D P; float Yw; bGood = CanSet(&P, &Yw); B.C = P; B.Yaw = Yw; Z = FMath::Min(Floor(B), City->Body().DeckZ + 50); } else { bGood = true; Z = Floor(B); } } else Z = Floor(B);
 	const float Hw[2] = {float(B.Half.X), float(B.Half.Y)}; for (int32 i = 0; i < 4; ++i) { const float q = i & 1 ? 1 : -1; const bool bY = i > 1; const FVector2D O = CityTurn(bY ? FVector2D(0, q * Hw[1]) : FVector2D(q * Hw[0], 0), B.Yaw); Mark[i]->SetRelativeTransform(FTransform(FRotator(0, B.Yaw + (bY ? 0 : 90), 0), FVector(B.C + O, Z + 14), FVector((bY ? Hw[0] : Hw[1]) * .02f, .09f, .05f))); } if (MarkMat) MarkMat->SetVectorParameterValue(TEXT("Color"), b && !bGood ? FLinearColor(1, .2f, .1f, .5f) : bGood ? FLinearColor(.35f, .9f, .6f, .5f) : FLinearColor(1, .6f, .15f, .45f));
 }

@@ -420,10 +420,10 @@ struct FDials
 		else if (Hook)
 		{
 			const FCityCrane& Q = City.Crane; const float Clear = FMath::Max(0.f,Q.Bottom()-Q.Floor(Q.Under()))/100;
-			Print(Q.Load >= 0 ? kCityThings[int32(Q.Finds[Q.Load].Kind)].Name : TEXT("Salvage crane"),X+12,Y+15,13,Cream,194);
+			Print(Q.Load >= 0 ? FString(kCityThings[int32(Q.Finds[Q.Load].Kind)].Name) : Q.bGrab ? FString::Printf(TEXT("Bucket  %.0f of %.0f"),Q.InGrab(),Q.GrabMax()) : FString(TEXT("Salvage crane")),X+12,Y+15,13,Cream,194);
 			Box(X+12,Y+28,194,1.5f,Rule);
 			Print(FString::Printf(TEXT("%.1f"),Clear),X+12,Y+48,20,Cream,52);
-			Print(TEXT("m clear below"),X+66,Y+50,11,Soft,140);
+			Print(Q.bGrab && Q.InBunk() >= 1 ? FString::Printf(TEXT("m clear, hopper %.0f"),Q.InBunk()) : FString(TEXT("m clear below")),X+66,Y+50,11,Soft,140);
 		}
 		else
 		{
@@ -464,7 +464,7 @@ struct FDials
 		const float Room = X-Margin-12;
 		if (Helm) Strip(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"),
 			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
-		else if (Hook) Strip(TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [Q R] Turn the load     [Scroll] Zoom     [E] Hook on, let go     [X] Leave"),
+		else if (Hook) Strip(City.Crane.bGrab ? TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [E] Jaws     [R] Home and back     [Q] Change head     [Scroll] Zoom     [X] Leave") : City.Crane.Load < 0 ? TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [E] Hook on     [Q] Change head     [Scroll] Zoom     [X] Leave") : TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [Q R] Turn the load     [Scroll] Zoom     [E] Let go     [X] Leave"),
 			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 		else if (Pawn.Where == ECityWhere::Aboard)
 			Strip(FString::Printf(TEXT("[Q] Route     [F] %s     [V] Reverse     [B] Build     [Tab] Requisitions"),City.bGo ? TEXT("Hold") : TEXT("Roll out")),

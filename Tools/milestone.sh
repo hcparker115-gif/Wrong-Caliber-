@@ -3,8 +3,9 @@
 # Hold the turn while it packages. Use the folder the desktop shortcut does NOT point at, so a copy being played is left alone.
 cd "$(dirname "$0")/.."; tag=$1; export DEMO=${2:-DemoCityNext}
 busy() { powershell -NoProfile -Command "(Get-CimInstance Win32_Process | Where-Object { \$_.Name -like 'WrongCaliber*' -and \$_.CommandLine -like '*\\$DEMO\\*' } | Measure-Object).Count" | tr -d '\r'; }
+# FIRST="s w c" packages, then runs only those: all of them take longer than two hours.
 # ONLY="j q r" runs just those checks on what is already packaged.
-chk() { local k=$1 s=$2; shift 2; [ -n "$ONLY" ] && [[ " $ONLY " != *" $k "* ]] && return; echo "$k $(bash Tools/demo.sh $tag$k $s "$@" -wcset=$tag$k | head -1)"; }
+chk() { local k=$1 s=$2; shift 2; [ -n "$ONLY" ] && [[ " $ONLY " != *" $k "* ]] && return; [ -n "$FIRST" ] && [[ " $FIRST " != *" $k "* ]] && return; echo "$k $(bash Tools/demo.sh $tag$k $s "$@" -wcset=$tag$k | head -1)"; }
 if [ -z "$ONLY" ]; then
 while [ "$(busy)" != 0 ]; do sleep 10; done
 case $DEMO in DemoCity) B=package.bat;; DemoCityThird) B=package-third.bat;; *) B=package-next.bat;; esac
@@ -43,5 +44,8 @@ chk 3 480 -wccal=1 -wcfrom=16 -wcup
 chk 4 85 -wccal=1 -wcsave
 chk 5 85 -wccal=1 -wcfrom=10 -wcsave
 chk 6 85 -wccal=1 -wcfrom=16 -wcsave
+chk 7 150 -wccal=1 -wcpress
+chk 8 150 -wccal=1 -wcbucket
+chk 9 150 -wccal=1 -wcfrom=16 -wcbucket
 chk t 385 -wctour=1
-for k in ${ONLY:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 4 5 6 t}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|SAVE|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+for k in ${ONLY:-${FIRST:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 4 5 6 7 8 9 t}}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|PRESS|BUCKET|SAVE|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done

@@ -150,6 +150,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 	{
 		auto& S = C->Salv; K(S.Steel); K(S.Drives); K(S.Made); K(S.Shot); for (int32 v = 1; v < FCitySalvage::Marks; ++v) { double Row[kRounds]; for (int32 r = 0; r < kRounds; ++r) Row[r] = S.Fine[r][v]; K.Row(Row, kRounds, &K.Rounds); for (int32 r = 0; r < kRounds; ++r) S.Fine[r][v] = Row[r]; }
 		for (auto& Q : C->Line.C) for (int32 k = 0; k < 2; ++k) for (auto& l : Q.Lane(k)) K(l.V);      // what is flagged on the belts, in the order the belts were written
+		{ auto& Q = C->Crane; K(Q.bGrab); K(Q.bGiven); K(Q.Bites); K(Q.Scooped); K.Row(Q.Held.GetData(), kRounds, &K.Rounds); K.Row(Q.Bunk.GetData(), kRounds, &K.Rounds); }
 	});
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{

@@ -73,7 +73,7 @@ void AWCCityPlayer::Home(bool b)
 // ---------------------------------------------------------------- footing
 float AWCCityPlayer::FloorAt(const FVector& Q) const
 {
-	const AWCCity* C = GM->City; const float DZ = C->Body().DeckZ; if (Q.Z > DZ + 60 && C->OnTub(FVector2D(Q), AWCCity::TubR)) { float Up = AWCCity::TubTop; for (auto& T : C->Things) if (const float Hi = C->Lift(T) + kCityThings[int(T.Kind)].High; C->Lift(T) > 0 && Q.Z - DZ > Hi - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), T.Yaw}, C->Foot(T))) Up = Hi; return DZ + Up; } if (Q.Z > DZ - 70) { if (Ship::OnPad(FVector2D(Q))) return DZ + 8; if (FMath::Abs(Q.X) <= Ship::HalfL && FMath::Abs(Q.Y) <= Ship::HalfW)
+	const AWCCity* C = GM->City; const float DZ = C->Body().DeckZ; if (Q.Z > DZ + 60 && C->OnTub(FVector2D(Q), 184)) { float Up = AWCCity::TubTop; for (auto& T : C->Things) if (const float Hi = C->Lift(T) + kCityThings[int(T.Kind)].High; C->Lift(T) > 0 && Q.Z - DZ > Hi - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), T.Yaw}, C->Foot(T))) Up = Hi; return DZ + Up; } if (Q.Z > DZ - 70) { if (Ship::OnPad(FVector2D(Q))) return DZ + 8; if (FMath::Abs(Q.X) <= Ship::HalfL && FMath::Abs(Q.Y) <= Ship::HalfW)
 		{
 			// Whatever stops you walking through it also holds you up when you land on it.
 			float Up = C->Line.Top(FVector2D(Q)); const float At = Q.Z - DZ; if (At > 50) { for (auto& T : C->Things) if (const float Hi = kCityThings[int(T.Kind)].High; !T.Is(ECityThing::Pad) && Hi > Up && At > Hi - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), T.Yaw}, C->Foot(T))) Up = Hi; for (auto& X : C->Fixed) if (X.High > Up && At > X.High - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), X.Yaw}, X)) Up = X.High; if (At > FCityTower::Walk - 28 && C->Tower.OnFloor(FVector2D(Q))) Up = FMath::Max(Up, FCityTower::Walk); if (At > FCityUpstairs::Walk - 28 && C->Attic.OnFloor(FVector2D(Q))) Up = FMath::Max(Up, FCityUpstairs::Walk); }
@@ -355,8 +355,11 @@ void AWCCityPlayer::Hoist(float Dt)
 	AWCCity* C = GM->City; FCityCrane& Q = C->Crane; if (bShop) return; const FVector2D In(float(Down(EKeys::W)) - float(Down(EKeys::S)), float(Down(EKeys::D)) - float(Down(EKeys::A))); const FVector2D Dr = CityTurn(In.GetSafeNormal(), Yaw() - C->Frame().Yaw);
 	Q.Push = FVector(Dr, FMath::Clamp(float(Down(EKeys::SpaceBar) || Down(EKeys::RightMouseButton)) - float(Down(EKeys::LeftControl) || Down(EKeys::C) || Down(EKeys::LeftMouseButton)), -1.f, 1.f)); Q.Twist = float(Down(EKeys::R)) - float(Down(EKeys::Q));
 	if (Pressed(EKeys::MouseScrollDown)) CraneBack = FMath::Min(3000.f, CraneBack + 250); if (Pressed(EKeys::MouseScrollUp)) CraneBack = FMath::Max(700.f, CraneBack - 250);
+	if (Q.bAuto && !Q.Push.IsNearlyZero() && Act <= 0) Q.bAuto = false;
+	if (Q.Up >= 1 && Q.Load < 0 && Act <= 0) { if (Pressed(EKeys::Q)) { Act = .3f; if (!Q.Swap()) { GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); GM->Toast(Q.Why); } } else if (Q.bGrab && Pressed(EKeys::R)) { Act = .3f; Q.Send(); } }
 	const TCHAR* Nm = Q.Load >= 0 ? kCityThings[int(Q.Finds[Q.Load].Kind)].Name : Q.Near >= 0 ? kCityThings[int(Q.Finds[Q.Near].Kind)].Name : TEXT(""); const FString Low = FString(Nm).ToLower();
 	if (Q.Up < 1) Prompt = TEXT("Jacking up"); else if (Q.Load < 0) { if (Q.Near >= 0) Prompt = FString::Printf(TEXT("[E] Hook on to the %s"), *Low); } else if (Q.OverDeck()) { const bool bOk = Q.CanSet(); const bool bDown = Q.Bottom() < C->Body().DeckZ + 45; Prompt = !bOk ? Q.Why : bDown ? FString::Printf(TEXT("[E] Leave the %s here"), *Low) : TEXT("Room for it here. Lower it."); if (!bOk) PromptColor = CWarn; } else Prompt = FString::Printf(TEXT("[E] Let go of the %s"), *Low);
+	if (Q.Up >= 1 && Q.bGrab) { bool bW = false; Prompt = Q.Tell(bW); if (bW) PromptColor = CWarn; } else if (Q.Up >= 1 && Q.Load < 0 && Q.Near < 0 && Q.CanSwap()) Prompt = TEXT("[Q] Change to the bucket");
 	if (Q.StuckT > 0) { Prompt = Q.Stuck; PromptColor = CWarn; }
 	if (Pressed(EKeys::E) && Act <= 0 && Q.Up >= 1) { Act = .25f; if (!Q.Act()) { GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); GM->Toast(Q.Why); } } else if (Pressed(EKeys::X) && Act <= 0) TakeCrane(false);
 }

@@ -49,7 +49,7 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Jig, Returns, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Jig, Returns, DropBin, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 // The big guns stand on plots, eat from belts, and only bother with what is far away.
 inline bool CityBig(ECityThing K) { return K == ECityThing::Quad || K == ECityThing::Twin; }
@@ -125,7 +125,7 @@ public:
 	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N, int32 V = 0); bool Wrong(const FVector2D& At, wc::Round R, int32 V = 0) const; int32 EdgeRoom(wc::Round R, int32 V = 0) const; float PickerRest() const { return .5f / (1 + Level[6]); }
 
 	// ---- the crane, and what it needs from the ship
-	FCityCrane Crane; void Drop(int32 i); void Forget(); void Pit(const FVector2D& P, float Yaw); TArray<FVector> Holes; TArray<USceneComponent*> HoleParts; void Hole(const FVector& H); void Settle(const FVector2D& P, float Yaw); void SetWall(int32 i, const FCityBlock& B); int32 AddWall(const FCityBlock& B) { return Blocks.Add(B); } UPROPERTY() TObjectPtr<AWCRigs> Rigs; void Struck(const FVector& From, const FVector& To, float D); void GiveBearing(); TFunction<void(const FVector&)> OnShell; float Ground(const FVector2D& P) const; AWCMobs* Mob() const { return Mobs; } void FxPlay(const TCHAR* N, const FVector& At, float V); void FxDust(const FVector& At, float S); static constexpr float SmithR = 900;
+	friend struct FCityCrane; FCityCrane Crane; void Drop(int32 i); void Forget(); void Pit(const FVector2D& P, float Yaw); TArray<FVector> Holes; TArray<USceneComponent*> HoleParts; void Hole(const FVector& H); void Settle(const FVector2D& P, float Yaw); void SetWall(int32 i, const FCityBlock& B); int32 AddWall(const FCityBlock& B) { return Blocks.Add(B); } UPROPERTY() TObjectPtr<AWCRigs> Rigs; void Struck(const FVector& From, const FVector& To, float D); void GiveBearing(); TFunction<void(const FVector&)> OnShell; float Ground(const FVector2D& P) const; AWCMobs* Mob() const { return Mobs; } void FxPlay(const TCHAR* N, const FVector& At, float V); void FxDust(const FVector& At, float S); static constexpr float SmithR = 900;
 
 	// ---- the deck
 	UPROPERTY() TArray<FCityThing> Things; int32 Spare[int(ECityThing::Count)] = {}, SpareGun[wc::kRounds] = {}; int32 Triggers[int(ECityTrigger::Count)] = {}, Oddities[int(ECityOddity::Count)] = {};
@@ -146,7 +146,7 @@ public:
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
 
 	// ---- upgrades
-	int32 Level[8] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank, picker heads
+	int32 Level[8] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank, picker heads, crane bucket
 	TArray<FCityShopItem> Shop; bool Buy(int32 i); void BuildShop(); void GiveFuel(double N) { Fuel = FMath::Min(FuelMax, Fuel + N); }
 	uint8 Found = 0;                         // salvaged parts brought home at least once
 	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; TFunction<void(int32)> OnCrush; static constexpr float Crushable = 300; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
