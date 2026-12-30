@@ -18,7 +18,9 @@ bash Tools/demo.sh ${tag}k 60 -wccal=1 -wccorner -wcset=${tag}k | head -1
 bash Tools/demo.sh ${tag}p 200 -wccal=1 -wcsplice -wcset=${tag}p | head -1
 bash Tools/demo.sh ${tag}j 160 -wccal=1 -wcfrom=6 -wcskip -wcset=${tag}j | head -1
 bash Tools/demo.sh ${tag}q 110 -wccal=1 -wcfrom=7 -wcskip -wcset=${tag}q | head -1
+bash Tools/demo.sh ${tag}r 110 -wccal=1 -wcfrom=8 -wcskip -wcset=${tag}r | head -1
+bash Tools/demo.sh ${tag}u 84 -wccal=0 -wctwin -wcset=${tag}u | head -1
 bash Tools/demo.sh ${tag}l 130 -wccal=0 -wclane -wcset=${tag}l | head -1
 bash Tools/demo.sh ${tag}f 88 -wccal=1 -wcfence -wcset=${tag}f | head -1
 bash Tools/demo.sh ${tag}t 385 -wctour=1 -wcset=${tag}t | head -1
-for k in s w c b o k p j q l f t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+for k in s w c b o k p j q r u l f t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done

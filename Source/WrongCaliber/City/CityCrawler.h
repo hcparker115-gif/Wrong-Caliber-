@@ -87,6 +87,7 @@ public:
 	bool OpenEdge(const FVector2D& Q) const; bool Fenced(const FVector2D& From, const FVector2D& To) const; bool Post(const FVector2D& Q, float Up) const; 
 	// Boarding ladders: one astern, one amidships on each side. They hang folded under the rim until the player wants one.
 	struct FLadder { FVector2D P, Dir; float T = 0, Hold = 0, Half = 62; USceneComponent* Root = nullptr; USceneComponent* Mid = nullptr; USceneComponent* Low = nullptr; USceneComponent* Bar[2] = {}; FVector Foot(float Z) const { return FVector(P + Dir * 64, Z); } FVector Top(float Z) const { return FVector(P - Dir * 52, Z); } }; TArray<FLadder> Ladders; void HangLadders(); void Ladder(float Dt); bool LadderWay(const FCityBlock& B) const;
+	struct FHoist { FVector2D P; float Yaw = 0; int32 Cell = -1, Gun = -1; }; TArray<FHoist> Hoists; void Hoist(float Dt); void HangHoists(); int32 HoistFor(int32 Gun) const { for (auto& h : Hoists) if (h.Gun == Gun) return h.Cell; return -1; } float HoistS = 0; TArray<UStaticMeshComponent*> HoistBits; UInstancedStaticMeshComponent* Buckets = nullptr;
 	float Lift(const FCityThing& T) const { return bCorner && T.Is(ECityThing::Heavy) && FMath::Abs(T.P.X) > Ship::HalfL - 50 && FMath::Abs(T.P.Y) > Ship::HalfW - 50 ? 116.f : 0.f; }
 
 	// ---- marked rounds: wrong stamp, faintly warm. Each one read at the bench gives a bearing from where the ship stood

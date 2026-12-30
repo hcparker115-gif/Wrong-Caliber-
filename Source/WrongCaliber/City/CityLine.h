@@ -8,15 +8,15 @@ class AWCCity; class UTextRenderComponent; class UInstancedStaticMeshComponent; 
 struct FLineLot { float S = 0; wc::Round R = wc::Round::Count; float N = 0; uint32 Seed = 0; int32 Slot[7] = {-1, -1, -1, -1, -1, -1, -1}; };
 struct FLineCell
 {
-	enum EKind : uint8 { None, Belt, Edge }; EKind K = None; int8 In = 0, Out = 0; TArray<FLineLot> Lots;                  // front one first
-	bool bPicker = false; wc::Round Pick = wc::Round::R9mm; int8 Side = 1; float Cool = 0, Head = 0; int32 Picked = 0; float Stall = 0; bool bStuck = false;
-	bool Turns() const { return In != Out; } float Len() const { return Turns() ? 78.54f : 100.f; }
+	enum EKind : uint8 { None, Belt, Edge }; EKind K = None; int8 In = 0, Out = 0; TArray<FLineLot> Lots, Inner; TArray<FLineLot>& Lane(int32 k) { return k ? Inner : Lots; }                  // front one first. Inner is the edge belt's second lane
+	bool bPicker = false; wc::Round Pick = wc::Round::R9mm; int8 Side = 1; float Cool = 0, Head = 0; int32 Picked = 0; float Stall = 0, Stall2 = 0; bool bStuck = false;
+	bool Turns() const { return In != Out; } float Bend(float Off) const { return (In + 1 & 3) == Out ? 50 - Off : 50 + Off; } float Len(float Off = 0) const { return Turns() ? Bend(Off) * PI / 2 : 100.f; }
 };
 
 struct FCityLine
 {
 	static constexpr int32 NX = 36, NY = 19, Cells = NX * NY; static constexpr float Gap = 25, Speed = 100, Lot = 20, Tread = 44;
-	FLineCell C[Cells]; int32 Version = 0; int32 EdgeKind = 0; bool bOwn = false;                    // 0 none, 1 starboard lane, 2 all the way round
+	FLineCell C[Cells]; int32 Version = 0; int32 EdgeKind = 0; bool bOwn = false, bTwin = false; int32 LaneOf[8] = {}; float Off(const FLineCell& Q, int32 k) const { return bTwin && Q.K == FLineCell::Edge ? (k ? 22.f : -22.f) : 0.f; } void Double();                    // 0 none, 1 starboard lane, 2 all the way round
 	void Setup(AWCCity* InCity); void Advance(float Dt); void Draw(FWCInstPool* Pools, const FTransform& World, float Dt);
 
 	static int32 At(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X + 1800) / 100), y = FMath::FloorToInt32((P.Y + 950) / 100); return x < 0 || y < 0 || x >= NX || y >= NY ? -1 : y * NX + x; }
@@ -35,9 +35,9 @@ struct FCityLine
 	// ---- the rim
 	int32 EdgeNear(const FVector2D& Gun, FVector2D* From = nullptr, float* Yaw = nullptr) const; float Tap(int32 i, wc::Round R); int32 OnEdge(wc::Round R) const { return Riding[int(R)]; }
 	double Moved = 0; int32 Pickers() const { int32 n = 0; for (auto& c : C) n += c.bPicker; return n; } int32 Belts() const { int32 n = 0; for (auto& c : C) n += c.K == FLineCell::Belt; return n; }
-	FVector Spot(const FLineCell& Q, int32 i, float S, FVector2D* Way = nullptr) const;
+	FVector Spot(const FLineCell& Q, int32 i, float S, FVector2D* Way = nullptr, float Off = 0) const;
 private:
-	bool Enter(int32 i, int32 From, FLineLot& L); bool Send(int32 i, int32 d, FLineLot& L); void Show();
+	bool Enter(int32 i, int32 From, FLineLot& L, int32 k); bool Send(int32 i, int32 d, FLineLot& L, int32 k = 0); void Show();
 	AWCCity* City = nullptr; int32 Shown = -1, Riding[8] = {}; uint32 Count = 1; FRandomStream Rng{41};
-	enum { Straight, StraightTop, Left, LeftTop, Right, RightTop, End, Side, SideTop, Corner, CornerTop, Post, Heads, Lens, Kinds }; UInstancedStaticMeshComponent* Set[Kinds] = {}; UInstancedStaticMeshComponent* Pale[3] = {}; TArray<FTransform> HeadT; TArray<int32> HeadI; TArray<UTextRenderComponent*> Names;
+	enum { Straight, StraightTop, Left, LeftTop, Right, RightTop, End, Side, SideTop, Corner, CornerTop, Post, Heads, Lens, Twin, TwinA, TwinB, TwinR, TwinRA, TwinRB, TwinL, TwinLA, TwinLB, Kinds }; UInstancedStaticMeshComponent* Set[Kinds] = {}; UInstancedStaticMeshComponent* Pale[3] = {}; TArray<FTransform> HeadT; TArray<int32> HeadI; TArray<UTextRenderComponent*> Names;
 };

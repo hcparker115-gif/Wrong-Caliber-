@@ -53,6 +53,7 @@ bool AWCCity::Post(const FVector2D& Q, float Up) const
 {
 	// Corner tubs, and the guard round the hatch.
 	if (bCorner && Up < 205) { FVector2D At; if (Tub(Q, &At) && FVector2D::Distance(Q, At) < 184) return true; }
+	for (auto& h : Hoists) if (Up < 200 && FVector2D::Distance(Q, h.P) < 62) return true;
 	const FVector2D D = Q - FVector2D(Ship::HatchX, 0); return Up < 108 && D.X > -98 && D.X < 86 && FMath::Abs(D.Y) < 92 && (FMath::Abs(D.Y) > 44 || D.X < -44);
 }
 void AWCCity::HangLadders()
@@ -282,7 +283,7 @@ bool AWCCity::Wrong(const FVector2D& P, Round R) const
 	for (auto& T : Things) if (!T.Is(ECityThing::Pad) && CityOverlap({P, FVector2D(18, 18), 0}, Foot(T))) return T.Is(ECityThing::Hopper) || T.Is(ECityThing::Gun) ? T.R != R && T.R != Round::Count : T.Is(ECityThing::Heavy) ? R != Round::R762 : false;
 	return false;
 }
-int32 AWCCity::EdgeRoom(Round R) const { int32 n = 0; for (auto& T : Things) if (((T.Is(ECityThing::Gun) && T.R == R) || (T.Is(ECityThing::Heavy) && R == Round::R762)) && Line.EdgeNear(T.P) >= 0) ++n; return FMath::Min(54, n * 12); }
+int32 AWCCity::EdgeRoom(Round R) const { int32 n = 0; for (auto& T : Things) if (((T.Is(ECityThing::Gun) && T.R == R) || (T.Is(ECityThing::Heavy) && R == Round::R762)) && Line.EdgeNear(T.P) >= 0) ++n; if (R == Round::R762) n += Hoists.Num(); return FMath::Min(Line.bTwin ? 108 : 54, n * 12); }
 void AWCCity::Sort(float Dt)
 {
 	// Belts are served first. With one running, the machine only takes what they leave behind.
@@ -337,7 +338,7 @@ bool AWCCity::CanPut(ECityThing K, const FVector2D& P, float Yaw, int32 Skip, FS
 	for (float X : {-1.f, 1.f}) for (float Y : {-1.f, 1.f}) { const FVector2D C = P + CityTurn(FVector2D(B.Half.X * X, B.Half.Y * Y), Yaw); if (FMath::Abs(C.X) > Body().HalfL - 6 || FMath::Abs(C.Y) > Body().HalfW - 6) return No(TEXT("Hangs over the edge")); }
 	if (LadderWay(B)) return No(TEXT("Keep the way to the ladder clear"));
 	if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(80, 80), 0})) return No(TEXT("Keep the garage hatch clear"));
-	for (auto& X : Fixed) if (CityOverlap(B, X)) return No(TEXT("The intake belts run here"));
+	for (auto& X : Fixed) if (CityOverlap(B, X)) return No(TEXT("The intake belts run here")); for (auto& h : Hoists) if (CityOverlap(B, {h.P, FVector2D(46, 46), h.Yaw})) return No(TEXT("A bucket lift stands here"));
 	if (CityOverlap(B, {FVector2D(Ship::DepotX - 295, 0), FVector2D(45, 230), 0})) return No(TEXT("Leave room in front of the bins"));
 	for (int32 i = 0; i < FCityLine::Cells; ++i) if (Line.Is(i) && CityOverlap(B, {FCityLine::Mid(i), FVector2D(47, 41), 0})) return No(TEXT("There is a belt there"));
 	for (int32 i = 0; i < Things.Num(); ++i) if (i != Skip && CityOverlap(B, Foot(Things[i], -2))) return No(FString::Printf(TEXT("In the way: %s"), kCityThings[int(Things[i].Kind)].Name));
@@ -424,9 +425,33 @@ bool AWCCity::ClearShot(const FVector& A, const FVector& B, int32 Skip) const
 	return true;
 }
 
+void AWCCity::HangHoists()
+{
+	// An old gun in a corner tub stands too high for the belt. Once there are lifts, the nearest square of edge lane sends rounds up to it.
+	for (auto* B : HoistBits) if (B) B->DestroyComponent(); HoistBits.Reset(); Hoists.Reset(); if (!Line.bTwin) return; const float DZ = Body().DeckZ;
+	for (int32 g = 0; g < Things.Num(); ++g)
+	{
+		if (Lift(Things[g]) <= 0) continue; const FVector2D G = Things[g].P; int32 c = -1; double Bd = 460; for (int32 i = 0; i < FCityLine::Cells; ++i) if (Line.C[i].K == FLineCell::Edge) if (const double d = FVector2D::Distance(FCityLine::Mid(i), G); d < Bd) { Bd = d; c = i; } if (c < 0 || Bd < 320) continue;
+		FHoist h; const FVector2D M = FCityLine::Mid(c), D = (G - M) / Bd; h.P = M + D * 108; h.Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(-D.Y, -D.X))); h.Cell = c; h.Gun = g; bool bRoom = true; for (auto& T : Things) if (&T != &Things[g] && !T.Is(ECityThing::Pad) && CityOverlap({h.P, FVector2D(44, 44), h.Yaw}, Foot(T))) bRoom = false; if (!bRoom) continue;
+		HoistBits.Add(WCA::AddMesh(this, RootComponent, TEXT("BW2_Lift"), FTransform(FRotator(0, h.Yaw, 0), FVector(h.P, DZ)))); const double A = 14, B = Bd - 108 - 96; const FVector2D Mid = h.P + D * (A + B) / 2;
+		HoistBits.Add(WCA::AddBox(this, RootComponent, FVector(Mid, DZ + 193), FRotator(4, h.Yaw, 0), FVector(B - A, 24, 5), TEXT("M_Metal"), true, false)); for (float s : {-13.f, 13.f}) HoistBits.Add(WCA::AddBox(this, RootComponent, FVector(Mid + CityTurn(FVector2D(0, s), h.Yaw), DZ + 198), FRotator(4, h.Yaw, 0), FVector(B - A, 3, 14), TEXT("M_Hazard"), true, false));
+		Hoists.Add(h);
+	}
+	if (!Buckets) { Buckets = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("BW2_Lift_Bucket"))); } Buckets->ClearInstances(); TArray<FTransform> T; T.Init(FTransform(FVector(0, 0, -9000)), Hoists.Num() * 12); if (T.Num()) Buckets->AddInstances(T, false, false, false); HoistS += .01f; Hoist(0);
+}
+void AWCCity::Hoist(float Dt)
+{
+	if (!Hoists.Num() || !Buckets) return; const bool bRun = Line.OnEdge(Round::R762) > 0; if (!bRun && Dt > 0) return; HoistS = FMath::Fmod(HoistS + 60 * Dt, 374.796f); TArray<FTransform> T; const float DZ = Body().DeckZ;
+	for (auto& h : Hoists) for (int32 k = 0; k < 12; ++k)
+	{
+		const float s = FMath::Fmod(HoistS + 31.233f * k, 374.796f), Arc = 75.398f; float X, Z, Th; if (s < 112) { X = 24; Z = 44 + s; Th = 0; } else if (s < 112 + Arc) { Th = (s - 112) / 24; X = 24 * FMath::Cos(Th); Z = 156 + 24 * FMath::Sin(Th); } else if (s < 224 + Arc) { Th = PI; X = -24; Z = 156 - (s - 112 - Arc); } else { Th = PI + (s - 224 - Arc) / 24; X = 24 * FMath::Cos(Th); Z = 44 + 24 * FMath::Sin(Th); }
+		T.Add(FTransform(FRotator(FMath::RadiansToDegrees(Th), 0, 0), FVector(X, 0, Z)) * FTransform(FRotator(0, h.Yaw, 0), FVector(h.P, DZ)));
+	}
+	Buckets->BatchUpdateInstancesTransforms(0, T, false, true, false);
+}
 void AWCCity::Feed(float Dt)
 {
-	Line.Advance(Dt); for (auto& H : Things)
+	Line.Advance(Dt); Hoist(Dt); for (auto& H : Things)
 	{
 		if (H.Is(ECityThing::Hopper) && H.R == Round::Count)
 		{
@@ -435,10 +460,10 @@ void AWCCity::Feed(float Dt)
 			if (g >= 0) { H.R = Things[g].R; if (H.Sign) H.Sign->SetText(FText::FromString(WCA::RoundName(H.R).ToString().ToUpper())); ++Version; } continue;
 		}
 		// Guns at the rail help themselves from the edge lane as it goes by.
-		const bool bGun = H.Is(ECityThing::Gun), bHeavy = H.Is(ECityThing::Heavy); if (!bGun && !bHeavy) continue; if (bGun ? H.N >= kTurretDefs[int(H.R)].magazine * 2 : H.Mag >= 300) continue; const int32 e = Line.EdgeNear(H.P); if (e < 0) continue;
+		const bool bGun = H.Is(ECityThing::Gun), bHeavy = H.Is(ECityThing::Heavy); if (!bGun && !bHeavy) continue; if (bGun ? H.N >= kTurretDefs[int(H.R)].magazine * 2 : H.Mag >= 300) continue; int32 e = Line.EdgeNear(H.P); if (e < 0 && bHeavy) e = HoistFor(int32(&H - Things.GetData())); if (e < 0) continue;
 		if (const float n = Line.Tap(e, bGun ? H.R : Round::R762); n > 0) { if (bGun) H.N += n; else H.Mag += int32(n); Sorted += n; Xp += n * kRoundDefs[int(bGun ? H.R : Round::R762)].xp * .1; Fx->Play(TEXT("Round_Bin"), 8, Frame().Out(FVector(H.P, Body().DeckZ + 60)), .12f, .1f, 1200); }
 	}
-	if (const int32 Key = Version * 1000 + Line.Version; Key != FeedKey) { FeedKey = Key; TArray<FTransform> F; for (auto& T : Things) if (T.Is(ECityThing::Gun) || T.Is(ECityThing::Heavy)) { FVector2D At; float Yw = 0; if (Line.EdgeNear(T.P, &At, &Yw) >= 0 && FVector2D::Distance(At, T.P) > 110) F.Add(FTransform(FRotator(0, Yw, 0), FVector(At, Body().DeckZ))); } for (auto& B : {FeedSet, FeedGlass}) { B->ClearInstances(); if (F.Num()) B->AddInstances(F, false, false, false); } }
+	if (const int32 Key = Version * 1000 + Line.Version; Key != FeedKey) { FeedKey = Key; HangHoists(); TArray<FTransform> F; for (auto& T : Things) if (T.Is(ECityThing::Gun) || T.Is(ECityThing::Heavy)) { FVector2D At; float Yw = 0; if (Line.EdgeNear(T.P, &At, &Yw) >= 0 && FVector2D::Distance(At, T.P) > 110) F.Add(FTransform(FRotator(0, Yw, 0), FVector(At, Body().DeckZ))); } for (auto& B : {FeedSet, FeedGlass}) { B->ClearInstances(); if (F.Num()) B->AddInstances(F, false, false, false); } }
 }
 
 // ---------------------------------------------------------------- what the courier brings
@@ -466,6 +491,7 @@ void AWCCity::Reward(ECityOrder O)
 	case ECityOrder::Taste: bTaste = true; break;
 	case ECityOrder::ShipA: Spare[int(ECityThing::Belt)] += 30; ++Spare[int(ECityThing::Picker)]; break;
 	case ECityOrder::ShipB: BeginWorks(); break;
+	case ECityOrder::Lanes: Line.Double(); FeedKey = -1; Spare[int(ECityThing::Belt)] += 20; ++Spare[int(ECityThing::Picker)]; break;
 	case ECityOrder::Mouth:
 	{
 		if (!Ship::bBig || bMouth) break; bMouth = true; const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (auto* C : All) if (auto* S = Cast<UStaticMeshComponent>(C)) if (S->GetStaticMesh() && S->GetStaticMesh()->GetName() == TEXT("BW2_BlankingPlate")) S->DestroyComponent();

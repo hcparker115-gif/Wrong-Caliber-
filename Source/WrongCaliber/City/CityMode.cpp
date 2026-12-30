@@ -64,7 +64,7 @@ void AWCCityMode::Pick(int32 Cal)
 	static int32 Ahead = 0; if (!Ahead) FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); if (Ahead >= 6)
 	{
 		auto& O = City->Orders; for (int32 i = 0; i <= int32(ECityOrder::ShipA); ++i) { O.Done[i] = true; City->Reward(ECityOrder(i)); } City->bCrossed = true; O.At = int32(ECityOrder::ShipB); O.Load[O.At][0] = 4000; O.Load[O.At][1] = 1;
-		if (Ahead >= 7) { O.Done[O.At] = true; City->Splice(); O.At = int32(ECityOrder::Mouth); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
+		if (Ahead >= 7) { O.Done[O.At] = true; City->Splice(); O.At = int32(ECityOrder::Mouth); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } if (Ahead >= 8) { City->Reward(ECityOrder::Mouth); O.Done[O.At] = true; O.At = int32(ECityOrder::Lanes); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
 		City->Known[int(Round::R762)] = true; City->Bins[int(Round::R762)] = 900; for (int32 r = 0; r < 3; ++r) City->Bins[r] = 1200; City->SpareGun[Cal] = 6; City->Money = 1500; Announce(TEXT("SKIPPED AHEAD"), TEXT("Set your guns and belts first. Then pull the lever at the dock."));
 	}
 	// The ones behind the bank have been there some time.
@@ -233,7 +233,24 @@ void AWCCityMode::Freight(float Real)
 		C->Reward(ECityOrder::Opinion); int32 Good = 0; double Worst = 0; double Long = 0; FCityStake Best; for (auto& S : Try) { FCityPreview V; const double T0 = FPlatformTime::Seconds(); C->WayTo(S); Worst = FMath::Max(Worst, FPlatformTime::Seconds() - T0); C->Preview(&S, V); if (V.Blocked >= 0) continue; ++Good; } { Best = {FVector2D(22200, 5500), 0}; FCityPreview V; C->Preview(&Best, V); Long = V.Blocked < 0 ? V.Length : 0; FString Z; for (auto& S : C->WayTo(Best)) Z += FString::Printf(TEXT(" %.0f,%.0f/%.0f"), S.P.X, S.P.Y, S.Yaw); Note(TEXT("ORDER legs") + Z + FString::Printf(TEXT(" blocked %d at %.0f %.0f yaw %.0f of %d dry %d"), V.Blocked, V.Line.Last().P.X, V.Line.Last().P.Y, V.Line.Last().Yaw, V.Line.Num(), V.DryAt)); }
 		Note(FString::Printf(TEXT("ORDER %d blocked beacons, %d now reachable, worst plan %.1f ms, driving to %.0f %.0f over %.0f m in %d legs"), Try.Num(), Good, Worst * 1000, Best.P.X, Best.P.Y, Long / 100, C->WayTo(Best).Num())); Is(TEXT("ways round are found"), Good > 5 && Long > 0); C->AddStake(Best); C->bGo = true; V0 = 0; K = 5; K5 = Best.P;
 	}
-	if (At > 91.5f && At < 232) { if (C->Hold == ECityHold::Corner) V0 = 1; if (C->Fuel < 5000) C->GiveFuel(10000); if (C->Hold == ECityHold::LastBite) C->bBiteOk = true; } if (On(231)) Is(TEXT("drives it without a scratch"), V0 == 0 && FVector2D::Distance(F.P, K5) < 400);
+	if (At > 91.5f && At < 232) { C->HouseHP = C->HouseMax(); if (C->Hold == ECityHold::Corner) V0 = 1; if (C->Fuel < 5000) C->GiveFuel(10000); if (C->Hold == ECityHold::LastBite) C->bBiteOk = true; } if (On(231)) Is(TEXT("drives it without a scratch"), V0 == 0 && FVector2D::Distance(F.P, K5) < 400);
+}
+void AWCCityMode::Twins(float Real)
+{
+	// Two lanes: calibers keep apart, both guns eat, the gun in the tub is fed from below, and nothing goes missing.
+	static float At = 0; static double Sum0 = 0; static int32 G1 = -1, G2 = -1, Hv = -1; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& Ln = C->Line; const float D = C->Body().DeckZ; const FCityFrame& F = C->Frame();
+	int32 n0 = 0, n1 = 0, Wrong = 0; for (auto& Q : Ln.C) if (Q.K == FLineCell::Edge) for (int32 k = 0; k < 2; ++k) for (auto& L : Q.Lane(k)) { ++(k ? n1 : n0); Wrong += C->EdgeRoom(L.R) > 0 && Ln.LaneOf[int(L.R)] != k; }
+	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("TWIN %s %s | lanes %d %d astray %d hoists %d"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, n0, n1, Wrong, C->Hoists.Num())); }; auto Cam = [&](const FVector& A, const FVector& B, float Fv) { bCam = true; CineAt = F.Out(A); CineLook = (F.Out(B) - CineAt).Rotation(); CineFov = Fv; };
+	if (On(3)) for (auto o : {ECityOrder::FirstLine, ECityOrder::FullCircle, ECityOrder::Business, ECityOrder::Corner}) C->Reward(o); if (On(4)) C->Splice();
+	if (On(6)) { C->Reward(ECityOrder::Mouth); FString Y; auto Gun = [&](ECityThing K, double X, double Yy, float Yaw, Round R) { const int32 g = C->CanPut(K, FVector2D(X, Yy), Yaw, -1, &Y) ? C->Put(K, FVector2D(X, Yy), Yaw, R) : -1; if (g < 0) Note(TEXT("TWIN no room: ") + Y); return g; }; G1 = Gun(ECityThing::Gun, 300, 935, 90, Round::R556); G2 = Gun(ECityThing::Gun, -650, 935, 90, Round::R9mm); Hv = Gun(ECityThing::Heavy, -1759, 959, 135, Round::R762); for (int32 g : {G1, G2, Hv}) if (g >= 0) { C->Things[g].N = 0; C->Things[g].Mag = 0; } C->Known[int(Round::R762)] = true; }
+	if (On(8)) { C->Reward(ECityOrder::Lanes); C->Spare[int(ECityThing::Belt)] = 40; for (double& t : C->Tray) t = 0; for (Round R : {Round::R556, Round::R9mm, Round::R762}) C->Tray[int(R)] = 1200; FString Y; const auto Q = Ln.Path(FCityLine::Outlet(0), FCityLine::At(FVector2D(650, 600)), true); if (Ln.Can(Q, &Y)) Ln.Lay(Q, 1); else Note(TEXT("TWIN no belt: ") + Y); }
+	if (At > 60 && At < 80) C->Tray[int(Round::R762)] = 0; if (At > 8 && At < 80) for (Round R : {Round::R556, Round::R9mm, Round::R762}) if (At < 60 || R != Round::R762) C->Tray[int(R)] = FMath::Max(C->Tray[int(R)], 700.);
+	if (On(9)) Is(TEXT("a lift stands by the tub"), C->Hoists.Num() == 1); if (At > 14 && At < 18) Cam(FVector(520, 520, D + 170), FVector(240, 720, D + 40), 62); if (On(17)) { Is(TEXT("both lanes run"), n0 > 2 && n1 > 2); Snap(TEXT("t_lanes")); } if (At > 18 && At < 24) Cam(FVector(-1330, 1080, D + 330), FVector(-1620, 820, D + 120), 66);
+	if (On(54)) Is(TEXT("calibers keep apart"), Wrong == 0 && n0 + n1 > 10); if (On(55)) { auto Fed = [&](int32 g) { return g >= 0 && C->Things[g].N + C->Things[g].Mag > 40; }; Is(TEXT("both guns eat"), Fed(G1) && Fed(G2)); Note(FString::Printf(TEXT("TWIN old gun has %d"), Hv >= 0 ? C->Things[Hv].Mag : -1)); Is(TEXT("the lift feeds the old gun"), Hv >= 0 && C->Things[Hv].Mag > 40); }
+	if (At > 48 && At < 54) Cam(FVector(-1330, 1080, D + 330), FVector(-1620, 820, D + 120), 66); if (On(52)) Snap(TEXT("t_lift")); if (At > 55 && At < 62) Cam(FVector(-1150, 400, D + 260), FVector(-1480, 720, D + 60), 64); if (On(57)) Snap(TEXT("t_corner"));
+	// A left turn, which the art only has in a mirror. Then up with the whole ring: every round goes to the bins.
+	if (On(60)) { Ln.TakeRun(FCityLine::At(FVector2D(-450, 700))); int32 E = 0; for (auto& Q : Ln.C) E += Q.K == FLineCell::Edge; Is(TEXT("ring lifts out"), E == 0 && C->Spare[int(ECityThing::Edge)] == 86); FString Y; const auto Q = Ln.Path(FCityLine::At(FVector2D(650, 700)), FCityLine::At(FVector2D(-150, 700)), false); if (Ln.Can(Q, &Y, true)) Ln.Lay(Q, 2, true); else Note(TEXT("TWIN no lane: ") + Y); const auto Q2 = Ln.Path(FCityLine::At(FVector2D(-150, 700)), FCityLine::At(FVector2D(-450, 500)), true); if (Ln.Can(Q2, &Y, true)) Ln.Lay(Q2, 2, true); const auto Q3 = Ln.Path(FCityLine::At(FVector2D(-450, 500)), FCityLine::At(FVector2D(-650, 700)), false); if (Ln.Can(Q3, &Y, true)) Ln.Lay(Q3, 1, true); for (Round R : {Round::R556, Round::R9mm}) C->Tray[int(R)] = 900; for (int32 g : {G1, G2}) if (g >= 0) { C->Things[g].N = 0; C->Things[g].Mag = 0; } }
+	if (At > 62 && At < 80) Cam(FVector(-760, 330, D + 330), FVector(-330, 650, D + 20), 66); if (On(76)) { Snap(TEXT("t_bends")); Is(TEXT("two lanes round both bends"), Wrong == 0 && n0 > 0 && n1 > 0); Is(TEXT("no belt by the tub, no lift"), C->Hoists.Num() == 0); } if (On(80)) bCam = false;
 }
 void AWCCityMode::Fences(float Real)
 {
@@ -282,10 +299,10 @@ void AWCCityMode::Skipped(float Real)
 	static float At = 0; static int32 K = 0; static float T0 = 0; At += Real; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& O = C->Orders; if (P->HP < 60) P->HP = 100;
 	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("SPLICE %s %s | at %.0f s, goal '%s' big %d things %d"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, At, *Goal, Ship::bBig, C->Things.Num())); Snap(FString(TEXT("j_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); ++K; T0 = At; };
 	static int32 Seven = 0; if (!Seven) { FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Seven); } static double In0 = 0; static FVector2D P0; auto All = [&] { return C->InTray() + C->Sorted; };
-	if (Seven >= 7 && K == 0 && At > 6) { FString Why; Is(TEXT("starts on the big ship"), Ship::bBig && O.At == int32(ECityOrder::Mouth) && O.Full() && O.Pull(&Why)); }
+	if (Seven >= 7 && K == 0 && At > 6) { FString Why; Is(TEXT("starts on the big ship"), Ship::bBig && O.At == int32(Seven >= 8 ? ECityOrder::Lanes : ECityOrder::Mouth) && O.Full() && O.Pull(&Why)); }
 	if (K == 0 && At > 6) { FString Why; const bool b = O.At == int32(ECityOrder::ShipB) && O.Full() && C->bCorner && C->bRear && C->Line.EdgeKind == 2; Is(TEXT("starts with everything earned"), b && O.Pull(&Why)); }
 	if (K == 1 && (O.Flight == FCityOrders::Landed || At > T0 + 120)) Is(TEXT("the works answers"), O.Flight == FCityOrders::Landed); if (K == 2 && At > T0 + 3) { P->L = FVector(Ship::PadX + 160, 0, C->Body().DeckZ + 8); const FRotator R = (C->Frame().Out(FVector(Ship::PadX + 40, 0, C->Body().DeckZ + 50)) - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }
-	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), Seven >= 7 ? C->bMouth : C->WorksT >= 0); } if (Seven >= 7)
+	if (K == 2 && At > T0 + 5) { if (P->Prompt.Contains(TEXT("Open the delivery"))) { Key(EKeys::E, true); ++K; T0 = At; } else if (At > T0 + 12) Is(TEXT("open the box"), false); } if (K == 3 && At > T0 + 1) { Key(EKeys::E, false); Is(TEXT("open the box"), Seven >= 8 ? C->Line.bTwin : Seven >= 7 ? C->bMouth : C->WorksT >= 0); } if (Seven >= 7)
 	{
 		auto Cam = [&](const FVector& E, const FVector& L, float Fov) { bCam = true; CineAt = C->Frame().Out(E); CineLook = (C->Frame().Out(L) - CineAt).Rotation(); CineFov = Fov; };
 		if (K == 4 && At > T0 + 1) { C->Drive.F.P = FVector2D(4200, 0); C->AddStake({FVector2D(9000, 0), 0}); C->bGo = true; for (double& t : C->Tray) t = 0; In0 = All(); P0 = C->Frame().P; ++K; T0 = At; } if (K == 5) Cam(FVector(3700, 1500, 620), FVector(1700, 0, 200), 66);
@@ -332,6 +349,7 @@ void AWCCityMode::Corners(float Real)
 }
 void AWCCityMode::Clicks(float Real)
 {
+	static const bool bTwins = FParse::Param(FCommandLine::Get(), TEXT("wctwin")); if (bTwins) { Twins(Real); return; }
 	static const bool bFence = FParse::Param(FCommandLine::Get(), TEXT("wcfence")); if (bFence) { Fences(Real); return; }
 	static const bool bLanes = FParse::Param(FCommandLine::Get(), TEXT("wclane")); if (bLanes) { Lanes(Real); return; }
 	static const bool bSkip = FParse::Param(FCommandLine::Get(), TEXT("wcskip")); if (bSkip) { Skipped(Real); return; }

@@ -83,3 +83,9 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 ## Ladders instead of stairs
 - Three folding ladders (BW_Ladder_Top, _Mid, _Low; Art/Blender/bw_kit_j.py): stern at Y +446, and amidships on both sides at X 0. [E] at the top or at the foot drops one and climbs it; [W]/[S] turn round, [Space] lets go. Nobody on it, it folds up out of reach. The bars across each gap swing with it.
 - Zombies can no longer walk aboard at the stern. They climb the hull sides. The middle guns under the rim on the long hull moved to X 190 to clear the side ladders.
+
+## Second lane (milestone 8)
+- Order SECOND LANE, after BIGGER MOUTH: 3,000 5.56, 2,500 slug, 2,000 7.62. Every edge belt, laid or loose, becomes two lanes (BW2_Edge2). Calibers that a gun on the rail is asking for take turns between the lanes and stay in them; a third shares. Room per gun is unchanged, the ceiling doubles to 108 handfuls.
+- Left bends use the right-bend art through a mirrored component. Each lane has its own true length round a bend.
+- Bucket lifts (BW2_Lift) appear by themselves between a corner tub's old gun and the nearest edge belt, within 4.6 m, and feed it 7.62. No belt near, no lift.
+- Checks: -wctwin (9), -wcfrom=8 -wcskip (6). Skip-ahead start: -wcfrom=8.
