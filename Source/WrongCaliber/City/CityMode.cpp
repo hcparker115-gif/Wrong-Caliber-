@@ -235,6 +235,42 @@ void AWCCityMode::Freight(float Real)
 	}
 	if (At > 91.5f && At < 230) { if (C->Hold == ECityHold::Corner) V0 = 1; if (C->Fuel < 5000) C->GiveFuel(10000); if (C->Hold == ECityHold::LastBite) C->bBiteOk = true; } if (On(215)) Is(TEXT("drives it without a scratch"), V0 == 0 && FVector2D::Distance(F.P, K5) < 400);
 }
+void AWCCityMode::Fences(float Real)
+{
+	// Walk, run at an angle and jump at every half metre of the railing, on the first hull, with the tubs on, and on the long one. Nobody may get off except by the stairs or the pad.
+	static float At = 0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; const float D = C->Body().DeckZ; const FCityFrame& F = C->Frame();
+	auto Go = [&](const FVector2D& From, float Yaw, bool bJump, int32 n = 110) { P->Where = ECityWhere::Aboard; P->L = FVector(From, D + C->Line.Top(From)); P->bAir = false; P->VZ = 0; P->Look(F.Yaw + Yaw, 0); if (bJump) { P->VZ = 440; P->bAir = true; } for (int32 i = 0; i < n && P->Where == ECityWhere::Aboard; ++i) P->Walk(1.f / 60); };
+	auto Round1 = [&](const TCHAR* N)
+	{
+		int32 Out = 0, Low = 0, In = 0, Tries = 0; FString Bad; const float Hl = Ship::HalfL, Hw = Ship::HalfW;
+		auto Try = [&](const FVector2D& S, float Yaw) { for (float a : {0.f, -48.f, 48.f}) for (bool j : {false, true}) { bool bIn = false; for (auto& T : C->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({S, FVector2D(29, 29), T.Yaw}, C->Foot(T))) bIn = true; if (bIn || C->Post(S, 0)) continue; ++Tries; Go(S, Yaw + a, j); const bool bPad = Ship::OnPad(FVector2D(P->L), 60) || C->OnStair(P->L, 90); const bool bOff = P->Where != ECityWhere::Aboard && !bPad && !(Yaw == 180 && (S.Y > -520 && S.Y < 640)); FVector2D Tb; const bool bT = C->bCorner && P->Where == ECityWhere::Aboard && AWCCity::Tub(FVector2D(P->L), &Tb) && FVector2D::Distance(FVector2D(P->L), Tb) < 175; Out += bOff; Low += P->Where == ECityWhere::Aboard && !bPad && P->L.Z < D - 5; In += bT; if ((bOff || bT) && Bad.Len() < 160) Bad += FString::Printf(TEXT("(%.0f,%.0f y%.0f j%d) "), S.X, S.Y, Yaw + a, j); } };
+		P->Ghost.Add(EKeys::W); for (float x = -Hl + 60; x < Hl - 50; x += 50) { Try(FVector2D(x, Hw - 120), 90); Try(FVector2D(x, 120 - Hw), -90); } for (float y = -Hw + 60; y < Hw - 50; y += 50) { Try(FVector2D(Hl - 120, y), 0); Try(FVector2D(120 - Hl, y), 180); }
+		Go(FVector2D(130 - Hl, Ship::StairY), 180, false, 400); const bool bStairs = P->Where == ECityWhere::Ground; const FVector2D Foot(P->P); P->Look(F.Yaw, 0); for (int32 i = 0; i < 400; ++i) P->Walk(1.f / 60); const bool bBack = P->Where == ECityWhere::Aboard && P->L.X > -Hl; Go(FVector2D(130 - Hl, 0), 180, false, 25); const bool bGuard = P->L.X > 100 - Hl; Go(FVector2D(40 - Hl, 0), 180, false, 15); const bool bPad = bGuard && Ship::OnPad(FVector2D(P->L)) && P->L.Z > D; P->Ghost.Remove(EKeys::W);
+		P->L = FVector(0, Hw - 200, D); P->Where = ECityWhere::Aboard; P->Look(F.Yaw + 60, -8);
+		Note(FString::Printf(TEXT("FENCE %s %s | %d tries, over the side %d, through the floor %d, inside a tub %d %s"), Tries > 300 && !Out && !Low && !In ? TEXT("ok  ") : TEXT("FAIL"), N, Tries, Out, Low, In, *Bad)); Note(FString::Printf(TEXT("FENCE %s %s ways off | stairs %d back %d pad %d"), bStairs && bBack && bPad ? TEXT("ok  ") : TEXT("FAIL"), N, bStairs, bBack, bPad));
+	};
+	if (On(4)) Round1(TEXT("first hull")); if (On(5)) Snap(TEXT("f_gap")); if (On(6)) { C->Reward(ECityOrder::FullCircle); C->Reward(ECityOrder::Business); C->Reward(ECityOrder::Corner); } if (On(8)) Round1(TEXT("with tubs")); if (On(10)) C->Splice(); if (On(13)) Round1(TEXT("long hull")); if (On(14)) Snap(TEXT("f_gap2"));
+	if (At > 14.5f && At < 18) { bCam = true; CineAt = F.Out(FVector(700, 1700, D + 420)); CineLook = (F.Out(FVector(0, 900, D)) - CineAt).Rotation(); CineFov = 65; } if (On(16)) Snap(TEXT("f_side")); if (On(18)) bCam = false;
+	// Landing on something keeps you on it.
+	if (On(18.5f)) { int32 Sunk = 0, Tops = 0; for (auto& T : C->Things) if (!T.Is(ECityThing::Pad)) { const float Hi = kCityThings[int(T.Kind)].High; ++Tops; P->Where = ECityWhere::Aboard; P->L = FVector(T.P, D + Hi + 30); P->bAir = true; P->VZ = 0; for (int32 i = 0; i < 60; ++i) P->Walk(1.f / 60); Sunk += P->L.Z < D + Hi - 5; } P->L = FVector(0, Ship::HalfW - 200, D); Note(FString::Printf(TEXT("FENCE %s tops hold | %d tried %d sunk"), Tops && !Sunk ? TEXT("ok  ") : TEXT("FAIL"), Tops, Sunk)); }
+}
+void AWCCityMode::Lanes(float Real)
+{
+	// The edge lane belongs to whoever owns the deck: take up a metre, take up the lot, lay it somewhere else, and the guns follow it.
+	static float At = 0; static int32 N0 = 0, S0 = 0; static double B0 = 0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; auto& Ln = C->Line; const float D = C->Body().DeckZ; const FCityFrame& F = C->Frame(); auto Edges = [&] { int32 n = 0; for (auto& Q : Ln.C) n += Q.K == FLineCell::Edge; return n; }; int32& Sp = C->Spare[int(ECityThing::Edge)];
+	auto Is = [&](const TCHAR* N, bool bOk) { Note(FString::Printf(TEXT("LANE %s %s | edge %d spare %d belts %d big %d prompt '%s'"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, Edges(), Sp, Ln.Belts(), Ship::bBig, *P->Prompt)); Snap(FString(TEXT("e_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); }; auto Tap = [&](const FKey& K, float a) { if (On(a)) Key(K, true); if (On(a + .2f)) Key(K, false); };
+	auto See = [&](float X, float Y, float Z) { const FRotator R = (F.Out(FVector(X, Y, Z)) - P->Camera->GetComponentLocation()).Rotation(); P->Look(float(R.Yaw), float(R.Pitch)); }; auto Pick = [&](ECityThing K) { P->ListKit(); for (int32 i = 0; i < P->Kit.Num(); ++i) if (P->Kit[i].Kind == K) P->Slot = i; };
+	static bool bBig0 = false; if (On(3)) Ln.SetEdge(2); if (On(4)) bBig0 = Ship::bBig; const float Ry = Ship::RingY; if (On(4)) { P->L = FVector(0, Ry - 170, D); N0 = Edges(); S0 = Sp; } Tap(EKeys::B, 4.3f); if (On(5)) Pick(ECityThing::Belt); if (At > 4.5f && At < 8) See(50, Ry, D + 44); if (On(5.8f)) Snap(TEXT("e_before")); Tap(EKeys::X, 6); if (On(7)) Is(TEXT("X takes up one metre"), Edges() == N0 - 1 && Sp == S0 + 1);
+	if (At > 8 && At < 10) See(250, Ry, D + 44); if (On(8.6f)) Key(EKeys::LeftShift, true); Tap(EKeys::X, 8.8f); if (On(9.2f)) Key(EKeys::LeftShift, false); if (On(9.8f)) Is(TEXT("shift X takes up the whole lane"), Edges() == 0 && Sp == S0 + N0);
+	// A gun on the rail, a lane of its own three metres long with a bend to the left in it, and a plain belt to fill it.
+	if (On(10)) { const Round R = Round(C->Caliber); FString Why; const float X = Ship::DepotX - 300; const int32 g = C->CanPut(ECityThing::Gun, FVector2D(X, Ship::HalfW - 65), 90, -1, &Why) ? C->Put(ECityThing::Gun, FVector2D(X, Ship::HalfW - 65), 90, R) : -1; if (g < 0) Note(Why); else { C->Things[g].N = 0; C->Things[g].Mag = 0; } C->Spare[int(ECityThing::Belt)] = 40; for (double& t : C->Tray) t = 0; C->Tray[int(R)] = 1500; const auto Q = Ln.Path(FCityLine::Outlet(0), FCityLine::At(FVector2D(50 + Ship::Sx, Ry - 100)), false); if (Ln.Can(Q, &Why)) Ln.Lay(Q, 1); else Note(Why); }
+	if (On(10.5f)) { P->L = FVector(Ship::DepotX - 100, Ry - 190, D); Pick(ECityThing::Edge); } if (At > 10.6f && At < 12) See(50 + Ship::Sx, Ry, D); if (On(11.6f)) Key(EKeys::LeftMouseButton, true); if (On(11.6f)) P->GhostTap.Add(EKeys::LeftMouseButton); if (At > 11.6f && At < 13.4f) P->Ghost.Add(EKeys::LeftMouseButton); if (At > 12 && At < 13.6f) See(Ship::DepotX - 330, Ry, D); if (On(13)) Is(TEXT("drag edge belt"), P->DragFrom >= 0 && P->bPutOk); if (On(13.4f)) { P->Ghost.Remove(EKeys::LeftMouseButton); Key(EKeys::LeftMouseButton, false); } if (On(14.5f)) Is(TEXT("edge belt laid by hand"), Edges() >= 4);
+	if (On(15)) { FString Why; const int32 a = FCityLine::At(FVector2D(Ship::DepotX - 330, Ry)); int32 e = -1; for (int32 i = 0; i < FCityLine::Cells; ++i) if (Ln.C[i].K == FLineCell::Edge && !Ln.Is(FCityLine::Next(i, Ln.C[i].Out))) e = i; N0 = Edges(); const auto Q = Ln.Path(e, FCityLine::At(FCityLine::Mid(e) + FVector2D(0, 100)), true); const bool b = e >= 0 && Ln.Can(Q, &Why, true); if (b) Ln.Lay(Q, 1, true); else Note(Why); const auto Q2 = b ? Ln.Path(Q.Last(), FCityLine::At(FCityLine::Mid(Q.Last()) - FVector2D(200, 0)), false) : Q; if (b && Ln.Can(Q2, &Why, true)) Ln.Lay(Q2, 2, true); (void)a; }
+	if (On(15.5f)) { Is(TEXT("bends both ways"), Edges() == N0 + 3); P->SetBuild(false); } if (At > 15.6f && At < 26) { bCam = true; CineAt = F.Out(FVector(Ship::DepotX - 900, Ry - 750, D + 620)); CineLook = (F.Out(FVector(Ship::DepotX - 250, Ry + 60, D)) - CineAt).Rotation(); CineFov = 62; }
+	if (On(38)) { bool bFed = false; for (auto& T : C->Things) if (T.Is(ECityThing::Gun) && Ln.EdgeNear(T.P) >= 0) bFed |= T.Mag + T.N > 40; Is(TEXT("gun feeds from the moved lane"), bFed); bCam = false; }
+	// Growing the ship keeps a home-made lane as it was, on its own side of the cut.
+	if (On(39)) { N0 = Edges(); C->Splice(); } if (On(41)) { int32 Loose = 0; for (int32 i = 0; i < FCityLine::Cells; ++i) if (Ln.C[i].K == FLineCell::Edge && !Ln.Is(FCityLine::Next(i, Ln.C[i].Out))) ++Loose; Is(TEXT("home made lane survives the splice"), Ship::bBig && Edges() >= N0 && Loose == 1); } if (On(41.5f)) { const int32 s = Sp; int32 i = 0; for (; i < FCityLine::Cells && Ln.C[i].K != FLineCell::Edge; ++i) {} N0 = Edges(); const int32 n = Ln.TakeRun(i); Is(TEXT("nothing is lost taking it up"), n == N0 && Sp == s + n && Edges() == 0); }
+}
 void AWCCityMode::Skipped(float Real)
 {
 	// The skip-ahead start, played the way a person would: lever, wait, open the box, wait.
@@ -291,6 +327,8 @@ void AWCCityMode::Corners(float Real)
 }
 void AWCCityMode::Clicks(float Real)
 {
+	static const bool bFence = FParse::Param(FCommandLine::Get(), TEXT("wcfence")); if (bFence) { Fences(Real); return; }
+	static const bool bLanes = FParse::Param(FCommandLine::Get(), TEXT("wclane")); if (bLanes) { Lanes(Real); return; }
 	static const bool bSkip = FParse::Param(FCommandLine::Get(), TEXT("wcskip")); if (bSkip) { Skipped(Real); return; }
 	static const bool bSpl = FParse::Param(FCommandLine::Get(), TEXT("wcsplice")); if (bSpl) { Spliced(Real); return; }
 	static const bool bCorners = FParse::Param(FCommandLine::Get(), TEXT("wccorner")); if (bCorners) { Corners(Real); return; }

@@ -12,7 +12,7 @@
 using namespace wc;
 
 const FCityThingDef kCityThings[int(ECityThing::Count)] = {{TEXT("Turret"), {42, 42}, 190}, {TEXT("Ammo hopper"), {98, 98}, 130}, {TEXT("Armour panel"), {17, 150}, 145}, {TEXT("Water-cooled gun"), {62, 62}, 120},
-	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}, {TEXT("Sale skip"), {72, 62}, 84}, {TEXT("Loading dock"), {150, 60}, 108}, {TEXT("Belt"), {48, 44}, 50}, {TEXT("Caliber picker"), {50, 50}, 130}};
+	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}, {TEXT("Sale skip"), {72, 62}, 84}, {TEXT("Loading dock"), {150, 60}, 108}, {TEXT("Belt"), {48, 44}, 50}, {TEXT("Caliber picker"), {50, 50}, 130}, {TEXT("Edge belt"), {48, 44}, 50}};
 static const TCHAR* Txt(ECityTrigger T) { static const TCHAR* N[] = {TEXT("Direct trigger"), TEXT("Line-up trigger"), TEXT("Two-beat trigger")}; return N[int(T)]; }
 static const TCHAR* Txt(ECityOddity T) { static const TCHAR* N[] = {TEXT("Plain muzzle"), TEXT("Arc coil"), TEXT("Long glass")}; return N[int(T)]; }
 // Centreline of the starboard intake tread, from the art. Port is its mirror.
@@ -41,9 +41,23 @@ double AWCCity::SortRate() const { return (bMouth ? 105 : 70) * FMath::Pow(1.55,
 const TCHAR* AWCCity::TriggerName(ECityTrigger T) const { return Txt(T); }
 const TCHAR* AWCCity::OddityName(ECityOddity T) const { return Txt(T); }
 
+// ---------------------------------------------------------------- what the railing stops
+bool AWCCity::OpenEdge(const FVector2D& Q) const { return Q.X < 0 && (FMath::Abs(Q.Y) < Ship::PadHalfY - 24 || FMath::Abs(Q.Y - Ship::StairY) < StairHalf() - 14); }
+bool AWCCity::Fenced(const FVector2D& From, const FVector2D& To) const
+{
+	// The way over the side is by the stairs or the pad. Nobody is stopped from coming back in.
+	const double Hx = Ship::HalfL - 34, Hy = Ship::HalfW - 40; const FVector2D A = From.GetAbs(), B = To.GetAbs(); if (A.X > Ship::HalfL + 2 || A.Y > Ship::HalfW + 2) return false;
+	if (B.Y > Hy && B.Y > A.Y + 1e-4) return true; if (B.X > Hx && !OpenEdge(To)) return B.X > A.X + 1e-4 || OpenEdge(From); return false;
+}
+bool AWCCity::Post(const FVector2D& Q, float Up) const
+{
+	// Corner tubs, and the guard round the hatch.
+	if (bCorner && Up < 205) { FVector2D At; if (Tub(Q, &At) && FVector2D::Distance(Q, At) < 184) return true; }
+	const FVector2D D = Q - FVector2D(Ship::HatchX, 0); return Up < 108 && FMath::Abs(D.X) < 100 && FMath::Abs(D.Y) < 96 && (FMath::Abs(D.Y) > 44 || D.X < -44);
+}
 void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Cal)
 {
-	Ship::Fit(false); FCityOrders::DockX = -740; FCityOrders::BoardX = -930; Field = InField; Mobs = InMobs; Fx = InFx; Blocks = InBlocks; Caliber = Cal; HouseHP = HouseMax(); Known[0] = Known[1] = Known[2] = Known[7] = true;
+	Line.bOwn = false; Ship::Fit(false); FCityOrders::DockX = -740; FCityOrders::BoardX = -930; Field = InField; Mobs = InMobs; Fx = InFx; Blocks = InBlocks; Caliber = Cal; HouseHP = HouseMax(); Known[0] = Known[1] = Known[2] = Known[7] = true;
 	auto Node = [&](USceneComponent* P, const FVector& At) { USceneComponent* C = NewObject<USceneComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetupAttachment(P); C->SetRelativeLocation(At); C->RegisterComponent(); return C; };
 	auto Mesh = [&](const TCHAR* N, USceneComponent* P, const FVector& At, float Yaw = 0) { return WCA::AddMesh(this, P, N, FTransform(FRotator(0, Yaw, 0), At)); };
 	auto Box = [&](USceneComponent* P, const FVector& At, const FRotator& R, const FVector& S, const TCHAR* M) { return WCA::AddBox(this, P, At, R, S, M, true, false); };
@@ -51,6 +65,7 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 	for (auto* N : {TEXT("BW_Hull"), TEXT("BW_PadArm")}) if (WCA::Mesh(N)) Mesh(N, RootComponent, FVector::ZeroVector);
 	if (!WCA::Mesh(TEXT("BW_Hull"))) { Box(RootComponent, FVector(0, 0, 400), R0, FVector(2400, 1600, 40), TEXT("M_Metal")); Box(RootComponent, FVector(300, 0, 235), R0, FVector(1790, 610, 290), TEXT("M_Metal")); Box(RootComponent, FVector(-900, 0, 82), R0, FVector(600, 600, 20), TEXT("M_Metal")); for (float S : {-1.f, 1.f}) Box(RootComponent, FVector(-900, S * 312, 236), R0, FVector(600, 24, 290), TEXT("M_Metal")); }
 	Ship::RampRun = 260; if (WCA::Mesh(TEXT("BW_Rails_1"))) RailPart = Mesh(TEXT("BW_Rails_1"), RootComponent, FVector::ZeroVector);
+	Bars.Reset(); for (float S : {-1.f, 1.f}) for (float Z : {58.f, 104.f}) Bars.Add(Box(RootComponent, FVector(0, S * (Ship::HalfW - 10), DZ + Z), R0, FVector(124, 5, 5), TEXT("M_Hazard")));      // the gap amidships
 	const bool bNewIntake = WCA::Mesh(TEXT("BW_Intake_R")) != nullptr;
 	// Four bogies. The links and wheels are instances that really go round.
 	for (float X : {-Ship::BogieX, Ship::BogieX}) for (float Y : {-Ship::BogieY, Ship::BogieY}) if (WCA::Mesh(TEXT("BW_Bogie"))) WCA::AddMesh(this, RootComponent, TEXT("BW_Bogie"), FTransform(FVector(X, Y, 0))); else Box(RootComponent, FVector(X, Y, 150), R0, FVector(420, 60, 120), TEXT("M_Metal"));
@@ -405,7 +420,7 @@ void AWCCity::Feed(float Dt)
 		const bool bGun = H.Is(ECityThing::Gun), bHeavy = H.Is(ECityThing::Heavy); if (!bGun && !bHeavy) continue; if (bGun ? H.N >= kTurretDefs[int(H.R)].magazine * 2 : H.Mag >= 300) continue; const int32 e = Line.EdgeNear(H.P); if (e < 0) continue;
 		if (const float n = Line.Tap(e, bGun ? H.R : Round::R762); n > 0) { if (bGun) H.N += n; else H.Mag += int32(n); Sorted += n; Xp += n * kRoundDefs[int(bGun ? H.R : Round::R762)].xp * .1; Fx->Play(TEXT("Round_Bin"), 8, Frame().Out(FVector(H.P, Body().DeckZ + 60)), .12f, .1f, 1200); }
 	}
-	if (const int32 Key = Version * 1000 + Line.Version; Key != FeedKey) { FeedKey = Key; TArray<FTransform> F; for (auto& T : Things) if (T.Is(ECityThing::Gun) || T.Is(ECityThing::Heavy)) { FVector2D At; float Yw = 0; if (Line.EdgeNear(T.P, &At, &Yw) >= 0) F.Add(FTransform(FRotator(0, Yw, 0), FVector(At, Body().DeckZ))); } for (auto& B : {FeedSet, FeedGlass}) { B->ClearInstances(); if (F.Num()) B->AddInstances(F, false, false, false); } }
+	if (const int32 Key = Version * 1000 + Line.Version; Key != FeedKey) { FeedKey = Key; TArray<FTransform> F; for (auto& T : Things) if (T.Is(ECityThing::Gun) || T.Is(ECityThing::Heavy)) { FVector2D At; float Yw = 0; if (Line.EdgeNear(T.P, &At, &Yw) >= 0 && FVector2D::Distance(At, T.P) > 110) F.Add(FTransform(FRotator(0, Yw, 0), FVector(At, Body().DeckZ))); } for (auto& B : {FeedSet, FeedGlass}) { B->ClearInstances(); if (F.Num()) B->AddInstances(F, false, false, false); } }
 }
 
 // ---------------------------------------------------------------- what the courier brings
@@ -499,6 +514,7 @@ void AWCCity::Splice()
 	for (auto* N : {TEXT("BW2_Hull"), TEXT("BW2_BlankingPlate")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); RailPart = WCA::AddMesh(this, RootComponent, TEXT("BW2_Rails"), FTransform::Identity);
 	for (float X : {-Ship::BogieX, 0.f, Ship::BogieX}) for (float Y : {-Ship::BogieY, Ship::BogieY}) WCA::AddMesh(this, RootComponent, TEXT("BW_Bogie"), FTransform(FVector(X, Y, 0)));
 	auto More = [&](UInstancedStaticMeshComponent* I, TArray<FTransform>& T, int32 n) { TArray<FTransform> A; A.Init(FTransform::Identity, n); T.Append(A); I->AddInstances(A, false, false, false); }; More(LinkSet, LinkT, 2 * Ship::Links); More(BigSet, BigT, 4); More(SmallSet, SmallT, 4); bTread = false;
+	for (auto& B : Bars) if (B) { const FVector A = B->GetRelativeLocation(); B->SetRelativeLocation(FVector(0, FMath::Sign(A.Y) * (Ship::HalfW - 10), A.Z)); }
 	for (auto& D : Downs) D.P = Ship::Moved(D.P); AddDown(0, -1000); AddDown(0, 1000);
 	for (auto& B : Fixed) B.C = Ship::Moved(B.C); for (auto& L : TrunkLine) for (FVector& Q : L) Q.X += Ship::Long;
 	for (int32 k = 0; k < BinSets.Num(); ++k) { for (int32 i = 0; i < 220; ++i) BinSets[k]->UpdateInstanceTransform(i, GNo, false, false, true); BinShown[k] = 0; } Flights.Reset(); FeedKey = -1; HeapIn = 0; WayFrom = FVector2D(1e9, 0);
@@ -701,7 +717,7 @@ void AWCCity::BuildShop()
 	static const double GC[] = {240, 200, 280, 700, 1900}; static const int32 GXp[] = {0, 0, 0, 1500, 9000}; static const TCHAR* GN[] = {TEXT("Long, steady, one at a time"), TEXT("Quick and quiet, short reach"), TEXT("Goes through three of them"), TEXT("A machine gun with nobody behind it"), TEXT("Through people and their plans")};
 	for (int32 r = 0; r < 5; ++r) Item(1, WCA::RoundName(Round(r)).ToString() + TEXT(" turret"), GN[r], GC[r], GXp[r], [this, r] { return Known[r]; }, [this, r] { ++SpareGun[r]; });
 	Lvl(1, 2, 4, 380, 1.8, 2000, TEXT("Turret works"), TEXT("Every turret hits harder and fires faster"));
-	Item(2, TEXT("Armour panel"), TEXT("Three metres. Put it at any angle"), 60, 0, Yes, [this] { ++Spare[int(ECityThing::Panel)]; }); Item(2, TEXT("Ammo hopper"), TEXT("Feeds matching guns within six and a half metres"), 110, 0, Yes, [this] { ++Spare[int(ECityThing::Hopper)]; }); Item(2, TEXT("Belt, ten metres"), TEXT("Drag it where the rounds should go"), 45, 0, Yes, [this] { Spare[int(ECityThing::Belt)] += 10; });
+	Item(2, TEXT("Armour panel"), TEXT("Three metres. Put it at any angle"), 60, 0, Yes, [this] { ++Spare[int(ECityThing::Panel)]; }); Item(2, TEXT("Ammo hopper"), TEXT("Feeds matching guns within six and a half metres"), 110, 0, Yes, [this] { ++Spare[int(ECityThing::Hopper)]; }); Item(2, TEXT("Belt, ten metres"), TEXT("Drag it where the rounds should go"), 45, 0, Yes, [this] { Spare[int(ECityThing::Belt)] += 10; }); Item(2, TEXT("Edge belt, ten metres"), TEXT("Guns within three metres feed themselves from it"), 90, 0, [this] { return Line.EdgeKind > 0; }, [this] { Spare[int(ECityThing::Edge)] += 10; });
 	Item(2, TEXT("Caliber picker"), TEXT("Stands over a belt and takes one kind out of the mix"), 150, 0, Yes, [this] { ++Spare[int(ECityThing::Picker)]; }); Item(2, TEXT("Sale skip"), TEXT("Where a belt can end. What lands in it is counted and sold"), 90, 0, Yes, [this] { ++Spare[int(ECityThing::Skip)]; });
 	Lvl(0, 6, 3, 420, 1.9, 2200, TEXT("Picker heads"), TEXT("Twice the hands on every picker")); Lvl(2, 4, 3, 300, 2.2, 1600, TEXT("Your own gun"), TEXT("The next one up in your caliber"));
 	auto Has = [this](int32 k) { return [this, k] { return (Found >> k & 1) != 0; }; };

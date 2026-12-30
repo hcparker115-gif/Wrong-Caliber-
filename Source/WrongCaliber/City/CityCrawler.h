@@ -42,7 +42,7 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Belt, Picker, Count };      // the last two live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
 extern const FCityThingDef kCityThings[int(ECityThing::Count)];
@@ -83,7 +83,8 @@ public:
 	int32 Beacons() const { int32 n = 0; for (int32 i = Drive.Leg; i < Route.Num(); ++i) n += !Route[i].bAuto; return n; }
 	// ---- the corners, and the guns that hang under the rim and look down
 	struct FDown { FVector2D P; float Yaw = 0, Aim = 0, Tilt = 0, Cool = 0, Think = 0; int32 Mag = 0, Target = -1, Kills = 0; USceneComponent* Yoke = nullptr; USceneComponent* Gun = nullptr; }; TArray<FDown> Downs; bool bCorner = false; int32 Manned = -1;
-	static bool Tub(const FVector2D& P, FVector2D* At = nullptr, float* Yaw = nullptr) { const FVector2D C(FMath::Sign(P.X) * (Ship::HalfL - 41), FMath::Sign(P.Y) * (Ship::HalfW - 41)); if (FVector2D::Distance(P, C) > 230) return false; if (At) *At = C; if (Yaw) *Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(FMath::Sign(P.Y), FMath::Sign(P.X)))); return true; }
+	static bool Tub(const FVector2D& P, FVector2D* At = nullptr, float* Yaw = nullptr) { const FVector2D C((P.X < 0 ? -1 : 1) * (Ship::HalfL - 41), (P.Y < 0 ? -1 : 1) * (Ship::HalfW - 41)); if (FVector2D::Distance(P, C) > 230) return false; if (At) *At = C; if (Yaw) *Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(FMath::Sign(P.Y), FMath::Sign(P.X)))); return true; }
+	bool OpenEdge(const FVector2D& Q) const; bool Fenced(const FVector2D& From, const FVector2D& To) const; bool Post(const FVector2D& Q, float Up) const; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bars;
 	float Lift(const FCityThing& T) const { return bCorner && T.Is(ECityThing::Heavy) && FMath::Abs(T.P.X) > Ship::HalfL - 50 && FMath::Abs(T.P.Y) > Ship::HalfW - 50 ? 116.f : 0.f; }
 
 	// ---- marked rounds: wrong stamp, faintly warm. Each one read at the bench gives a bearing from where the ship stood

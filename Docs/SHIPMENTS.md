@@ -75,3 +75,7 @@ Bigger mouth: 2,000 5.56, 2,000 9mm, 1,500 7.62, after Hull 02. Third scoop on t
 
 ## Stutters (2026-12-29)
 The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not from the game. The full packaged tour without them never went over 64 ms after start-up while sharing the card with another copy. Judge frame times only from runs without -wcpics.
+
+## The edge lane is yours, and the railing is real (milestone 7)
+- Edge belt is its own kit item. [X] lifts a metre, [Shift + X] the whole run, and it can be laid anywhere on deck, bends both ways. A gun on the outer walk feeds from any edge belt straight in line within about three metres. Ten more metres cost $90. Once it has been touched, rewards hand over loose pieces instead of relaying the ring, and the splice stretches whatever is there.
+- The railing, stair handrails, hatch guard and corner tubs now stop the player; the ways off are the stairs, the pad and the garage. The gap amidships has a barrier. Tops of things hold you up. Checks: -wclane (8), -wcfence (7).

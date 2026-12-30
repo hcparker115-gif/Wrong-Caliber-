@@ -365,13 +365,13 @@ struct FDials
 			if (I < 10) Box(X+9,Y+6,22,19,Active ? Black : Metal);
 			if (I < 10) Print(FString::FromInt((I+1)%10),X+20,Y+15,11,Active ? Amber : Cream,21,.5f);
 			Box(X+37,Y+13,18,4,Active ? Black : Tint);
-			Print(Part.Kind == ECityThing::Belt ? FString::Printf(TEXT("%d m"),Part.N) : FString::Printf(TEXT("x %d"),Part.N),
+			Print(Part.Kind == ECityThing::Belt || Part.Kind == ECityThing::Edge ? FString::Printf(TEXT("%d m"),Part.N) : FString::Printf(TEXT("x %d"),Part.N),
 				X+W-11,Y+15,13,Active ? Black : Mint,W-71,1);
 			Print(Part.R == Round::Count ? FString(kCityThings[int32(Part.Kind)].Name) : Cache.Names[int32(Part.R)],
 				X+9,Y+39,13,Active ? Black : Cream,W-18);
 		}
-		const TCHAR* Keys = Chosen == ECityThing::Belt ?
-			TEXT("[1-9, 0] Choose     [Left mouse] Hold and drag     [R] Flip bend     [X] Take up     [Wheel] Turn     [B] Done") :
+		const TCHAR* Keys = Chosen == ECityThing::Belt || Chosen == ECityThing::Edge ?
+			TEXT("[1-9, 0] Choose     [Left mouse] Hold and drag     [R] Flip bend     [X] Take up     [Shift + X] Whole run     [Wheel] Turn     [B] Done") :
 			Chosen == ECityThing::Picker ?
 			TEXT("[1-9, 0] Choose     [Wheel] Drop side     [Left mouse] Place     [X] Take up     [B] Done") :
 			TEXT("[1-9, 0] Choose     [Wheel] Turn     [Left mouse] Place     [Shift] Finer steps     [B] Done");

@@ -16,7 +16,7 @@ struct FLineCell
 struct FCityLine
 {
 	static constexpr int32 NX = 36, NY = 19, Cells = NX * NY; static constexpr float Gap = 25, Speed = 100, Lot = 20, Tread = 44;
-	FLineCell C[Cells]; int32 Version = 0; int32 EdgeKind = 0;                    // 0 none, 1 starboard lane, 2 all the way round
+	FLineCell C[Cells]; int32 Version = 0; int32 EdgeKind = 0; bool bOwn = false;                    // 0 none, 1 starboard lane, 2 all the way round
 	void Setup(AWCCity* InCity); void Advance(float Dt); void Draw(FWCInstPool* Pools, const FTransform& World, float Dt);
 
 	static int32 At(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X + 1800) / 100), y = FMath::FloorToInt32((P.Y + 950) / 100); return x < 0 || y < 0 || x >= NX || y >= NY ? -1 : y * NX + x; }
@@ -27,7 +27,7 @@ struct FCityLine
 	bool Is(int32 i) const { return i >= 0 && i < Cells && C[i].K != FLineCell::None; } float Top(const FVector2D& P) const { const int32 i = At(P); return Is(i) ? Tread + 3 : 0; }
 
 	// ---- laying. A path runs one way, then the other; where it meets a belt it joins it.
-	TArray<int32> Path(int32 From, int32 To, bool bYFirst) const; bool Can(const TArray<int32>& P, FString* Why = nullptr) const; int32 Cost(const TArray<int32>& P) const; void Lay(const TArray<int32>& P, int32 Single); bool Take(int32 i, bool* bPicker = nullptr);
+	TArray<int32> Path(int32 From, int32 To, bool bYFirst) const; bool Can(const TArray<int32>& P, FString* Why = nullptr, bool bEdge = false) const; int32 Cost(const TArray<int32>& P) const; void Lay(const TArray<int32>& P, int32 Single, bool bEdge = false); int32 TakeRun(int32 i); bool Take(int32 i, bool* bPicker = nullptr);
 	bool OnThing(int32 i) const; bool Live() const { for (int32 k = 0; k < 2; ++k) if (const int32 i = Outlet(k); Is(i) && C[i].K == FLineCell::Belt && !C[i].bStuck) return true; return false; }
 	bool CanPick(int32 i, FString* Why = nullptr) const; void PutPicker(int32 i, wc::Round R, int32 Side); void SetEdge(int32 Kind); void Join(); void Splice();
 	void Ghost(const TArray<int32>& P, int32 Single, bool bOk, UMaterialInstanceDynamic* M); void NoGhost();

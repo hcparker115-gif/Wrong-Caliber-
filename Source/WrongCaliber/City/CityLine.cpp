@@ -37,25 +37,26 @@ TArray<int32> FCityLine::Path(int32 From, int32 To, bool bYFirst) const
 }
 int32 FCityLine::Cost(const TArray<int32>& P) const { int32 n = 0; for (int32 i : P) n += !Is(i); return n; }
 bool FCityLine::OnThing(int32 i) const { if (i < 0 || Is(i)) return false; for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({Mid(i), FVector2D(47, 43), 0, 60}, City->Foot(T, -4))) return true; return false; }
-bool FCityLine::Can(const TArray<int32>& P, FString* Why) const
+bool FCityLine::Can(const TArray<int32>& P, FString* Why, bool bEdge) const
 {
 	auto No = [&](const TCHAR* S) { if (Why) *Why = S; return false; }; if (!P.Num()) return No(TEXT("Out of reach"));
 	for (int32 k = 0; k < P.Num(); ++k)
 	{
-		const int32 i = P[k]; if (Is(i)) { if (k > 0 && k < P.Num() - 1) return No(TEXT("There is a belt in the way")); if (k == 0 && P.Num() > 1 && C[i].K == FLineCell::Edge) return No(TEXT("The edge lane only gives to guns")); if (k == 0 && P.Num() > 1 && C[i].bPicker) return No(TEXT("There is a picker on that one")); continue; }
+		const int32 i = P[k]; if (Is(i)) { if (k > 0 && k < P.Num() - 1) return No(TEXT("There is a belt in the way")); if (k == 0 && P.Num() > 1 && !bEdge && C[i].K == FLineCell::Edge) return No(TEXT("The edge lane only gives to guns")); if (k == 0 && P.Num() > 1 && bEdge && C[i].K == FLineCell::Belt) return No(TEXT("Lead a plain belt into it instead")); if (k == 0 && P.Num() > 1 && C[i].bPicker) return No(TEXT("There is a picker on that one")); continue; }
 		const FVector2D M = Mid(i); const FCityBlock B{M, FVector2D(47, 43), 0, 60}; if (FMath::Abs(M.X) > Ship::HalfL - 50 || FMath::Abs(M.Y) > Ship::HalfW - 100) return No(TEXT("Over the edge"));
 		if (OnThing(i)) return No(P.Num() > 1 && k == P.Num() - 1 ? TEXT("Stop one square short: the belt tips in by itself") : TEXT("Something is standing there"));
 		for (auto& X : City->Fixed) if (CityOverlap(B, X)) return No(TEXT("The intakes run here")); if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(70, 70), 0})) return No(TEXT("Keep the garage hatch clear")); if (CityOverlap(B, {FVector2D(50 - Ship::HalfL, Ship::StairY), FVector2D(50, 80), 0})) return No(TEXT("Keep the stairs clear"));
 	}
-	if (Cost(P) > City->Spare[int(ECityThing::Belt)]) return No(TEXT("Not enough belt. Buy another ten metres  [Tab]")); if (P.Num() == 1 && Is(P[0])) return No(TEXT("Hold and drag to lead a belt away from here")); return true;
+	if (Cost(P) > City->Spare[int(bEdge ? ECityThing::Edge : ECityThing::Belt)]) return No(bEdge ? TEXT("Not enough edge belt. Take some up, or buy more  [Tab]") : TEXT("Not enough belt. Buy another ten metres  [Tab]")); if (P.Num() == 1 && Is(P[0])) return No(TEXT("Hold and drag to lead a belt away from here")); return true;
 }
-void FCityLine::Lay(const TArray<int32>& P, int32 Single)
+void FCityLine::Lay(const TArray<int32>& P, int32 Single, bool bEdge)
 {
+	const auto Kind = bEdge ? FLineCell::Edge : FLineCell::Belt; if (bEdge) bOwn = true;
 	auto Step = [&](int32 k) { const int32 a = P[k], b = P[k + 1], dx = b % NX - a % NX; return dx > 0 ? 0 : dx < 0 ? 2 : b > a ? 1 : 3; };
 	for (int32 k = 0; k < P.Num(); ++k)
 	{
-		const int32 i = P[k]; const int8 d = int8(P.Num() == 1 ? Single & 3 : k + 1 < P.Num() ? Step(k) : Step(k - 1)); if (Is(i)) { if (k == 0 && P.Num() > 1 && C[i].K == FLineCell::Belt) C[i].Out = d; continue; }
-		C[i] = FLineCell(); C[i].K = FLineCell::Belt; C[i].Out = C[i].In = d; --City->Spare[int(ECityThing::Belt)];
+		const int32 i = P[k]; const int8 d = int8(P.Num() == 1 ? Single & 3 : k + 1 < P.Num() ? Step(k) : Step(k - 1)); if (Is(i)) { if (k == 0 && P.Num() > 1 && C[i].K == Kind) C[i].Out = d; continue; }
+		C[i] = FLineCell(); C[i].K = Kind; C[i].Out = C[i].In = d; --City->Spare[int(bEdge ? ECityThing::Edge : ECityThing::Belt)];
 	}
 	Join();
 }
@@ -64,7 +65,14 @@ void FCityLine::Join()
 	// A square bends towards whatever feeds it from behind, or failing that from one side.
 	for (int32 i = 0; i < Cells; ++i)
 	{
-		FLineCell& Q = C[i]; if (Q.K != FLineCell::Belt) continue; int32 Best = -1; for (int32 k = 0; k < 2; ++k) if (i == Outlet(k)) Best = k ? 3 : 1;
+		FLineCell& Q = C[i];
+		if (Q.K == FLineCell::Edge)
+		{
+			// The edge lane follows itself. Plain belts only ever join it from the side.
+			int32 In = -1; for (int32 d = 0; d < 4 && In != Q.Out; ++d) { const int32 b = Next(i, d + 2 & 3); if (Is(b) && C[b].K == FLineCell::Edge && C[b].Out == d && d != (Q.Out + 2 & 3)) In = d; }
+			if (In < 0) In = Q.Out; if (Q.In != In) { Q.In = int8(In); for (auto& L : Q.Lots) L.S = FMath::Min(L.S, Q.Len()); } continue;
+		}
+		if (Q.K != FLineCell::Belt) continue; int32 Best = -1; for (int32 k = 0; k < 2; ++k) if (i == Outlet(k)) Best = k ? 3 : 1;
 		if (Best < 0) for (int32 d = 0; d < 4 && Best != Q.Out; ++d) { const int32 b = Next(i, d + 2 & 3); if (Is(b) && C[b].K == FLineCell::Belt && C[b].Out == d && d != (Q.Out + 2 & 3)) Best = d; }
 		if (Best < 0) for (int32 d = 0; d < 4; ++d) { const int32 b = Next(i, d + 2 & 3); if (Is(b) && C[b].bPicker && ((C[b].Out + (C[b].Side > 0 ? 1 : 3)) & 3) == d && d != (Q.Out + 2 & 3)) Best = d; }
 		if (Best < 0 || Best == (Q.Out + 2 & 3)) Best = Q.Out; if (Q.bPicker && Best != Q.Out) { Q.bPicker = false; ++City->Spare[int(ECityThing::Picker)]; } if (Q.In != Best) { Q.In = int8(Best); for (auto& L : Q.Lots) L.S = FMath::Min(L.S, Q.Len()); }
@@ -73,13 +81,24 @@ void FCityLine::Join()
 }
 bool FCityLine::Take(int32 i, bool* bPicker)
 {
-	if (!Is(i)) return false; FLineCell& Q = C[i]; if (bPicker) *bPicker = Q.bPicker; if (Q.bPicker) { Q.bPicker = false; ++City->Spare[int(ECityThing::Picker)]; Join(); return true; } if (Q.K != FLineCell::Belt) return false;
-	for (auto& L : Q.Lots) City->Stock(int(L.R), L.N); C[i] = FLineCell(); ++City->Spare[int(ECityThing::Belt)]; Join(); return true;
+	if (!Is(i)) return false; FLineCell& Q = C[i]; if (bPicker) *bPicker = Q.bPicker; if (Q.bPicker) { Q.bPicker = false; ++City->Spare[int(ECityThing::Picker)]; Join(); return true; } const bool bEdge = Q.K == FLineCell::Edge; if (bEdge) bOwn = true;
+	for (auto& L : Q.Lots) City->Stock(int(L.R), L.N); C[i] = FLineCell(); ++City->Spare[int(bEdge ? ECityThing::Edge : ECityThing::Belt)]; Join(); return true;
+}
+int32 FCityLine::TakeRun(int32 i)
+{
+	// Everything that runs on from this square, both ways, as long as it is the same sort of belt.
+	if (!Is(i)) return 0; const auto Kind = C[i].K; TArray<int32> Run = {i}; for (int32 k = 0; k < Run.Num(); ++k) for (int32 d = 0; d < 4; ++d) { const int32 a = Run[k], n = Next(a, d); if (Is(n) && C[n].K == Kind && (C[a].Out == d || C[n].Out == (d + 2 & 3))) Run.AddUnique(n); }
+	for (int32 c : Run) { if (C[c].bPicker) Take(c); Take(c); } return Run.Num();
 }
 bool FCityLine::CanPick(int32 i, FString* Why) const { auto No = [&](const TCHAR* S) { if (Why) *Why = S; return false; }; if (!Is(i) || C[i].K != FLineCell::Belt) return No(TEXT("A picker straddles a belt")); if (C[i].Turns()) return No(TEXT("Only over a straight piece")); if (C[i].bPicker) return No(TEXT("There is one here already")); return true; }
 void FCityLine::PutPicker(int32 i, Round R, int32 Side) { FLineCell& Q = C[i]; Q.bPicker = true; Q.Pick = R; Q.Side = int8(Side < 0 ? -1 : 1); Q.Cool = 0; Q.Picked = 0; Join(); }
 void FCityLine::SetEdge(int32 Kind)
 {
+	if (bOwn)
+	{
+		// Somebody has their own ideas about where it goes. The new pieces come loose.
+		if (Kind > EdgeKind) City->Spare[int(ECityThing::Edge)] += int32((Ship::RingX + Ship::RingY) * 4 / 100) - (EdgeKind ? int32(Ship::RingX * 2 / 100) - 1 : 0); EdgeKind = Kind; return;
+	}
 	EdgeKind = Kind; auto Put = [&](double X, double Y, int32 In, int32 Out) { const int32 i = At(FVector2D(X, Y)); if (C[i].K == FLineCell::Belt) { Take(i); if (Is(i)) Take(i); } C[i] = FLineCell(); C[i].K = FLineCell::Edge; C[i].In = int8(In); C[i].Out = int8(Out); };
 	const double X = Ship::RingX, Y = Ship::RingY; if (Kind >= 1) for (double x = 100 - X; x < X - 50; x += 100) Put(x, Y, 2, 2);
 	if (Kind >= 2) { for (double x = 100 - X; x < X - 50; x += 100) Put(x, -Y, 0, 0); for (double y = 100 - Y; y < Y - 50; y += 100) { Put(X, y, 1, 1); Put(-X, y, 3, 3); } Put(X, -Y, 0, 1); Put(X, Y, 1, 2); Put(-X, Y, 2, 3); Put(-X, -Y, 3, 0); }
@@ -90,20 +109,17 @@ void FCityLine::Splice()
 {
 	// The deck has just been cut and pulled apart. Everything keeps its place on its own half; whatever used to run across the gap gets new belt, on the house.
 	static TArray<FLineCell> Was; Was.Reset(); Was.Append(C, Cells); for (auto& Q : C) Q = FLineCell();
-	auto Push = [&](int32 i, int32 d) { const FLineCell& Q = Was[i]; return Q.K == FLineCell::Belt && (Q.Out == d || (Q.bPicker && ((Q.Out + (Q.Side > 0 ? 1 : 3)) & 3) == d)); };
-	auto Fill = [&](FVector2D A, int32 d, int32 n) { for (int32 k = 0; k < n; ++k) { A += Dir(d) * 100; const int32 i = At(A); if (i < 0 || C[i].K != FLineCell::None) return; C[i].K = FLineCell::Belt; C[i].In = C[i].Out = int8(d); } };
-	for (int32 i = 0; i < Cells; ++i)
-	{
-		FLineCell& Q = Was[i]; if (Q.K == FLineCell::Edge) { for (auto& L : Q.Lots) City->Stock(int(L.R), L.N); continue; } if (Q.K != FLineCell::Belt) continue;
-		if (const int32 j = At(Ship::Moved(Mid(i))); j >= 0) C[j] = Q;
-	}
+	auto Push = [&](int32 i, int32 d) { const FLineCell& Q = Was[i]; return Q.K != FLineCell::None && (Q.Out == d || (Q.bPicker && ((Q.Out + (Q.Side > 0 ? 1 : 3)) & 3) == d)); };
+	auto To = [&](int32 i) { return Ship::Moved(Mid(i), Was[i].K == FLineCell::Edge ? 480 : 545); };      // the edge lane goes out with the rail
+	for (int32 i = 0; i < Cells; ++i) if (Was[i].K != FLineCell::None) if (const int32 j = At(To(i)); j >= 0) C[j] = Was[i];
 	// Things have not been moved yet when this runs, so a hopper or the dock across the cut still counts as a neighbour.
 	for (int32 i = 0; i < Cells; ++i) for (int32 d = 0; d < 4; ++d)
 	{
-		if (!Push(i, d)) continue; const int32 n = Next(i, d); if (n < 0) continue; const FVector2D A = Mid(i), B = Mid(n), A2 = Ship::Moved(A); bool bTo = Was[n].K != FLineCell::None; if (!bTo) for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({B, FVector2D(18, 18), 0}, City->Foot(T))) bTo = true; if (!bTo) continue;
-		if ((A.X > Ship::Cut) != (B.X > Ship::Cut)) Fill(A2, d, int32(2 * Ship::Long / 100)); else if (Was[n].K == FLineCell::Edge && (d & 1)) Fill(A2, d, int32(Ship::Wide / 100));
+		if (!Push(i, d)) continue; const int32 n = Next(i, d); if (n < 0) continue; bool bTo = Was[n].K != FLineCell::None; if (!bTo) for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({Mid(n), FVector2D(18, 18), 0}, City->Foot(T))) bTo = true; if (!bTo) continue;
+		FVector2D A = To(i); const int32 Gaps = FMath::RoundToInt32(((To(n) - A) | Dir(d)) / 100) - 1; const bool bEdge = Was[i].K == FLineCell::Edge && Was[n].K == FLineCell::Edge;
+		for (int32 k = 0; k < Gaps; ++k) { A += Dir(d) * 100; const int32 c = At(A); if (c < 0 || C[c].K != FLineCell::None) break; C[c].K = bEdge ? FLineCell::Edge : FLineCell::Belt; C[c].In = C[c].Out = int8(d); }
 	}
-	if (EdgeKind) SetEdge(EdgeKind); else Join();
+	Join();
 }
 
 // ---------------------------------------------------------------- moving
@@ -135,13 +151,18 @@ void FCityLine::Advance(float Dt)
 		}
 		Q.bStuck = bHeld; Q.Stall = bHeld ? Q.Stall + Dt : 0;
 		// A round nobody at the end can use gets swept into the bins. It takes four seconds, which is what pickers are for.
-		if (Q.Stall > 4) { Q.Stall = 0; const int32 n = Next(i, Q.Out); const FLineLot L = Q.Lots[0]; if (n >= 0 && (Is(n) ? C[n].K == FLineCell::Edge && City->EdgeRoom(L.R) == 0 : City->Wrong(Mid(n), L.R))) { City->Stock(int(L.R), L.N); Q.Lots.RemoveAt(0); } }
+		if (Q.Stall > 4) { Q.Stall = 0; const int32 n = Next(i, Q.Out); const FLineLot L = Q.Lots[0]; if (n < 0 ? Q.K == FLineCell::Edge : Is(n) ? C[n].K == FLineCell::Edge && City->EdgeRoom(L.R) == 0 : Q.K == FLineCell::Edge || City->Wrong(Mid(n), L.R)) { City->Stock(int(L.R), L.N); Q.Lots.RemoveAt(0); } }
 	}
 }
 int32 FCityLine::EdgeNear(const FVector2D& G, FVector2D* From, float* Yaw) const
 {
-	if (!EdgeKind || !Ship::OnWalk(G)) return -1; const bool bSide = FMath::Abs(G.Y) > Ship::RingY + 45 && FMath::Abs(G.X) < Ship::RingX - 40; if (!bSide && FMath::Abs(G.Y) > Ship::RingY - 40) return -1;
-	const FVector2D E = bSide ? FVector2D(G.X, FMath::Sign(G.Y) * Ship::RingY) : FVector2D(FMath::Sign(G.X) * Ship::RingX, G.Y); const int32 i = At(E); if (!Is(i) || C[i].K != FLineCell::Edge) return -1; const FVector2D O = bSide ? FVector2D(0, FMath::Sign(G.Y)) : FVector2D(FMath::Sign(G.X), 0); if (From) *From = E + O * 36; if (Yaw) *Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(O.Y, O.X))); return i;
+	// The nearest piece of edge lane straight in line with the gun, up to three metres off, whichever side it runs on.
+	int32 Best = -1; double Bd = 330; for (int32 d = 0; d < 4; ++d) for (int32 k = 1; k <= 3; ++k)
+	{
+		const int32 i = At(G + Dir(d) * (100 * k)); if (!Is(i) || C[i].K != FLineCell::Edge) continue; const FVector2D M = Mid(i); const double D = d & 1 ? FMath::Abs(M.Y - G.Y) : FMath::Abs(M.X - G.X); if (D >= Bd) break;
+		Bd = D; Best = i; const FVector2D E = d & 1 ? FVector2D(G.X, M.Y) : FVector2D(M.X, G.Y), O = -Dir(d); if (From) *From = E + O * 36; if (Yaw) *Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(O.Y, O.X))); break;
+	}
+	return Best;
 }
 float FCityLine::Tap(int32 i, Round R) { if (!Is(i)) return 0; auto& L = C[i].Lots; for (int32 k = 0; k < L.Num(); ++k) if (L[k].R == R && L[k].S > 25) { const float n = L[k].N; L.RemoveAt(k); --Riding[int(R)]; Moved += n; return n; } return 0; }
 
@@ -152,7 +173,7 @@ void FCityLine::Show()
 	for (int32 i = 0; i < Cells; ++i)
 	{
 		const FLineCell& Q = C[i]; if (Q.K == FLineCell::None) continue; const bool bEdge = Q.K == FLineCell::Edge; const FVector M(Mid(i), DZ);
-		if (Q.Turns()) { const FTransform A(FRotator(0, YawOf(Q.In), 0), M - FVector(Dir(Q.In) * 50, 0)); const bool bR = (Q.In + 1 & 3) == Q.Out; if (bEdge) { T[Corner].Add(A); T[CornerTop].Add(A); } else { T[bR ? Right : Left].Add(A); T[bR ? RightTop : LeftTop].Add(A); } }
+		if (Q.Turns()) { const FTransform A(FRotator(0, YawOf(Q.In), 0), M - FVector(Dir(Q.In) * 50, 0)); const bool bR = (Q.In + 1 & 3) == Q.Out; if (bEdge && bR) { T[Corner].Add(A); T[CornerTop].Add(A); } else { T[bR ? Right : Left].Add(A); T[bR ? RightTop : LeftTop].Add(A); } }
 		else { const FTransform A(FRotator(0, YawOf(Q.Out), 0), M); T[bEdge ? Side : Straight].Add(A); T[bEdge ? SideTop : StraightTop].Add(A); }
 		if (const int32 n = Next(i, Q.Out); !Is(n)) { const FTransform A(FRotator(0, YawOf(Q.Out), 0), M); T[End].Add(A); }
 		if (!Q.bPicker) continue; const FTransform A(FRotator(0, YawOf(Q.Out) + (Q.Side > 0 ? 0 : 180), 0), M); T[Post].Add(A); T[Lens].Add(FTransform(A.GetRotation(), M + FVector(0, 0, 126))); HeadI.Add(i); HeadT.Add(FTransform(A.GetRotation(), M + FVector(0, 0, 101)));
