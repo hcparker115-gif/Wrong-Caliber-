@@ -78,7 +78,7 @@ void AWCCityMode::Pick(int32 Cal)
 		if (Ahead >= 11) { City->Reward(ECityOrder::Finders); O.Done[O.At] = true; City->Reward(ECityOrder::WideA); O.Done[int32(ECityOrder::WideA)] = true; O.At = int32(ECityOrder::WideB); for (int32 k = 0; k < 2; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } O.Touch();
 		City->Known[int(Round::R762)] = true; City->Bins[int(Round::R762)] = 900; for (int32 r = 0; r < 3; ++r) City->Bins[r] = 1200; City->SpareGun[Cal] = 6; City->Money = 1500; Announce(TEXT("SKIPPED AHEAD"), TEXT("Set your guns and belts first. Then pull the lever at the dock."));
 	}
-	if (Ahead >= 12) { City->Splice(); City->Orders.Done[int(ECityOrder::WideB)] = true; if (Ahead >= 13) { for (auto Od : {ECityOrder::Quad, ECityOrder::Twin}) { City->Orders.Done[int(Od)] = true; City->Reward(Od); } City->Spare[int(ECityThing::Panel)] += 8; for (auto Rd : {Round::R50, Round::R40mm}) City->Known[int(Rd)] = true; City->Bins[int(Round::R50)] = 3000; City->Bins[int(Round::R40mm)] = 900; City->Bins[int(Round::R762)] = 3500; City->SpareGun[int(Round::R762)] += 4; } City->Orders.Touch(); City->Fuel = City->FuelMax; Cross(); return; }
+	if (Ahead >= 12) { City->Splice(); City->Orders.Done[int(ECityOrder::WideB)] = true; if (Ahead >= 13) { for (auto Od : {ECityOrder::Quad, ECityOrder::Twin}) { City->Orders.Done[int(Od)] = true; City->Reward(Od); } City->Spare[int(ECityThing::Panel)] += 8; for (auto Rd : {Round::R50, Round::R40mm}) City->Known[int(Rd)] = true; City->Bins[int(Round::R50)] = 3000; City->Bins[int(Round::R40mm)] = 900; City->Bins[int(Round::R762)] = 3500; City->SpareGun[int(Round::R762)] += 4; } if (Ahead >= 14) { auto& O = City->Orders; O.At = int32(ECityOrder::View); for (int32 k = 0; k < 3; ++k) O.Load[O.At][k] = O.Now().Wants[k].N; } City->Orders.Touch(); City->Fuel = City->FuelMax; Cross(); return; }
 	// The ones behind the bank have been there some time.
 	for (int32 i = 0; i < 95; ++i) { const float X = Rng.FRandRange(20600.f, 22900.f), Y = Rng.FRandRange(-2600.f, 2800.f); if (Field->HeightAt(X, Y) < 140) Mobs->Spawn(FVector2D(X, Y), false, true); }
 }
@@ -90,12 +90,12 @@ void AWCCityMode::Border(float Dt)
 	if (Leaving > 0) { Leaving += Dt; P->Fade = FMath::Max(P->Fade, FMath::Min(1.f, Leaving)); if (Leaving > 1.25f) { Leaving = 0; Cross(); P->Fade = 1.7f; } return; }
 	if (AWCField::Town || C->Frame().P.X < AWCCityWorld::TownEnd) { bTold = false; return; } auto Tell = [&](const TCHAR* T) { if (!bTold) { bTold = true; Toast(T); } };
 	if (Ship::Tier < 2) { Tell(TEXT("Past the overpass is the Boulevard. The checkpoint there only takes something a good deal wider.")); return; }
-	if (FMath::Abs(FRotator::NormalizeAxis(C->Frame().Yaw)) > 60 || C->WorksT >= 0 || C->Lock > 0 || C->Crane.Out() || C->Crane.Finds.ContainsByPredicate([](const FCityFind& F) { return F.S == FCityFind::Falling || F.S == FCityFind::Hooked; })) return;
+	if (FMath::Abs(FRotator::NormalizeAxis(C->Frame().Yaw)) > 60 || C->WorksT >= 0 || C->Tower.Busy() || C->Lock > 0 || C->Crane.Out() || C->Crane.Finds.ContainsByPredicate([](const FCityFind& F) { return F.S == FCityFind::Falling || F.S == FCityFind::Hooked; })) return;
 	if (!P->Rides()) { Tell(TEXT("Come aboard. The ship is about to leave town.")); return; } Leaving = .01f;
 }
 void AWCCityMode::Cross()
 {
-	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, 1); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead >= 13); } Mobs->Setup(City, Field);
+	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, 1); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead == 13); } Mobs->Setup(City, Field);
 	for (int32 i = 0; i < 230; ++i) { const bool b = i < 95; const float X = b ? Rng.FRandRange(15000.f, 18200.f) : Rng.FRandRange(23100.f, 26500.f), Y = Rng.FRandRange(-3000.f, 3000.f); if (Field->HeightAt(X, Y) < 160) Mobs->Spawn(FVector2D(X, Y), false, true); }
 	bWon = false; PumpT = 0; bTold = false; if (auto* P = Player()) { P->SetPlan(false); P->Look(0, -4); P->Arrive(); } Announce(TEXT("DISTRICT 2: THE BOULEVARD"), TEXT("Twice as wide, twice as deep. The bins were always full here too.")); Fx->PlayUI(TEXT("Unlock_Chime"), .5f);
 }
@@ -105,7 +105,7 @@ void AWCCityMode::Draft(const FCityStake* Extra) { WayIn = .06f; City->Preview(E
 void AWCCityMode::DrawWay(float Dt)
 {
 	auto* P = Player(); const bool bPlan = P && P->bPlan; const int32 Left = FMath::Max(0, City->Route.Num() - City->Drive.Leg);
-	if ((WayIn -= Dt) <= 0) { if (bPlan) { const FCityStake S = P->Stake; Draft(City->Beacons() < 4 ? &S : nullptr); } else { City->Preview(nullptr, Way); bWay = Way.Line.Num() > 1 && Left > 0; WayIn = .5f; WayKey = 1; } if (!bPlan) WayIn = .5f; }
+	if ((WayIn -= Dt) <= 0) { if (bPlan) { const FCityStake S = P->Stake; Draft(City->Beacons() < City->BeaconMax() ? &S : nullptr); } else { City->Preview(nullptr, Way); bWay = Way.Line.Num() > 1 && Left > 0; WayIn = .5f; WayKey = 1; } if (!bPlan) WayIn = .5f; }
 	if (!WayKey) return; WayKey = 0; TArray<FTransform> T; BarData.Reset(); auto Bar = [&](const FVector& A, const FVector& B, float W, const FLinearColor& C, float I) { const FVector D = B - A; if (D.Size() < 2) return; T.Add(FTransform(D.ToOrientationQuat(), (A + B) / 2, FVector(D.Size() / 100, W / 100, W / 250))); BarData.Append({C.R, C.G, C.B, I}); };
 	const FLinearColor Good(1.f, .56f, .12f), Dry(.25f, .5f, 1.f), Bad(1.f, .08f, .03f); auto Up = [&](const FVector& Q) { return FVector(Q.X, Q.Y, Field->HeightAt(Q.X, Q.Y) + 14); };
 	if (bWay) for (int32 i = 1; i < Way.Line.Num(); ++i)
@@ -145,6 +145,32 @@ void AWCCityMode::AtPump(float Dt)
 	if (PumpT > 5) { bWon = true; City->Fuel = City->FuelMax; Fx->PlayUI(TEXT("Unlock_Chime"), .6f); OpenPage(ECityPage::Report); }
 }
 
+// ---------------------------------------------------------------- the lookout
+void AWCCityMode::Lookout(float Dt)
+{
+	auto* P = Player(); if (!City->Tower.bOn || !P || Page != ECityPage::None) { Sights.Reset(); return; } const FCityFrame& F = City->Frame(); CryIn = FMath::Max(0.f, CryIn - Dt);
+	if ((SightIn -= Dt) > 0) return; SightIn = .5f; Sights.Reset();
+	if (P->bPlan || P->Where == ECityWhere::Helm || (P->Where == ECityWhere::Aboard && City->Tower.Up(P->L)))
+	{
+		// What can be made out from up there: shops to steal, things to fetch, other people, and where the ground is deep.
+		for (auto& Q : City->Crane.Finds) if (Q.S == FCityFind::Street && Q.Kind <= ECityThing::Pawn) Sights.Add({kCityThings[int(Q.Kind)].Name, Q.P + FVector(0, 0, 420), FColor(143, 214, 190)});
+		TArray<const FCityLoot*> L; for (auto& K : Land->Loot) if (!K.bGone) L.Add(&K); L.Sort([&](const FCityLoot& A, const FCityLoot& B) { return FVector2D::DistSquared(FVector2D(A.P), F.P) < FVector2D::DistSquared(FVector2D(B.P), F.P); }); for (int32 i = 0; i < FMath::Min(5, L.Num()); ++i) Sights.Add({L[i]->Kind ? TEXT("Parts") : TEXT("Fuel"), L[i]->P + FVector(0, 0, 150), FColor(238, 176, 66)});
+		if (!bWon) Sights.Add({TEXT("Pump"), AWCCityWorld::Pump() + FVector(0, 0, 420), FColor(238, 176, 66)}); for (int32 k = 0; k < 2; ++k) if (Rigs->R[k].Lives()) Sights.Add({k ? TEXT("Free Delivery") : TEXT("Honest Weight"), FVector(Rigs->R[k].P, 900), k ? FColor(226, 92, 70) : FColor(143, 214, 190)});
+		if ((DeepIn -= .5f) <= 0)
+		{
+			// Three deepest heaps, at least forty metres apart.
+			DeepIn = 6; Deep.Reset(); struct FD { FVector P; float H; }; TArray<FD> A; for (float x = AWCField::X0 + 1500; x < AWCField::X0 + 38500; x += 600) for (float y = -7800; y <= 7800; y += 600) { float h = 0; for (float a : {-200.f, 200.f}) for (float b : {-200.f, 200.f}) h += Field->HeightAt(x + a, y + b) / 4; if (h > 110) A.Add({FVector(x, y, h), h}); }
+			A.Sort([](const FD& a, const FD& b) { return a.H > b.H; }); for (auto& a : A) { bool b = Deep.Num() < 3; for (auto& q : Deep) b &= FVector::Dist2D(q, a.P) > 4000; if (b) Deep.Add(a.P); if (Deep.Num() >= 3) break; }
+		}
+		for (auto& q : Deep) Sights.Add({FString::Printf(TEXT("%.1f m deep"), q.Z / 100), q + FVector(0, 0, 120), FColor(222, 212, 188)});
+	}
+	// And what he shouts down when nobody is looking.
+	if (CryIn > 0 || City->Lock > 0) return; int32 N[4] = {}; for (int32 i = 0; i < AWCMobs::Max; ++i) if (Mobs->Awake(i)) { const FVector l = F.In(Mobs->At(i)); const double d = FMath::Max(FMath::Abs(l.X) - Ship::HalfL, FMath::Abs(l.Y) - Ship::HalfW); if (d > 1500 && d < 14000) ++N[FMath::Abs(l.X) / Ship::HalfL > FMath::Abs(l.Y) / Ship::HalfW ? (l.X > 0 ? 0 : 1) : l.Y < 0 ? 2 : 3]; }
+	int32 k = 0; for (int32 i = 1; i < 4; ++i) if (N[i] > N[k]) k = i; static const TCHAR* const Side[] = {TEXT("ahead"), TEXT("astern"), TEXT("to port"), TEXT("to starboard")}; const FCityRig& Q = Rigs->R[AWCRigs::Pirate];
+	if (Q.Mood == ERigMood::Parked && !bCried && FVector2D::Distance(Q.P, F.P) < 20000) { bCried = true; CryIn = 20; Toast(TEXT("Lookout: a rig with its guns out, parked and pretending not to be")); Fx->PlayUI(TEXT("XP_Tick"), .5f); }
+	else if (N[k] >= 25) { CryIn = 50; ++Cries; Toast(FString::Printf(TEXT("Lookout: about %d of them %s"), N[k] / 5 * 5, Side[k])); Fx->PlayUI(TEXT("XP_Tick"), .5f); }
+}
+
 // ---------------------------------------------------------------- what to do next
 void AWCCityMode::Guide()
 {
@@ -152,10 +178,10 @@ void AWCCityMode::Guide()
 	int32 Guns = 0, Hop = 0; for (auto& T : C->Things) { Guns += T.Is(ECityThing::Gun); Hop += T.Is(ECityThing::Hopper); } const bool bRoute = C->Route.Num() > C->Drive.Leg; const double X = C->Frame().P.X;
 	if (P->Where == ECityWhere::Cart && !P->bDocked) { if (P->Cargo.Num()) { Goal = P->Drums() ? TEXT("Get the drum home. It is one more leg.") : TEXT("Get the parts home"); Mark(C->Frame().Out(FVector(Ship::FootX(), 0, 150))); } else { Goal = TEXT("Find fuel and parts. Lamps mark both."); int32 B = -1; double Bd = 1e9; for (int32 i = 0; i < Land->Loot.Num(); ++i) if (!Land->Loot[i].bGone && Mobs->Reach(FVector2D(Land->Loot[i].P))) if (const double d = FVector::Dist2D(P->CartP, Land->Loot[i].P); d < Bd) { Bd = d; B = i; } if (B >= 0) Mark(Land->Loot[B].P + FVector(0, 0, 170)); } return; }
 	if (P->Where == ECityWhere::Crane) { auto& Q = C->Crane; Goal = Q.Up < 1 ? TEXT("Jacking up") : Q.Load < 0 ? TEXT("Lower the hook onto a roof") : TEXT("Set it down on deck, or let go of it over somebody"); return; }
-	if (P->Where == ECityWhere::Ground) { Goal = TEXT("Back aboard by a ladder, or hold R and be winched"); const FVector2D Me(C->Frame().In(P->P)); double Bd = 1e18; for (auto& A : C->Ladders) if (const double d = FVector2D::DistSquared(Me, FVector2D(A.Foot(0))); d < Bd) { Bd = d; Mark(C->Frame().Out(A.Foot(150))); } return; }
+	if (P->Where == ECityWhere::Ground) { Goal = TEXT("Back aboard by a ladder, or hold R and be winched"); const FVector2D Me(C->Frame().In(P->P)); double Bd = 1e18; for (auto& A : C->Ladders) if (A.bUp) continue; else if (const double d = FVector2D::DistSquared(Me, FVector2D(A.Foot(0))); d < Bd) { Bd = d; Mark(C->Frame().Out(A.Foot(150))); } return; }
 	if (!Guns && C->SpareGun[C->Caliber]) { Goal = TEXT("Stand your two turrets on the outer walk, at the rail  [B]"); return; } if (!C->Line.Belts() && C->Spare[int(ECityThing::Belt)]) { Goal = TEXT("Lay a belt from the depot's side to the skip  [B]. Hold the mouse and drag."); const FVector2D O = FCityLine::Mid(FCityLine::Outlet(0)); Mark(C->Frame().Out(FVector(O, 500))); GoalAt = C->Frame().Out(FVector(O, 500)); bGoalMark = true; return; }
 	if (!C->Line.Pickers() && C->Spare[int(ECityThing::Picker)]) { Goal = TEXT("Stand a picker over the belt. It takes one kind out of the mix  [B]"); return; }
-	{ auto& O = C->Orders; if (C->WorksT >= 0) { Goal = TEXT("Keep them off until the works is done"); return; } if (O.Flight == FCityOrders::Landed && (O.Sent == ECityOrder::ShipB || O.Sent == ECityOrder::WideB) && !C->RoomToGrow()) { Goal = TEXT("Too tight to unfold a ship here. Move to open street, then open the delivery."); return; } if (O.Flight == FCityOrders::Landed) { Goal = TEXT("A delivery is waiting on the courier pad"); Mark(C->Frame().Out(FVector(Ship::PadX, 0, 540))); return; } if (O.Full() && !O.Busy()) { Goal = TEXT("The crates are full. Pull the lever at the dock."); Mark(OnDeck(ECityThing::Dock, 150)); return; } if (!O.Done[0] && !O.Busy() && O.At == 0 && !C->bGo && (X < 2000 || O.Load[0][0] > 0)) { Goal = FString::Printf(TEXT("Load %.0f %s at the dock. The courier pays in machinery."), O.Now().Wants[0].N, *WCA::RoundName(O.Now().Wants[0].R).ToString()); Mark(OnDeck(ECityThing::Dock, 150)); if (O.Load[0][0] > 0 || C->Bins[int(O.Now().Wants[0].R)] > 200) return; } }
+	{ auto& O = C->Orders; if (C->Tower.Busy()) { Goal = TEXT("The bridge is arriving in four lifts. Keep them off until it is up."); return; } if (C->WorksT >= 0) { Goal = TEXT("Keep them off until the works is done"); return; } if (O.Flight == FCityOrders::Landed && (O.Sent == ECityOrder::ShipB || O.Sent == ECityOrder::WideB) && !C->RoomToGrow()) { Goal = TEXT("Too tight to unfold a ship here. Move to open street, then open the delivery."); return; } if (O.Flight == FCityOrders::Landed) { Goal = TEXT("A delivery is waiting on the courier pad"); Mark(C->Frame().Out(FVector(Ship::PadX, 0, 540))); return; } if (O.Full() && !O.Busy()) { Goal = TEXT("The crates are full. Pull the lever at the dock."); Mark(OnDeck(ECityThing::Dock, 150)); return; } if (!O.Done[0] && !O.Busy() && O.At == 0 && !C->bGo && (X < 2000 || O.Load[0][0] > 0)) { Goal = FString::Printf(TEXT("Load %.0f %s at the dock. The courier pays in machinery."), O.Now().Wants[0].N, *WCA::RoundName(O.Now().Wants[0].R).ToString()); Mark(OnDeck(ECityThing::Dock, 150)); if (O.Load[0][0] > 0 || C->Bins[int(O.Now().Wants[0].R)] > 200) return; } }
 	if (C->Marks > 0 && !C->bGo && !C->Bearings.ContainsByPredicate([&](const AWCCity::FBearing& B) { return FVector2D::Distance(B.From, C->Frame().P) < 5000; })) { Goal = TEXT("There is a warm round on the bench. Go and read it."); Mark(OnDeck(ECityThing::Bench, 150)); return; }
 	if (Rigs->R[AWCRigs::Guild].Here())
 	{
@@ -185,7 +211,7 @@ void AWCCityMode::Tick(float Dt)
 		Mobs->Tough = 1 + float(FMath::Min(1.2, Played / 1500)) + .3f * AWCField::Town; const float Press = (1 + .4f * AWCField::Town) * (City->Lock > 0 || Played < 22 || Page != ECityPage::None ? 0 : .16f + FMath::Pow(City->Heat / 100, 1.1f) * 2.f + FMath::Min(.5f, float(Played) / 1500)); SpawnAcc += Press * H; const int32 Cap = 26 + int32(City->Heat * 3.4f) + 40 * AWCField::Town;
 		while (SpawnAcc >= 1) { SpawnAcc -= 1; int32 Awake = Mobs->Alive(); if (Awake < Cap + (AWCField::Town ? 200 : 95)) Mobs->SpawnFar(Eye, P ? P->Camera->GetForwardVector() : FVector::ForwardVector); }
 	}
-	if (bLive) { AtPump(Dt); Border(Dt); } Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Guide(); if (Bot) Tour(Dt); Shots(Real);
+	if (bLive) { AtPump(Dt); Border(Dt); } Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
 }
 
 // ---------------------------------------------------------------- unattended checks
@@ -600,6 +626,7 @@ void AWCCityMode::Corners(float Real)
 void AWCCityMode::Clicks(float Real)
 {
 	static const bool bStn = FParse::Param(FCommandLine::Get(), TEXT("wcguns")); if (bStn) { Stations(Real); return; }
+	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
 	static const bool bTwn = FParse::Param(FCommandLine::Get(), TEXT("wctown")); if (bTwn) { Towns(Real); return; }
 	static const bool bWid = FParse::Param(FCommandLine::Get(), TEXT("wcwide")); if (bWid) { Widened(Real); return; }
@@ -681,6 +708,41 @@ void AWCCityMode::Tour(float Dt)
 	case 19: P->Where = ECityWhere::Aboard; if (Once(.5f)) { if (C->Route.Num() <= C->Drive.Leg) Stake(24000, -100, 0); else { Stake(24000, -100, 0); } C->bGo = true; } if (Once(5)) C->CallSkiff(); if (Once(15)) Snap(TEXT("courier")); if (C->Fuel < 800) C->GiveFuel(AWCCity::FuelLeg); if (C->Route.Num() <= C->Drive.Leg && StepT > 20) Next(TEXT("beside the pump"), F.P.X > 23000); if (StepT > 130) Next(TEXT("beside the pump"), false); break;
 	case 20: P->Ghost.Add(EKeys::E); GoTo({500, 700}, 80); P->Ghost.Add(EKeys::E); if (bWon) { Next(TEXT("report"), Page == ECityPage::Report); } if (StepT > 25) Next(TEXT("pump"), false); break;
 	case 21: if (StepT > 2) Next(TEXT("finished"), bWon); break;
+	default: break;
+	}
+}
+void AWCCityMode::Bridge(float Real)
+{
+	// The tower: refused when something is in the way, four lifts, up the ladder, rails that hold, the wheel upstairs, eight beacons, and somebody shouting.
+	static float At = 0, T0 = 0; static int32 S = 0, K = 0; static bool bHeld = true; static FVector2D P0; static float WorstMs = 0; At += Real; auto* P = Player(); if (!P) return; AWCCity* C = City; const FCityFrame& F = C->Frame(); const float D = C->Body().DeckZ; auto& O = C->Orders; P->HP = FMath::Max(P->HP, 60.f);
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("TOWER %s %s | at %.0f s me %.0f %.0f %.0f where %d prompt '%s' sights %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, At, P->L.X, P->L.Y, P->L.Z, int32(P->Where), *P->Prompt, Sights.Num(), *More)); Snap(FString(TEXT("b_")) + FString(N).Replace(TEXT(" "), TEXT("_"))); }; auto Next = [&] { ++S; T0 = At; P->Ghost.Reset(); };
+	auto Cam = [&](const FVector& E, const FVector& L, float Fov) { bCam = true; CineAt = F.Out(E); CineLook = (F.Out(L) - CineAt).Rotation(); CineFov = Fov; }; static TSet<FName> Seen; auto Once = [&](float t, const TCHAR* N) { if (At > T0 + t && !Seen.Contains(N)) { Seen.Add(N); return true; } return false; }; auto Shot = [&](float t, const TCHAR* N) { if (Once(t, N)) Snap(N); };
+	const double Hx = Ship::HouseX; auto House = [&] { for (int32 i = 0; i < C->Things.Num(); ++i) if (C->Things[i].Is(ECityThing::House)) return i; return -1; };
+	switch (S)
+	{
+	case 0: if (At > 5 && O.At == int32(ECityOrder::View) && O.Full()) { FString W; const bool b = O.Pull(&W); if (b || At > 60) { Is(TEXT("the order is loaded and goes"), b, W); Next(); } } break;
+	case 1: if (O.Flight == FCityOrders::Landed || At > T0 + 90)
+		{
+			const int32 h = House(); const int32 q = C->Put(ECityThing::Silo, FVector2D(Hx + 400, 0), 0); const bool bNo = !O.OpenBox() && ToastText.Contains(TEXT("silo")); Is(TEXT("a silo in the way stops it"), O.Flight == FCityOrders::Landed && bNo, ToastText); C->Pack(q);
+			C->Move(House(), FVector2D(Hx + 120, 0), 90); const bool b = O.OpenBox(); Is(TEXT("a moved house goes back and the lifts are called"), b && C->Tower.Busy() && h >= 0 && FVector2D::Distance(C->Things[House()].P, FVector2D(Hx, 0)) < 1, ToastText); P->L = FVector(Hx - 900, 700, D + 2); Next();
+		} break;
+	case 2: Cam(FVector(Hx + 1900, 2700, 900), FVector(Hx, 0, 1150), 70); Shot(7, TEXT("b_lift1")); Shot(15, TEXT("b_lift2")); Shot(22.5f, TEXT("b_lift3")); Shot(30, TEXT("b_lift4")); if (C->Tower.bOn || At > T0 + 60) { Is(TEXT("four lifts later it stands"), C->Tower.bOn && !C->Tower.Busy() && C->BeaconMax() == 8 && C->Ladders.Num() == 4); Next(); } break;
+	case 3: Cam(FVector(Hx + 2600, 2600, 1500), FVector(Hx - 500, 0, 950), 62); Shot(1, TEXT("b_whole")); if (At > T0 + 2) Cam(FVector(Hx - 900, 620, D + 170), FVector(Hx - 200, 60, D + 330), 74); Shot(3, TEXT("b_deck")); if (At > T0 + 4) { bCam = false; P->L = FVector(AWCCity::TowerFoot(), D); P->Look(F.Yaw, 20); Next(); } break;
+	case 4: P->Look(F.Yaw, 20); if (Once(.5f, TEXT("q1"))) Is(TEXT("there is a ladder"), P->Prompt.Contains(TEXT("gallery"))); if (Once(.7f, TEXT("k1"))) Key(EKeys::E, true); if (Once(.9f, TEXT("k2"))) Key(EKeys::E, false); Shot(1.6f, TEXT("b_climb")); if (At > T0 + 4) { Is(TEXT("up on the gallery"), C->Tower.Up(P->L) && FMath::Abs(P->L.Z - D - 320) < 3 && C->Ladders[3].T < .1f); K = 0; bHeld = true; Next(); } break;
+	case 5:
+	{
+		// Run and jump at every side from the corners and the middles.
+		static const FVector2D Sp[] = {{250, 0}, {250, 210}, {0, 200}, {-240, 210}, {-240, 0}, {-240, -210}, {0, -200}, {250, -210}, {-155, 106}}; const int32 k = K / 6; const float t = At - T0; if (t > .9f) { if (!C->Tower.Up(P->L)) { bHeld = false; Note(FString::Printf(TEXT("fell off from %d heading %d, now %.0f %.0f %.0f"), k, K % 6, P->L.X - Hx, P->L.Y, P->L.Z)); } ++K; T0 = At; if (K >= 54) { Is(TEXT("the rails hold"), bHeld); P->L = FVector(Hx + 240, 120, D + 320); Next(); break; } P->L = FVector(FVector2D(Hx, 0) + Sp[K / 6], D + 320); P->VZ = 0; P->bAir = false; }
+		P->Look(F.Yaw + 60 * (K % 6) + 7 * (K / 6), 0); P->Ghost = {EKeys::W, EKeys::LeftShift}; if (t > .25f && t < .35f) P->GhostTap.Add(EKeys::SpaceBar); break;
+	}
+	case 6: P->Look(F.Yaw + 4, -5); if (Once(1.2f, TEXT("q2"))) { Is(TEXT("things to see"), Sights.Num() > 4); } if (At > T0 + 1.6f) P->Look(F.Yaw + 175, 6); if (Once(2.2f, TEXT("q3"))) Is(TEXT("the wheel is upstairs"), P->Prompt.Contains(TEXT("wheel"))); if (Once(2.4f, TEXT("k3"))) Key(EKeys::E, true); if (Once(2.6f, TEXT("k4"))) Key(EKeys::E, false); if (At > T0 + 3.2f) { P->HelmBack = 0; P->Look(F.Yaw, -6); } if (At > T0 + 5.5f) { Is(TEXT("behind the wheel"), P->Where == ECityWhere::Helm); P0 = F.P; Next(); } break;
+	case 7: if (Once(.1f, TEXT("k5"))) Key(EKeys::W, true); if (At > T0 + 3) { P->HelmBack = 1700; P->Look(F.Yaw, -9); } Shot(5.5f, TEXT("b_helm_out")); if (Once(6, TEXT("k6"))) Key(EKeys::W, false); if (Once(6.2f, TEXT("k7"))) Key(EKeys::E, true); if (Once(6.4f, TEXT("k8"))) Key(EKeys::E, false); if (At > T0 + 7.2f) { Is(TEXT("drives and hands the wheel back upstairs"), P->Where == ECityWhere::Aboard && C->Tower.Up(P->L) && FVector2D::Distance(P0, F.P) > 200, FString::Printf(TEXT("went %.0f"), FVector2D::Distance(P0, F.P))); C->bGo = false; C->Fuel = C->FuelMax = 60000; Next(); } break;
+	case 8:
+		if (Once(.2f, TEXT("p1"))) { P->SetPlan(true); P->PlanHigh = 11000; } if (At > T0 + .6f && C->Beacons() < 8 && At < T0 + 12) { static float In = 0; if ((In -= Real) <= 0) { In = .5f; const int32 n = C->Beacons(); const FVector2D q(F.P.X + 2000 * (n + 1), (n & 1 ? 250 : -250)); P->PlanAt = q; P->PlanYaw = 0; const FCityStake St{q, 0}; const double t = FPlatformTime::Seconds(); FCityPreview V; C->Preview(&St, V); WorstMs = FMath::Max(WorstMs, float(FPlatformTime::Seconds() - t) * 1000); if (!C->AddStake(St)) In = 99; } }
+		if (At > T0 + 6) P->PlanAt = FVector2D(F.P.X + 11000, 0); Shot(7.5f, TEXT("b_map")); if (At > T0 + 8) { Is(TEXT("eight beacons"), C->Beacons() == 8 && !C->AddStake({F.P + FVector2D(900, 0), 0}), FString::Printf(TEXT("plan %.1f ms, route %.0f m"), WorstMs, Way.Length / 100)); P->SetPlan(false); P->L = FVector(Hx - 153, 106, D + 320); Next(); } break;
+	case 9: P->Look(F.Yaw + 180, -30); if (Once(.6f, TEXT("k9"))) Key(EKeys::E, true); if (Once(.8f, TEXT("ka"))) Key(EKeys::E, false); if (At > T0 + 4) { Is(TEXT("and down again"), P->Where == ECityWhere::Aboard && P->Rung < 0 && FMath::Abs(P->L.Z - D) < 4 && !C->Tower.Up(P->L)); Mobs->Clear(); K = Cries; CryIn = 0; for (int32 i = 0; i < 60; ++i) Mobs->Spawn(FVector2D(F.Out(FVector(Ship::HalfL + 5200 + 90 * (i % 10), -1500 + 500 * (i / 10), 0))), false); C->bGo = true; P0 = F.P; P->L = FVector(Hx - 700, 500, D); P->Look(F.Yaw, 14); Next(); } break;
+	case 11: Cam(FVector(-3400, 3300, 1500), FVector(1800, 0, 1150), 70); C->bGo = true; { const double Mx = F.Out(FVector(Hx, 0, 0)).X; if (FMath::Abs(Mx - 1900) < 1300) { bHeld &= Land->LeafA > .97f; Shot(0, TEXT("b_gate")); } if (Mx > 3300 || At > T0 + 60) { Is(TEXT("the gate opens for it"), bHeld && Mx > 3300 && Land->LeafA > .97f, FString::Printf(TEXT("mast at %.0f, leaf %.2f"), Mx, Land->LeafA)); Next(); } } break;
+	case 10: P->Look(F.Yaw - 8, 16); if (Once(2, TEXT("q4"))) Is(TEXT("the lookout shouts"), Cries > K && ToastText.Contains(TEXT("ahead")), ToastText); if (At > T0 + 22) { FString Y; Is(TEXT("rolls along the beacons"), FVector2D::Distance(P0, F.P) > 700, FString::Printf(TEXT("went %.0f, hold %d"), FVector2D::Distance(P0, F.P), int32(C->Hold))); const bool a = !C->CanPut(ECityThing::Silo, FVector2D(Hx + 400, 0), 0, -1, &Y); FString Z; const bool b = !C->CanPut(ECityThing::House, FVector2D(Hx + 300, 0), 0, House(), &Z); Is(TEXT("nothing tall under it and the house stays"), a && b && Y.Contains(TEXT("gallery")) && Z.Contains(TEXT("tower")), Y + Z); Next(); } break;
 	default: break;
 	}
 }

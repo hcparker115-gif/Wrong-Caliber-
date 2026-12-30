@@ -23,6 +23,7 @@ public:
 	enum EState : uint8 { Free, Walk, Climb, Deck, HitWall, HitHouse, HitPlayer, Thrown, Dying };
 
 	bool Live(int32 i) const { return i >= 0 && i < Max && M[i].S >= Walk && M[i].S <= HitPlayer; } int32 Alive() const { return NumAlive; } int32 Aboard() const { return NumAboard; }
+	bool Awake(int32 i) const { return Live(i) && !M[i].bSleep; }
 	FVector Chest(int32 i) const { return M[i].P + FVector(0, 0, 118 * M[i].Scale); } FVector At(int32 i) const { return M[i].P; }
 	int32 Find(const FVector& Eye, float Range, float Seed, TFunctionRef<bool(const FVector&)> Clear) const;
 	int32 HitRay(const FVector& From, const FVector& Dir, int32 MaxHits, float Dmg, TArray<FCityHit>& Out, float Extra); int32 CountRay(const FVector& Eye, const FVector& Dir, float Extra, float Range) const;

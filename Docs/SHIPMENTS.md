@@ -125,3 +125,15 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
   - Beaten: $1,800, 900 XP, a wreck you can drive over, three crates and a drum on the road. Lost (breaker trips): they take a fifth of the bins and leave, and may be back after four minutes.
   - Rigs move out of the ship's way, and the ship waits for them without dropping its route.
 - `-wcfrom=13`: Boulevard with both stations in the kit, and the pirates in the first stretch. `-wcrigs`, `-wcguns`: checks.
+
+## M13: A room with a view (phase 13)
+
+- Order `View` A ROOM WITH A VIEW, after LARGE CHANGE: 6,000 7.62, 3,000 .50, 2 parts. Code in CityTower, art BT_* (Docs/BRIDGE13-KIT.md). Third hull only.
+- Opening the box calls four lifts, about 40 s. The control house goes back to the middle of the bow by itself; a silo or station under the gallery, or anything on the ladder's foot, has to be moved first and the toast says which. Afterwards the house is fixed and nothing above 2.95 m fits under the gallery.
+- Folding ladder behind the house, [E] at the foot or the top. Gallery rails are solid (`FCityTower::Stops`). Zombies ignore whoever is up there and go for the house.
+- From the gallery [E] takes the wheel. The inside view is now from the wheelhouse.
+- Eight beacons, 240 m reach, map up to 120 m high. Turrets see a tenth further.
+- Lookout: on the gallery, at the wheel and on the map, tags name shops, fuel, parts, the pump, the rigs and the three deepest heaps. He also shouts when 25 or more are coming from one side, and once about the pirates.
+- The Boulevard checkpoint (R2_Gate_Piers, _Leaf_L, _Leaf_R) opens for a ship with a tower and closes behind it.
+- Walking moves in 18 cm steps, so a slow frame cannot carry anyone through a rail.
+- Tests: `-wctower` with `-wcfrom=14`. Skip-ahead start: `-wcfrom=14`, tower order loaded.

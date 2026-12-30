@@ -52,7 +52,7 @@ void AWCCityWorld::Leave(const TArray<FCityFind>& Had, const USceneComponent* Ke
 
 void AWCCityWorld::Build(AWCField* Field, int32 Town)
 {
-	const bool bNew = Always.IsEmpty(); AWCField::Town = Town; if (bNew) WCSky(this); FRandomStream R(77 + Town * 14);
+	const bool bNew = Always.IsEmpty(); AWCField::Town = Town; Leaf[0] = Leaf[1] = nullptr; if (bNew) WCSky(this); FRandomStream R(77 + Town * 14);
 	// The ammunition does not stop where the map does.
 	if (bNew)
 	{
@@ -76,7 +76,8 @@ void AWCCityWorld::Build(AWCField* Field, int32 Town)
 		Row(TEXT("R2_Bank"), 4300, -1, Bk); Row(TEXT("R2_Cinema"), 6900, -1, Cn); Block(TEXT("Ruin_B"), 9700, -4820, 180, B); Row(TEXT("R2_Hotel"), 13300, -1, Ht); Block(TEXT("Ruin_A"), 17000, -4720, 180, A); Row(TEXT("R2_Store"), 21200, -1, St); Row(TEXT("R2_Hotel"), 26000, -1, Ht);
 		Block(TEXT("Ruin_B"), 5000, 8300, 0, B); Block(TEXT("Ruin_A"), 12500, 8300, 0, A); Block(TEXT("Ruin_C"), 20500, 8300, 180, C); Block(TEXT("Ruin_C"), 6500, -8300, 0, C); Block(TEXT("Ruin_A"), 14000, -8300, 180, A); Block(TEXT("Ruin_B"), 22500, -8300, 0, B);
 		// The checkpoint you come in through, and trams nobody is going to move.
-		if (WCA::Mesh(TEXT("R2_Gate"))) WCA::AddMesh(this, RootComponent, TEXT("R2_Gate"), FTransform(FVector(1900, 0, 0)), true, true)->bForceMipStreaming = true; for (float s : {-1.f, 1.f}) Shut(1900, s * 3040, 0, FVector(400, 240, 550));
+		if (WCA::Mesh(TEXT("R2_Gate_Leaf_L"))) { WCA::AddMesh(this, RootComponent, TEXT("R2_Gate_Piers"), FTransform(FVector(1900, 0, 0)), true, true)->bForceMipStreaming = true; for (int32 k = 0; k < 2; ++k) { Leaf[k] = WCA::AddMesh(this, RootComponent, k ? TEXT("R2_Gate_Leaf_R") : TEXT("R2_Gate_Leaf_L"), FTransform(FVector(1900, k ? 2960 : -2960, 1100)), false, true); Leaf[k]->bForceMipStreaming = true; } LeafA = 0; }
+		else if (WCA::Mesh(TEXT("R2_Gate"))) WCA::AddMesh(this, RootComponent, TEXT("R2_Gate"), FTransform(FVector(1900, 0, 0)), true, true)->bForceMipStreaming = true; for (float s : {-1.f, 1.f}) Shut(1900, s * 3040, 0, FVector(400, 240, 550));
 		Block(TEXT("R2_Tram"), 10300, -1900, 24, FVector(725, 130, 165)); Block(TEXT("R2_Tram"), 16900, 2350, -14, FVector(725, 130, 165)); Block(TEXT("R2_Tram"), 24600, -2300, 11, FVector(725, 130, 165));
 		const FVector Fs(150, 200, 142.5); Find(ECityThing::Chemist, TEXT("FK_Chemist"), 4900, 3700, -90, Fs); Find(ECityThing::Welder, TEXT("FK_Welder"), 8300, -3700, 90, Fs); Find(ECityThing::Pawn, TEXT("FK_Pawn"), 17700, -3700, 90, Fs);
 		// Whatever was left standing in the last street turns up again here. Nothing is ever lost, only relocated.
@@ -114,4 +115,9 @@ void AWCCityWorld::Build(AWCField* Field, int32 Town)
 	Put(9050, 5000, 0); Put(5900, -5300, 0); Put(15800, 6900, 0); Put(21200, 6500, 0); Put(22600, -2300, 0); Put(2300, 6300, 0);
 	Put(7900, 5250, 1); Put(8700, -5400, 2); Put(16000, -3100, 3); Put(22300, 6600, 4); }
 	for (auto& K : Loot) Lamp(K.P + FVector(0, 0, 190), K.Kind ? 10 : 7, K.Kind ? FLinearColor(.4f, .8f, 1) : FLinearColor(1, .3f, .1f));
+}
+bool AWCCityWorld::Gate(float Dt, bool bOpen)
+{
+	// True on the frame it starts to move.
+	if (!Leaf[0] || !Leaf[1]) return false; const float Was = LeafA; LeafA = FMath::FInterpConstantTo(LeafA, bOpen ? 1.f : 0.f, Dt, .17f); if (LeafA == Was) return false; const float A = 78 * FMath::SmoothStep(0.f, 1.f, LeafA); for (int32 k = 0; k < 2; ++k) Leaf[k]->SetRelativeRotation(FRotator(0, 0, k ? A : -A)); return Was == 0 || Was == 1;
 }

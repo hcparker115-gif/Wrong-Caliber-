@@ -28,6 +28,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("OUTRIGGERS, 2 OF 2"), TEXT("Twelve metres longer, twelve wider, with plots"), TEXT("Park with room on every side and put the crane away. Shops on a plot work half as hard again."), {{Round::Slug, 6000}, {Round::Count, 2, true}}, ECityOrder::WideA},
 		{TEXT("FOUR OF A KIND"), TEXT("Four-barrel .50 station, for a plot"), TEXT("Reaches a hundred metres. Feed it by belt, and never stop."), {{Round::R762, 5000}, {Round::R50, 1500}, {Round::Count, 1, true}}, ECityOrder::WideB},
 		{TEXT("LARGE CHANGE"), TEXT("Twin 40 mm station, for a plot"), TEXT("For crowds, and for things with wheels. It needs a picker of its own."), {{Round::R50, 3000}, {Round::R40mm, 800}, {Round::Count, 2, true}}, ECityOrder::Quad},
+		{TEXT("A ROOM WITH A VIEW"), TEXT("Bridge tower, survey mast, eight beacons"), TEXT("Twice the road, planned from three floors up. The lookout tells you what is coming."), {{Round::R762, 6000}, {Round::R50, 3000}, {Round::Count, 2, true}}, ECityOrder::Twin},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();
@@ -69,7 +70,7 @@ void FCityOrders::Landing()
 void FCityOrders::Gone() { if (Flight == Out) { Flight = Away; for (int32 o = 0; o < Defs.Num() && !Open(At); ++o) At = (At + 1) % Defs.Num(); bDirty = true; } }
 bool FCityOrders::OpenBox()
 {
-	if (Flight != Landed) return false; if (Sent == ECityOrder::WideB && (City->Crane.Load >= 0 || City->Crane.Out())) { if (City->Toast) City->Toast(TEXT("Put away the crane first. The fitters will not work under it.")); return false; } if ((Sent == ECityOrder::ShipB || Sent == ECityOrder::WideB) && !City->RoomToGrow()) { if (City->Toast) City->Toast(TEXT("It says THIS SIDE UP and NOT HERE. Park with more room on both sides, then open it.")); return false; } Flight = Idle; const int32 o = int32(Sent); Sent = ECityOrder::Count; Done[o] = true; Box->SetVisibility(false, true); if (!Open(At)) for (int32 k = 0; k < Defs.Num() && !Open(At); ++k) At = (At + 1) % Defs.Num();
+	if (Flight != Landed) return false; if (Sent == ECityOrder::WideB && (City->Crane.Load >= 0 || City->Crane.Out())) { if (City->Toast) City->Toast(TEXT("Put away the crane first. The fitters will not work under it.")); return false; } if ((Sent == ECityOrder::ShipB || Sent == ECityOrder::WideB) && !City->RoomToGrow()) { if (City->Toast) City->Toast(TEXT("It says THIS SIDE UP and NOT HERE. Park with more room on both sides, then open it.")); return false; } if (FString Why; Sent == ECityOrder::View) { City->Tower.Setup(City); if (!City->Tower.Room(&Why)) { if (City->Toast) City->Toast(Why); return false; } } Flight = Idle; const int32 o = int32(Sent); Sent = ECityOrder::Count; Done[o] = true; Box->SetVisibility(false, true); if (!Open(At)) for (int32 k = 0; k < Defs.Num() && !Open(At); ++k) At = (At + 1) % Defs.Num();
 	bDirty = true; City->Reward(ECityOrder(o)); if (City->Announce) City->Announce(Defs[o].Gets, Defs[o].Sub); return true;
 }
 FString FCityOrders::Line(int32 k) const

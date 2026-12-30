@@ -357,7 +357,7 @@ struct FDials
 			Roadway.Heavy > 50 ? WCA::RoundColor(Round::R762).ToFColorSRGB() : Soft,262,1,false);
 		Print(FString::Printf(TEXT("Fuel left after: %.0f m"),FMath::Max(0.,City.Fuel-Roadway.Length)/100),
 			X+15,Y+68,12,Roadway.bDry ? Red : Soft,218);
-		Print(FString::Printf(TEXT("%d of 4 beacons set"),FMath::Max(0,City.Beacons())),X+466,Y+68,12,Soft,218,1);
+		Print(FString::Printf(TEXT("%d of %d beacons set"),FMath::Max(0,City.Beacons()),City.BeaconMax()),X+466,Y+68,12,Soft,218,1);
 		Strip(TEXT("[Mouse] Move     [Wheel] Turn     [Shift + Wheel] Height     [Left mouse] Set beacon     [X] Remove last     [F] Roll out     [Right mouse] Done"),
 			Mid,Height-Margin-15,Width-2*Margin,Cream,Rule,12);
 		Sight(Mid-1,Horizon-9,2,18,Cream);
@@ -469,6 +469,21 @@ struct FDials
 				Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 		else if (!Gun) Strip(TEXT("[Hold R] Winch home, without the cargo"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 	}
+	void Sights()
+	{
+		// Name tags on what the lookout has found. Later ones step up out of the way of earlier ones.
+		const auto* PC = Cast<APlayerController>(Pawn.GetController()); if (!PC || !Mode.Sights.Num()) return;
+		int32 VX = 0, VY = 0; PC->GetViewportSize(VX,VY); if (!VX || !VY) return;
+		TArray<FVector4f,TInlineAllocator<20>> Taken;
+		for (const auto& S : Mode.Sights)
+		{
+			FVector2D At; if (!PC->ProjectWorldLocationToScreen(S.At,At)) continue;
+			const float X = float(At.X/VX)*Width, Foot = float(At.Y/VY)*Height; const FString T = FString::Printf(TEXT("%s  %.0f m"),*S.Name,FVector2D::Distance(FVector2D(S.At),City.Frame().P)/100);
+			const float W = Span(T,11)+18; float Y = Foot-30; if (X < W*.5f+20 || X > Width-W*.5f-20 || Foot < 150 || Foot > Height-150) continue;
+			for (int32 Try = 0; Try < 6; ++Try) { bool Clash = false; for (const auto& B : Taken) if (FMath::Abs(B.X-X) < (B.Z+W)*.5f+4 && FMath::Abs(B.Y-Y) < 23) { Clash = true; Y = B.Y-23; } if (!Clash) break; }
+			if (Y < 140) continue; Taken.Add(FVector4f(X,Y,W,0)); Box(X-.75f,Y+10,1.5f,FMath::Max(2.f,Foot-Y-10),S.Tint); Sheet(X-W*.5f,Y-10,W,20,Enamel,5); Print(T,X,Y,11,S.Tint,W-8,.5f);
+		}
+	}
 	void Finder()
 	{
 		const auto* PC = Cast<APlayerController>(Pawn.GetController());
@@ -578,6 +593,7 @@ int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const 
 	if (P->bPlan) D.Road();
 	else if (P->bBuild) D.Rack();
 	else D.Station();
+	D.Sights();
 	D.Finder();
 	D.Dispatch();
 	FSlateDrawElement::MakeCustomVerts(Out,L,FSlateResourceHandle(),Cache.Verts,Cache.Indices,nullptr,0,0);
