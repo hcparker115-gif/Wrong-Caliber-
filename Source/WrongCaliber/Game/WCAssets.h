@@ -8,6 +8,7 @@ class UInstancedStaticMeshComponent; class USceneComponent; class AActor; class 
 
 namespace WCA
 {
+	extern double LoadMs; extern int32 LoadN; extern FString LoadWho;
 	UStaticMesh* Mesh(const FString& Name);
 	FString Best(std::initializer_list<const TCHAR*> Names);      // the first of these that has been imported
 	UStaticMeshComponent* AddBox(AActor* Owner, USceneComponent* Parent, const FVector& At, const FRotator& Turn, const FVector& Size, const TCHAR* Mat, bool bShow, bool bCollide);

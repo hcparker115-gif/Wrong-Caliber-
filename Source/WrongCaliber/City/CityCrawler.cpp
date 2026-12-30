@@ -232,7 +232,7 @@ void AWCCity::Roll(float Dt)
 
 void AWCCity::Enter(const TArray<FCityBlock>& InBlocks, const FVector2D& P)
 {
-	Train.Snap(); Blocks = InBlocks; const double Gone = Drive.Gone; Drive = FCityDrive(); Drive.Gone = Gone; Drive.F.P = P; Drive.F.Yaw = 0; Route.Reset(); bGo = bInBank = bBiteOk = bBack = bTread = false; Thick = Swing = 0; Hold = ECityHold::NoOrder; WayFrom = WayGoal = FVector2D(1e9, 0); WayLast.Reset(); for (auto& B : Bearings) B.From.X -= TownStep;
+	Train.Snap(); for (auto* H : HoleParts) if (H) H->DestroyComponent(); HoleParts.Reset(); Holes.Reset(); Blocks = InBlocks; const double Gone = Drive.Gone; Drive = FCityDrive(); Drive.Gone = Gone; Drive.F.P = P; Drive.F.Yaw = 0; Route.Reset(); bGo = bInBank = bBiteOk = bBack = bTread = false; Thick = Swing = 0; Hold = ECityHold::NoOrder; WayFrom = WayGoal = FVector2D(1e9, 0); WayLast.Reset(); for (auto& B : Bearings) B.From.X -= TownStep;
 	SetActorLocationAndRotation(FVector(P, GetActorLocation().Z), FRotator::ZeroRotator);
 }
 
@@ -451,8 +451,9 @@ void AWCCity::SetWall(int32 i, const FCityBlock& B) { if (!Blocks.IsValidIndex(i
 void AWCCity::Pit(const FVector2D& P, float Yaw)
 {
 	// What a small shop leaves behind.
-	const int32 x = AWCField::IX(P.X), y = AWCField::IY(P.Y); for (int32 b = -1; b <= 1; ++b) for (int32 a = -1; a <= 1; ++a) Field->Take(x + a, y + b, 1000, nullptr); if (WCA::Mesh(TEXT("FK_Hole"))) WCA::AddMesh(Field, Field->GetRootComponent(), TEXT("FK_Hole"), FTransform(FRotator(0, Yaw, 0), FVector(P, 0)));
+	const int32 x = AWCField::IX(P.X), y = AWCField::IY(P.Y); for (int32 b = -1; b <= 1; ++b) for (int32 a = -1; a <= 1; ++a) Field->Take(x + a, y + b, 1000, nullptr); Hole(FVector(P, Yaw));
 }
+void AWCCity::Hole(const FVector& H) { Holes.Add(H); if (WCA::Mesh(TEXT("FK_Hole"))) HoleParts.Add(WCA::AddMesh(Field, Field->GetRootComponent(), TEXT("FK_Hole"), FTransform(FRotator(0, H.Z, 0), FVector(H.X, H.Y, 0)))); }
 float AWCCity::Ground(const FVector2D& P) const { return Field->DriveAt(P.X, P.Y); }
 void AWCCity::FxPlay(const TCHAR* N, const FVector& At, float V) { Fx->Play(N, FCString::Strstr(N, TEXT("Wall_Hit")) ? 3 : FCString::Strstr(N, TEXT("Flesh")) ? 5 : 1, At, V, .1f, 7000); }
 void AWCCity::FxDust(const FVector& At, float S) { Fx->Dust(At, S); }

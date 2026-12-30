@@ -11,13 +11,14 @@
 
 namespace WCA
 {
+	double LoadMs = 0; int32 LoadN = 0; FString LoadWho;      // what the last frame had to fetch from disk
 	template <class T> static T* Find(const TCHAR* Folder, const FString& Name)
 	{
 		static TMap<FString, TWeakObjectPtr<T>> Seen; static TSet<FString> Missing;
 		if (Missing.Contains(Name)) return nullptr;
 		if (auto* W = Seen.Find(Name)) if (T* Obj = W->Get()) return Obj;
 		const FString Path = FString::Printf(TEXT("/Game/WC/%s/%s.%s"), Folder, *Name, *Name);
-		T* Obj = LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		const double T0 = FPlatformTime::Seconds(); T* Obj = LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet); if (const double Ms = (FPlatformTime::Seconds() - T0) * 1000; Ms > .2) { LoadMs += Ms; ++LoadN; if (Ms > 8) LoadWho += FString::Printf(TEXT(" %s %.0f"), *Name, Ms); }
 		if (Obj) Seen.Add(Name, Obj); else { Missing.Add(Name); UE_LOG(LogWC, Warning, TEXT("Missing asset %s"), *Path); }
 		return Obj;
 	}

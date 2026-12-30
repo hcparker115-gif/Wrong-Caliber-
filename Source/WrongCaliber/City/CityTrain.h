@@ -9,6 +9,7 @@ struct FCityTrain
 	enum EState : uint8 { Rest, Down, Going, Taking, Home, Lining, Hoist }; EState S = Rest; bool bOn = false; static constexpr int32 Most = 3; static constexpr float Range = 14000;
 	void Setup(AWCCity* InCity); void Advance(float Dt); bool Send(FString* Why = nullptr); void Recall(); void Snap();      // Recall: come back. Snap: it is back, no questions
 	bool Out() const { return S != Rest; } int32 Within() const; bool Hits(const FVector2D& World, float Z, float Grow = 24) const; FVector At() const { return Car[0].P; } FVector Tail() const { return Car[2].P; } FVector Quarry() const { return bTaken ? TakeAt : Prey.P; } bool Hauling() const { return bTaken && T > 1; } FString Says() const; int32 Aboard() const { return Cargo.Num(); } static FVector2D Lever() { return FVector2D(-2290, -966); }
+	void Owed(TArray<int32>& Kinds, int32& Scrap) const;      // what is on the wagons and not yet home
 	int32 Trips = 0, Fetched = 0, Winched = 0;
 private:
 	struct FCar { USceneComponent* Part = nullptr; FVector P = FVector::ZeroVector; float Yaw = 0, Pitch = 0; }; FCar Car[3]; USceneComponent* Davit[2] = {}; USceneComponent* Claw = nullptr; UStaticMeshComponent* Rope[2] = {}; UStaticMeshComponent* Cable = nullptr;

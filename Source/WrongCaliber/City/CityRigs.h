@@ -24,7 +24,7 @@ class AWCRigs : public AActor
 	GENERATED_BODY()
 public:
 	AWCRigs(); static constexpr int32 Guild = 0, Pirate = 1, Offers = 5; static constexpr float MaxHP = 14000, Near = 1500;
-	void Setup(AWCCity* InCity, AWCField* InField, AWCMobs* InMobs, AWCFx* InFx); void Arrive(bool bEarly); void Advance(float Dt);
+	void Setup(AWCCity* InCity, AWCField* InField, AWCMobs* InMobs, AWCFx* InFx); void Arrive(bool bEarly); void Restore(int32 i); void Advance(float Dt);
 	UPROPERTY() TArray<FCityRig> R; bool bPaper = false, bMet = false; int32 Offer = 0, Left[Offers] = {3, 2, 1, 3, 1}, Deals = 0; double Paid[Offers] = {};
 
 	int32 Look(const FVector& From, const FVector& Dir, float Range, double* Far = nullptr) const;      // which rig is under the crosshair

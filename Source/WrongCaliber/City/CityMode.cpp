@@ -1,4 +1,9 @@
 #include "City/CityMode.h"
+#include "PipelineStateCache.h"
+#include "RenderTimer.h"
+#include "RHIStats.h"
+#include "DynamicRHI.h"
+#include "UObject/UObjectGlobals.h"
 #include "City/CityHud.h"
 #include "City/CityMenu.h"
 #include "City/CityMobs.h"
@@ -47,21 +52,21 @@ void AWCCityMode::BeginPlay()
 	Mobs->OnKill = [this](const FVector&) { ++Kills; City->Money += 3.5 * (1 + .5 * City->Perk(ECityThing::Pawn)); City->MoneyFlash = GetWorld()->GetTimeSeconds(); Fx->PlayUI(TEXT("Money_Tick"), .08f, .5f); };
 	Bars = WCA::AddInstanced(Land, Land->GetRootComponent(), LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), false, false); Bars->SetNumCustomDataFloats(4); Bars->SetHasPerInstancePrevTransforms(false); if (auto* M = WCA::Mat(TEXT("M_Tracer"))) Bars->SetMaterial(0, M);
 	if (GEngine && GEngine->GameViewport && !FParse::Param(Cmd, TEXT("wcnohud"))) { SAssignNew(Hud, SWCCityHud).Game(this); GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10); }
-	int32 Cal = -1; const bool bStraight = FParse::Value(Cmd, TEXT("wccal="), Cal); if (bStraight || Bot) Pick(FMath::Max(0, Cal < 0 ? 1 : Cal)); else OpenPage(UGameplayStatics::HasOption(OptionsString, TEXT("fresh")) ? ECityPage::Pick : ECityPage::Title);
+	int32 Cal = -1; const bool bStraight = FParse::Value(Cmd, TEXT("wccal="), Cal); if ((bStraight || Bot) && !Lap) Pick(FMath::Max(0, Cal < 0 ? 1 : Cal)); else OpenPage(UGameplayStatics::HasOption(OptionsString, TEXT("fresh")) ? ECityPage::Pick : ECityPage::Title);
 }
-void AWCCityMode::EndPlay(const EEndPlayReason::Type Why) { if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); Hud.Reset(); Super::EndPlay(Why); }
+void AWCCityMode::EndPlay(const EEndPlayReason::Type Why) { if (Why == EEndPlayReason::Quit) Save(true); if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); Hud.Reset(); Super::EndPlay(Why); }
 
 // ---------------------------------------------------------------- screens
 void AWCCityMode::OpenPage(ECityPage P)
 {
-	if (P == ECityPage::Settings) From = Page; Page = P; const FCityFrame& F = City->Frame();
+	if (P == ECityPage::Pause) Save(); if (P == ECityPage::Settings) From = Page; Page = P; const FCityFrame& F = City->Frame();
 	if (P == ECityPage::Title) { CineAt = F.Out(FVector(3300, 1750, 330)); CineLook = FRotator(3, F.Yaw + 206, 0); CineFov = 62; } if (P == ECityPage::Pick) { CineAt = F.Out(FVector(-1050, 560, 660)); CineLook = FRotator(-13, F.Yaw - 24, 0); CineFov = 72; } if (P == ECityPage::Report) { CineAt = F.Out(FVector(-3000, 2300, 1100)); CineLook = FRotator(-13, F.Yaw - 38, 0); CineFov = 70; }
 	if (auto* Pl = Player()) { Pl->SetShop(false); Pl->SyncCursor(); } UGameplayStatics::SetGamePaused(this, P == ECityPage::Pause || (P == ECityPage::Settings && From == ECityPage::Pause));
 }
 void AWCCityMode::Resume() { Page = ECityPage::None; UGameplayStatics::SetGamePaused(this, false); if (auto* P = Player()) P->SyncCursor(); }
 void AWCCityMode::Back() { if (Page == ECityPage::Settings) { GConfig->Flush(false, GGameUserSettingsIni); OpenPage(From); } else if (Page == ECityPage::Pause || Page == ECityPage::Report) Resume(); else if (Page == ECityPage::Pick) OpenPage(ECityPage::Title); }
-void AWCCityMode::Restart() { UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true, TEXT("fresh")); }
-void AWCCityMode::ToTitle() { UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this))); }
+void AWCCityMode::Restart() { Save(true); UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true, TEXT("fresh")); }
+void AWCCityMode::ToTitle() { Save(true); UGameplayStatics::SetGamePaused(this, false); UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this))); }
 void AWCCityMode::Pick(int32 Cal)
 {
 	City->SpareGun[1] = 0; City->Bins[1] = 0; City->Caliber = Cal; City->SpareGun[Cal] = 2; City->Bins[Cal] = 300; Page = ECityPage::None; if (auto* P = Player()) P->Start(); Announce(TEXT("CONTROL HOUSE OPEN"), TEXT("Everything you own is on this deck")); Fx->PlayUI(TEXT("Purchase_Clunk"), .4f);
@@ -93,11 +98,15 @@ void AWCCityMode::Border(float Dt)
 	if (FMath::Abs(FRotator::NormalizeAxis(C->Frame().Yaw)) > 60 || C->WorksT >= 0 || C->Tower.Busy() || C->Attic.Busy() || C->Lock > 0 || C->Crane.Out() || C->Crane.Finds.ContainsByPredicate([](const FCityFind& F) { return F.S == FCityFind::Falling || F.S == FCityFind::Hooked; })) return;
 	if (!P->Rides()) { Tell(TEXT("Come aboard. The ship is about to leave town.")); return; } Leaving = .01f;
 }
+void AWCCityMode::Move(int32 Town)
+{
+	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, Town); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead == 13); } Mobs->Setup(City, Field); bWon = false; PumpT = 0; bTold = false;
+}
 void AWCCityMode::Cross()
 {
-	for (auto& S : StakeParts) if (S) S->DestroyComponent(); StakeParts.Reset(); StakesShown = -1; bWay = false; Way = FCityPreview(); WayKey = 1; Mobs->Clear(); Land->Leave(City->Crane.Finds, Bars); Land->Build(Field, 1); City->Enter(Land->Blocks, FVector2D(-2900, 0)); City->Crane.Finds = Land->Finds; { int32 Ahead = 0; FParse::Value(FCommandLine::Get(), TEXT("wcfrom="), Ahead); Rigs->Arrive(Ahead == 13); } Mobs->Setup(City, Field);
+	Move(1);
 	for (int32 i = 0; i < 230; ++i) { const bool b = i < 95; const float X = b ? Rng.FRandRange(15000.f, 18200.f) : Rng.FRandRange(23100.f, 26500.f), Y = Rng.FRandRange(-3000.f, 3000.f); if (Field->HeightAt(X, Y) < 160) Mobs->Spawn(FVector2D(X, Y), false, true); }
-	bWon = false; PumpT = 0; bTold = false; if (auto* P = Player()) { P->SetPlan(false); P->Look(0, -4); P->Arrive(); } Announce(TEXT("DISTRICT 2: THE BOULEVARD"), TEXT("Twice as wide, twice as deep. The bins were always full here too.")); Fx->PlayUI(TEXT("Unlock_Chime"), .5f);
+	SaveIn = 3; if (auto* P = Player()) { P->SetPlan(false); P->Look(0, -4); P->Arrive(); } Announce(TEXT("DISTRICT 2: THE BOULEVARD"), TEXT("Twice as wide, twice as deep. The bins were always full here too.")); Fx->PlayUI(TEXT("Unlock_Chime"), .5f);
 }
 
 // ---------------------------------------------------------------- the line on the ground
@@ -213,7 +222,7 @@ void AWCCityMode::Tick(float Dt)
 		Mobs->Tough = 1 + float(FMath::Min(1.2, Played / 1500)) + .3f * AWCField::Town; const float Press = (1 + .4f * AWCField::Town) * (City->Lock > 0 || Played < 22 || Page != ECityPage::None ? 0 : .16f + FMath::Pow(City->Heat / 100, 1.1f) * 2.f + FMath::Min(.5f, float(Played) / 1500)); SpawnAcc += Press * H; const int32 Cap = 26 + int32(City->Heat * 3.4f) + 40 * AWCField::Town;
 		while (SpawnAcc >= 1) { SpawnAcc -= 1; int32 Awake = Mobs->Alive(); if (Awake < Cap + (AWCField::Town ? 200 : 95)) Mobs->SpawnFar(Eye, P ? P->Camera->GetForwardVector() : FVector::ForwardVector); }
 	}
-	if (bLive) { AtPump(Dt); Border(Dt); } Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
+	if (bLive) { AtPump(Dt); Border(Dt); if (const int32 K = City->Orders.Shipped * 100 + int32(City->Orders.Flight == FCityOrders::Idle) * 10 + Ship::Tier; K != SaveKey) { SaveKey = K; SaveIn = FMath::Min(SaveIn, 5.f); } if ((SaveIn -= Dt) <= 0) SaveIn = Save() ? 60 : 4; } Mobs->Draw(); Field->Advance(Dt, Eye); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
 }
 
 // ---------------------------------------------------------------- unattended checks
@@ -234,6 +243,51 @@ namespace
 	}
 	void MenuClick(FName Button) { const FVector2D At = SWCCityMenu::Where(Button); ClickAt(float(At.X), float(At.Y)); }
 	void Key(const FKey& K, bool bDown) { const FKeyEvent E(K, FModifierKeysState(), 0, false, 0, 0); auto& S = FSlateApplication::Get(); if (bDown) S.ProcessKeyDownEvent(E); else S.ProcessKeyUpEvent(E); }
+}
+void AWCCityMode::Postcards(float Real)
+{
+	// The ship on a good day: everything aboard, everybody invited. Run with -wcfrom=16.
+	static float At = 0; static int32 K = 0; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; ToastAge = BannerAge = 99; P->HP = 100; C->HouseHP = C->HouseMax();
+	auto Crowd = [&](int32 n) { const FCityFrame& F = C->Frame(); for (int32 i = 0; i < n; ++i) { const bool bFront = i % 3 == 0; const double s = i & 1 ? 1 : -1; const FVector2D Q(F.Out(bFront ? FVector(Rng.FRandRange(3300.f, 6800.f), Rng.FRandRange(-2600.f, 2600.f), 0) : FVector(Rng.FRandRange(-2600.f, 3600.f), s * Rng.FRandRange(2000.f, 3500.f), 0))); Mobs->Spawn(Q, false); } };
+	if (On(1))
+	{
+		C->Orders.Done[int(ECityOrder::Upstairs)] = true; C->Reward(ECityOrder::Upstairs); C->Attic.Finish(); for (int32 s = 0; s < FCityUpstairs::Seats; ++s) if (s % 4 != 3) { C->PutUp(s % 3 ? Round::R762 : Round::R50, s); C->Upper.Last().N = 4000; }
+		static const Round Mix[] = {Round::R762, Round::R556, Round::R9mm, Round::R50}; int32 n = 0; for (float s : {-1.f, 1.f}) for (float x = -2050; x < 2150; x += 230) { const FVector2D Q(x, s * (Ship::HalfW - Ship::RimGun)); if (C->CanPut(ECityThing::Gun, Q, s * 90)) { C->Things[C->Put(ECityThing::Gun, Q, s * 90, Mix[n++ % 4])].N = 4000; } }
+		for (float y = -1200; y < 1300; y += 260) { const FVector2D Q(Ship::HalfL - Ship::RimGun, y); if (C->CanPut(ECityThing::Gun, Q, 0)) C->Things[C->Put(ECityThing::Gun, Q, 0, Mix[n++ % 4])].N = 4000; } for (float s : {-1.f, 1.f}) { FVector2D Q; float Yw; if (AWCCity::Tub(FVector2D(2350, s * 1550), &Q, &Yw) && C->CanPut(ECityThing::Heavy, Q, Yw)) C->Things[C->Put(ECityThing::Heavy, Q, Yw)].Mag = 300; }
+		static const ECityThing Row[] = {ECityThing::Quad, ECityThing::Kiosk, ECityThing::Gunsmith, ECityThing::Twin, ECityThing::Chemist, ECityThing::Pawn, ECityThing::Welder, ECityThing::Signal}; int32 k = 0; for (auto& Q : C->Plots) if (k < 8) { const ECityThing T = Row[k]; const float Yw = Q.P.Y > 0 ? -90 : 90; if (C->CanPut(T, Q.P, Yw)) { C->Things[C->Put(T, Q.P, Yw)].N = 3000; ++k; } }
+		C->Settle(FVector2D(3300, 0), 0); C->Fuel = C->FuelMax; C->AddStake({FVector2D(9000, 0), 0}); C->bGo = true; P->Start(); Mobs->Setup(C, Field);
+	}
+	if (On(5)) Crowd(150); for (float t = 8; t < 60; t += 5) if (On(t)) Crowd(60); if (At < 6) return;
+	struct FCam { const TCHAR* N; FVector A, B; float Fov; }; static const FCam Cam[] = {
+		{TEXT("c01_bow"), {4300, -2700, 700}, {900, 0, 560}, 70}, {TEXT("c02_horde"), {3900, -3500, 330}, {900, -1300, 520}, 70}, {TEXT("c03_horde_low"), {-900, -4300, 260}, {900, -1300, 560}, 72}, {TEXT("c04_from_the_rail"), {-300, -1330, 960}, {2300, -3300, 40}, 80}, {TEXT("c05_stern"), {-4300, -2300, 1200}, {600, 0, 500}, 66},
+		{TEXT("c06_tower"), {500, -300, 1500}, {4200, 900, 200}, 82}, {TEXT("c07_gallery"), {-1750, 1640, 1010}, {1900, 1500, 700}, 78}, {TEXT("c08_street"), {-1900, 560, 600}, {1300, 900, 640}, 74}, {TEXT("c09_side_port"), {200, -4300, 1100}, {400, 0, 600}, 74}, {TEXT("c10_shops"), {-1500, 400, 590}, {-300, 1100, 600}, 72}};
+	static int32 Fed = -1; if (Fed != K && At > 6) { Fed = K; const FCityFrame& G = C->Frame(); if (K >= 1 && K <= 3) for (int32 i = 0; i < 170; ++i) Mobs->Spawn(FVector2D(G.Out(FVector(Rng.FRandRange(-600.f, 4300.f), -Rng.FRandRange(2050.f, 4300.f), 0))), false); }
+	if (K >= UE_ARRAY_COUNT(Cam)) return; static float T0 = 6; const auto& Q = Cam[K]; const FCityFrame& F = C->Frame(); bCam = true; const FVector A = F.Out(Q.A), B = F.Out(Q.B); CineAt = FVector(A.X, A.Y, FMath::Max(A.Z, double(Field->HeightAt(A.X, A.Y)) + 70)); CineLook = (B - CineAt).Rotation(); CineFov = Q.Fov; if (At - T0 > (K >= 1 && K <= 3 ? 1.6f : 4.f)) { Snap(Q.N); ++K; T0 = At; }
+}
+void AWCCityMode::Kept(float Real)
+{
+	// Make a mess, save it, leave through the title, come back with the mouse, and see what is missing.
+	static float At = 0; static int32 Was = 0; static double M0 = 0, S0 = 0; static int32 T0 = 0, U0 = 0, B0 = 0; static FVector2D P0; if (Was != Lap) { Was = Lap; At = 0; } const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City;
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("SAVE %s %s | things %d up %d belts %d money %.0f sorted %.0f x %.0f town %d tier %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, C->Things.Num(), C->Upper.Num(), C->Line.Belts(), C->Money, C->Sorted, C->Frame().P.X, AWCField::Town, Ship::Tier, *More)); };
+	if (Lap == 0)
+	{
+		if (On(2))
+		{
+			if (Ship::Tier > 1 && C->Tower.bOn && !C->Attic.Any()) { C->Orders.Done[int(ECityOrder::Upstairs)] = true; C->Reward(ECityOrder::Upstairs); C->Attic.Finish(); }
+			// One of everything that will go somewhere.
+			auto Free = [&](ECityThing K, Round R) { for (float y = -1500; y <= 1500; y += 125) for (float x = -2300; x <= 2300; x += 125) for (float yw : {0.f, 90.f}) { const FVector2D Q = CityBig(K) || K == ECityThing::Press || K == ECityThing::Assembly ? C->SnapPlot(K, FVector2D(x, y)) : FVector2D(x, y); if (C->CanPut(K, Q, yw)) { C->Put(K, Q, yw, R); return; } } Note(TEXT("SAVE no room for one")); };
+			for (int32 r = 0; r < 5; ++r) Free(ECityThing::Gun, Round(r)); Free(ECityThing::Heavy, Round::Count); Free(ECityThing::Hopper, Round::R9mm); Free(ECityThing::Panel, Round::Count); if (Ship::Tier > 0) { Free(ECityThing::Silo, Round::R762); C->Things.Last().N = 5000; } if (Ship::Tier > 1) { Free(ECityThing::Quad, Round::R50); Free(ECityThing::Press, Round::Count); Free(ECityThing::Assembly, Round::R556); C->Things.Last().Work = 3; }
+			for (int32 i = 0; i < C->Things.Num(); ++i) if (C->Things[i].Is(ECityThing::Gun) && C->Things[i].R == Round::R556) C->Dress(i, {Round::R556, 2, ECityTrigger::TwoBeat, ECityOddity::Glass}); if (C->Attic.bOn) for (int32 s : {1, 6, 20}) C->PutUp(Round::R762, s); C->Rack.Add({Round::R9mm, 1, ECityTrigger::LineUp, ECityOddity::Arc});
+			const int32 A = FCityLine::Outlet(0); if (A >= 0) for (int32 b = 0; b < FCityLine::Cells; ++b) { const auto L = C->Line.Path(A, b, false); if (L.Num() > 4 && L.Num() < 9 && C->Line.Can(L)) { C->Line.Lay(L, 0); break; } }
+			for (int32 i = 0; i < C->Crane.Finds.Num(); ++i) if (C->Crane.Finds[i].Kind == ECityThing::Wreck) { C->Crane.Flatten(i); break; } if (Land->Loot.Num() > 2) Land->Loot[2].bGone = true; Land->Litter(Field, 2000, 2600, 2); C->Pit(FVector2D(1500, -2500), 30); C->Marks = 1; C->Money = 1234; C->AddStake({FVector2D(C->Frame().P.X + 4200, 0), 0}); C->bGo = true;
+		}
+		if (On(26)) { C->bGo = false; } if (On(30)) { P->Look(C->Frame().Yaw + 150, -8); } if (On(31)) { Snap(TEXT("v_before")); const FVector Q = C->Frame().Out(FVector(-3600, 3000, 2300)); bCam = true; CineAt = Q; CineLook = FRotator(-25, C->Frame().Yaw - 38, 0); CineFov = 70; } if (On(32)) Snap(TEXT("v_before_out")); if (On(33)) bCam = false;
+		if (On(34)) { const double T = FPlatformTime::Seconds(); const bool b = Save(); const double Ms = (FPlatformTime::Seconds() - T) * 1000; Is(TEXT("saves without a hitch"), b && Ms < 12, FString::Printf(TEXT("%.1f ms"), Ms)); Save(true); const FString D = SaveDiff(); Is(TEXT("what is in the file is what is on the deck"), D.IsEmpty(), D); M0 = C->Money; S0 = C->Sorted; T0 = C->Things.Num(); U0 = C->Upper.Num(); B0 = C->Line.Belts(); P0 = C->Frame().P; ++Lap; ToTitle(); }
+		return;
+	}
+	if (On(4)) { FString L; Is(TEXT("title knows about it"), Page == ECityPage::Title && HasSave(&L), L); Snap(TEXT("v_title")); } if (On(5)) MenuClick(TEXT("Continue"));
+	if (On(6)) { Is(TEXT("continue button"), Page == ECityPage::None); Is(TEXT("everything came back"), LastDiff.IsEmpty(), LastDiff); Is(TEXT("same city"), C->Things.Num() == T0 && C->Upper.Num() == U0 && C->Line.Belts() == B0 && FMath::Abs(C->Money - M0) < 400 && FVector2D::Distance(C->Frame().P, P0) < 50); Snap(TEXT("v_after")); }
+	if (On(7)) { CineAt = C->Frame().Out(FVector(-3600, 3000, 2300)); bCam = true; CineLook = FRotator(-25, C->Frame().Yaw - 38, 0); CineFov = 70; } if (On(8)) Snap(TEXT("v_after_out")); if (On(9)) { bCam = false; C->bGo = true; S0 = C->Sorted; P0 = C->Frame().P; } if (On(24)) { Is(TEXT("drives on"), FVector2D::Distance(C->Frame().P, P0) > 200); Is(TEXT("sorts on"), C->Sorted > S0); } if (On(25)) { Save(true); const FString D = SaveDiff(); Is(TEXT("saves again"), D.IsEmpty(), D); }
 }
 void AWCCityMode::Wheel(float Real)
 {
@@ -544,7 +598,7 @@ void AWCCityMode::Fences(float Real)
 	if (On(4)) Round1(TEXT("first hull")); if (On(5)) Snap(TEXT("f_gap")); if (On(6)) { C->Reward(ECityOrder::FullCircle); C->Reward(ECityOrder::Business); C->Reward(ECityOrder::Corner); } if (On(8)) Round1(TEXT("with tubs")); if (On(10)) C->Splice(); if (On(13)) Round1(TEXT("long hull")); if (On(14)) Snap(TEXT("f_gap2"));
 	if (At > 14.5f && At < 18) { bCam = true; CineAt = F.Out(FVector(700, 1700, D + 420)); CineLook = (F.Out(FVector(0, 900, D)) - CineAt).Rotation(); CineFov = 65; } if (On(16)) Snap(TEXT("f_side")); if (On(18)) bCam = false;
 	// All three ladders on the long hull, there and back, and folded away afterwards.
-	for (int32 q = 0; q < 6; ++q) { const int32 k = q % 3; const float T0 = (q < 3 ? 20 : 58 - 21) + 7 * q; auto& A = C->Ladders[k]; if (On(T0)) { P->Where = ECityWhere::Aboard; P->L = A.Top(D); P->Look(F.Yaw + float(FMath::RadiansToDegrees(FMath::Atan2(A.Dir.Y, A.Dir.X))), -30); } for (float a : {.4f, 3.6f}) { if (On(T0 + a)) Key(EKeys::E, true); if (On(T0 + a + .2f)) Key(EKeys::E, false); } if (On(T0 + 1.6f)) Snap(FString::Printf(TEXT("f_ladder%d"), q)); static bool bDown = false; if (On(T0 + 3.4f)) bDown = P->Where == ECityWhere::Ground; if (On(T0 + 6.6f)) Note(FString::Printf(TEXT("FENCE %s ladder %d, hull %d | down %d up %d at %.0f %.0f %.0f folded %.2f"), bDown && P->Where == ECityWhere::Aboard && P->L.Z > 415 && A.T == 0 ? TEXT("ok  ") : TEXT("FAIL"), k, Ship::Tier + 1, bDown, P->Where == ECityWhere::Aboard, P->L.X, P->L.Y, P->L.Z, A.T)); }
+	for (int32 q = 0; q < 6; ++q) { const int32 k = q % 3; const float T0 = (q < 3 ? 20 : 58 - 21) + 7 * q; auto& A = C->Ladders[k]; if (On(T0)) { P->Where = ECityWhere::Aboard; P->L = A.Top(D); P->Look(F.Yaw + float(FMath::RadiansToDegrees(FMath::Atan2(A.Dir.Y, A.Dir.X))), -30); } for (float a : {.4f, 3.6f}) { if (On(T0 + a)) Key(EKeys::E, true); if (On(T0 + a + .2f)) Key(EKeys::E, false); } if (On(T0 + 1.6f)) Snap(FString::Printf(TEXT("f_ladder%d"), q)); static bool bDown = false; if (On(T0 + 3.4f)) bDown = P->Where == ECityWhere::Ground; if (On(T0 + 6.95f)) Note(FString::Printf(TEXT("FENCE %s ladder %d, hull %d | down %d up %d at %.0f %.0f %.0f folded %.2f"), bDown && P->Where == ECityWhere::Aboard && P->L.Z > 415 && A.T == 0 ? TEXT("ok  ") : TEXT("FAIL"), k, Ship::Tier + 1, bDown, P->Where == ECityWhere::Aboard, P->L.X, P->L.Y, P->L.Z, A.T)); }
 	if (On(42)) { bCam = true; C->Ladders[2].Hold = 4; } if (At > 42 && At < 49) { CineAt = F.Out(FVector(-420, 1560, 260)); CineLook = (F.Out(FVector(60, 1000, 290)) - CineAt).Rotation(); CineFov = 60; } if (On(44.5f)) Snap(TEXT("f_out")); if (On(48.5f)) Snap(TEXT("f_folded")); if (On(49)) bCam = false;
 	if (On(51)) { for (auto O : {ECityOrder::Mouth, ECityOrder::Lanes, ECityOrder::Savings, ECityOrder::Finders}) C->Reward(O); } if (On(52)) C->Splice(); if (On(55)) Round1(TEXT("outriggers")); if (On(56)) Snap(TEXT("f_wide")); if (On(80)) { bCam = true; C->Ladders[2].Hold = 4; } if (At > 80 && At < 83) { CineAt = F.Out(FVector(-520, 2260, 260)); CineLook = (F.Out(FVector(60, 1600, 290)) - CineAt).Rotation(); CineFov = 60; } if (On(82)) Snap(TEXT("f_wide_ladder")); if (On(83)) bCam = false;
 	// With nobody shooting, the sides of the long hull can still be climbed.
@@ -632,6 +686,8 @@ void AWCCityMode::Clicks(float Real)
 	static const bool bOvr = FParse::Param(FCommandLine::Get(), TEXT("wcup")); if (bOvr) { Overhead(Real); return; }
 	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
+	static const bool bCards = FParse::Param(FCommandLine::Get(), TEXT("wcpostcard")); if (bCards) { Postcards(Real); return; }
+	static const bool bKept = FParse::Param(FCommandLine::Get(), TEXT("wcsave")); if (bKept) { Kept(Real); return; }
 	static const bool bTwn = FParse::Param(FCommandLine::Get(), TEXT("wctown")); if (bTwn) { Towns(Real); return; }
 	static const bool bWid = FParse::Param(FCommandLine::Get(), TEXT("wcwide")); if (bWid) { Widened(Real); return; }
 	static const bool bCrane = FParse::Param(FCommandLine::Get(), TEXT("wccrane")); if (bCrane) { Salvage(Real); return; }
@@ -657,16 +713,24 @@ void AWCCityMode::Clicks(float Real)
 	if (On(38)) { City->Drive.F.P = FVector2D(1885, 2800); City->Drive.F.Yaw = 0; City->Route.Reset(); City->Drive.Leg = 0; City->AddStake({FVector2D(6000, 2800), 0}); City->bGo = true; } if (On(41)) { Is(TEXT("corner blocks it"), City->Hold == ECityHold::Corner || !City->bGo); Money0 = City->Frame().P.X; Key(EKeys::V, true); } if (On(56)) { Key(EKeys::V, false); Is(TEXT("backs out of a corner"), City->Frame().P.X < Money0 - 200); City->AddStake({FVector2D(4500, 0), 0}); City->bGo = true; } if (On(75)) { P->bDocked = false; P->CartP = City->Frame().Out(FVector(-3300, 0, 60)); } if (On(77)) Note(FString::Printf(TEXT("INPUT lane %.0f moving, cart just out"), City->LaneHigh())); if (On(83)) { Is(TEXT("garage lane clear while moving"), City->Moving() && City->LaneHigh() < 60); Note(FString::Printf(TEXT("INPUT lane %.0f"), City->LaneHigh())); } if (On(74)) { Is(TEXT("drives on afterwards"), City->Moving() && City->Hold == ECityHold::None); Note(FString::Printf(TEXT("INPUT at %.0f %.0f yaw %.0f"), City->Frame().P.X, City->Frame().P.Y, City->Frame().Yaw)); }
 }
 void AWCCityMode::Snap(const FString& N) { if (!bPics) return; FString Set = TEXT("city"); FParse::Value(FCommandLine::Get(), TEXT("wcset="), Set); FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Shots2") / Set / N + TEXT(".png"), true, false); }
+// A frame that took too long says why, as far as it knows.
+FString WCVram();
+static void SlowFrame(float Real)
+{
+	static double Gc = 0, GcAt = 0; static bool bSet = false; static float Quiet = 3; static double Mem = 0; if (!bSet) { bSet = true; FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([] { GcAt = FPlatformTime::Seconds(); }); FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([] { Gc += (FPlatformTime::Seconds() - GcAt) * 1000; }); }
+	const double M = FPlatformMemory::GetStats().UsedPhysical / 1048576.; if (Quiet > 0) Quiet -= Real; else if (Real > .15f) Note(FString::Printf(TEXT("SLOW %.0f ms | game %.0f, draw %.0f, rhi %.0f, gpu %.0f, disk %.0f in %d, gc %.0f, still loading %d, shaders waiting %d, mem %+.0f MB, t %.1f, %s |%s"), Real * 1000, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), WCA::LoadMs, WCA::LoadN, Gc, GetNumAsyncPackages(), PipelineStateCache::NumActivePrecacheRequests(), M - Mem, FPlatformTime::Seconds() - GStartTime, *WCVram(), *WCA::LoadWho.Left(400)));
+	Mem = M; Gc = 0; WCA::LoadMs = 0; WCA::LoadN = 0; WCA::LoadWho.Reset();
+}
 void AWCCityMode::Shots(float Real)
 {
 	Clicks(Real);
 	// -wcpages walks through the screens instead of playing.
 	static const bool bPages = FParse::Param(FCommandLine::Get(), TEXT("wcpages")); static float At = 0; if (bPages) { const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (On(6)) Snap(TEXT("p1_title")); if (On(7)) OpenPage(ECityPage::Settings); if (On(8)) Snap(TEXT("p2_settings")); if (On(9)) OpenPage(ECityPage::Pick); if (On(11)) Snap(TEXT("p3_pick")); if (On(12)) { Pick(1); Resume(); City->Money = 900; City->Xp = 4000; City->Found = 7; } if (On(14)) P->SetShop(true); if (On(15)) Snap(TEXT("p4_shop")); if (On(16)) { P->SetShop(false); OpenPage(ECityPage::Pause); UGameplayStatics::SetGamePaused(this, false); } if (On(17)) Snap(TEXT("p5_pause")); if (On(18)) { Resume(); OpenPage(ECityPage::Report); } if (On(20)) Snap(TEXT("p6_report")); }
-	PerfT += Real; PerfWorst = FMath::Max(PerfWorst, double(Real)); ++PerfN; if ((PerfIn -= Real) <= 0)
+	SlowFrame(Real); PerfT += Real; PerfWorst = FMath::Max(PerfWorst, double(Real)); ++PerfN; if ((PerfIn -= Real) <= 0)
 	{
 		PerfIn = 10; double W = 0; const double Sp = City->Surplus(&W); int32 G = 0, Kl = 0; for (auto& T : City->Things) if (T.Is(ECityThing::Gun)) { ++G; Kl += T.Kills; }
 		Note(FString::Printf(TEXT("PERF %.1f fps avg, worst %.1f ms, mem %.0f MB | t %.1f min x %.0f y %.0f v %.0f hold %d fuel %.0f tray %.0f sorted %.0f sold %.0f spare %.0f($%.0f) money %.0f xp %.0f heat %.0f alive %d aboard %d kills %d (guns %d by %d, crushed %d) dry %d house %.0f hp %.0f over %.0f"), PerfN / PerfT, PerfWorst * 1000, FPlatformMemory::GetStats().UsedPhysical / 1048576., Played / 60, City->Frame().P.X, City->Frame().P.Y, City->Drive.V, int32(City->Hold), City->Fuel, City->InTray(), City->Sorted, City->Sold, Sp, W, City->Money, City->Xp, City->Heat, Mobs->Alive(), Mobs->Aboard(), Kills, Kl, G, Mobs->Crushed, City->DryGuns(), City->HouseHP, Player() ? Player()->HP : 0, City->Overboard));
-		PerfT = 0; PerfN = 0; PerfWorst = 0;
+		Note(TEXT("MEM ") + WCVram()); PerfT = 0; PerfN = 0; PerfWorst = 0;
 	}
 	if (QuitAt > 0 && (QuitAt -= Real) <= 0) { QuitAt = 0; UE_LOG(LogWC, Display, TEXT("WC RUN COMPLETE")); FPlatformMisc::RequestExit(false); }
 }

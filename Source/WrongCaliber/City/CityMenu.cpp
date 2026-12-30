@@ -49,11 +49,14 @@ struct Die
 // The test rig, pointer and printing press all use these same stops.
 // None is the requisitions desk, visible only while the pawn has bShop set.
 inline int32 ShopRows = 6;      // six rows fill the page; more than that and they close up
+// Title has a fourth row on top once there is a city to go back to.
+bool GKept = false, GSure = false;
+FString GKeptLabel;
 Die Stop(PageId Page, int32 I)
 {
 	switch (Page)
 	{
-	case PageId::Title: return {86, 590 + I * 91.f, 500, 82};
+	case PageId::Title: return {86, (GKept ? 558 : 590) + I * 91.f, 500, 82};
 	case PageId::Pause: return {86, 455 + I * 91.f, 500, 82};
 	case PageId::Pick: return I == 3 ? Die{170, 931, 265, 73} : Die{170 + 536.f * I, 258, 508, 631};
 	case PageId::Settings: return I == 8 ? Die{204, 904, 310, 76} : Die{204, 257 + 76.f * I, 869, 70};
@@ -318,7 +321,7 @@ void Gate(Press& P, AWCCityMode& GM, float Width, int32 Sel, float Cursor, float
 	if (Break)
 	{
 		P.Word(TEXT("ON BREAK"),86,192,525,112,Paper,Ink);
-		P.Text(TEXT("Paused. This demo does not save."),86,360,19,Soft,false);
+		P.Text(GM.SavedAt < 0 ? FString(TEXT("Paused. The city is written down once a minute.")) : FString::Printf(TEXT("Paused. Last written down %s ago."),*Time(FMath::Max(0.,GM.Played-GM.SavedAt))),86,360,19,Soft,false,0,525);
 		P.Stripes(86,401,15,17,13,Gold);
 	}
 	else
@@ -328,10 +331,11 @@ void Gate(Press& P, AWCCityMode& GM, float Width, int32 Sel, float Cursor, float
 		P.Wear(86,195,525,313,420,C(10,24,26,110));
 		P.Box(86,542,525,2,Rule);
 	}
-	static const TCHAR* Start[] = {TEXT("START THE CITY"),TEXT("SETTINGS"),TEXT("QUIT")};
+	const TCHAR* Start[] = {TEXT("CONTINUE"),GSure ? TEXT("REPLACE THE OLD ONE?") : GKept ? TEXT("NEW CITY") : TEXT("START THE CITY"),TEXT("SETTINGS"),TEXT("QUIT")};
+	const int32 First = GKept ? 0 : 1;
 	static const TCHAR* Pause[] = {TEXT("RESUME"),TEXT("SETTINGS"),TEXT("START AGAIN"),TEXT("QUIT")};
-	for (int32 I=0; I<(Break ? 4 : 3); ++I)
-		P.Row(Stop(GM.Page,I),Break ? Pause[I] : Start[I],I,I==Sel);
+	for (int32 I=0; I<(Break ? 4 : 4-First); ++I)
+		P.Row(Stop(GM.Page,I),Break ? Pause[I] : Start[I+First],I,I==Sel);
 	P.Box(64,Stop(GM.Page,0).Y+91*Cursor,10,82,Gold);
 	P.Ruler(86,942,50,10,Rule);
 	P.Text(Break ? TEXT("ARROWS   Select       ENTER   Confirm       ESC   Resume") : TEXT("ARROWS   Select       ENTER   Confirm"),86,991,15,Soft,true,0,520);
@@ -341,10 +345,10 @@ void Gate(Press& P, AWCCityMode& GM, float Width, int32 Sel, float Cursor, float
 	P.Sheet(X,879,380,125,26,C(8,21,23,238));
 	P.Box(X,879,8,125,Gold);
 	P.Box(X+27,938,316,2,Rule);
-	if (!Break) P.Ruler(X+220,958,12,10,Rule);
+	if (!Break && !GKept) P.Ruler(X+220,958,12,10,Rule);
 	P.Stripes(X+280,902,5,13,13,Gold);
 	P.Text(Break ? TEXT("TRIP METER") : TEXT("01   /   BREAKWATER"),X+30,916,17,Gold);
-	P.Text(Break ? FString::Printf(TEXT("%.0f m     /     %s"),GM.City->Drive.Gone/100.,*Time(GM.Played)) : FString(TEXT("Population  1")),X+30,966,20,Paper,true,0,Break ? 307 : 181);
+	P.Text(Break ? FString::Printf(TEXT("%.0f m     /     %s"),GM.City->Drive.Gone/100.,*Time(GM.Played)) : GKept ? GKeptLabel : FString(TEXT("Population  1")),X+30,966,20,Paper,true,0,Break || GKept ? 307 : 181);
 	P.DY-=Seat*95;
 }
 
@@ -683,9 +687,9 @@ FVector2D SWCCityMenu::Where(FName Button)
 	FVector2D Size(1920,1080);
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Size);
 	const Frame F(Size);
-	const PageId P = Button==TEXT("Start") ? PageId::Title : Button==TEXT("9mm") ? PageId::Pick :
+	const PageId P = Button==TEXT("Start") || Button==TEXT("Continue") ? PageId::Title : Button==TEXT("9mm") ? PageId::Pick :
 		Button==TEXT("Resume") ? PageId::Pause : PageId::None;
-	const Die D = Stop(P,P==PageId::Pick ? 1 : 0);
+	const Die D = Stop(P,P==PageId::Pick || (GKept && Button==TEXT("Start")) ? 1 : 0);
 	return FVector2D((D.X+D.W*.5f+(Anchored(P) ? 0 : F.Mid))*F.Scale/Size.X, .5+(D.Y+D.H*.5f-540)*F.Scale/Size.Y);
 }
 
@@ -719,13 +723,15 @@ void SWCCityMenu::Layout()
 		Selected=Page==PageId::Pick ? FMath::Clamp(GM->PickHover,0,2) : 0;
 		Previous=float(Selected);
 		DownIndex=TabHover=-1;
-		bDragging=false;
+		bDragging=GSure=false;
+		if (Page==PageId::Title) GKept=AWCCityMode::HasSave(&GKeptLabel);
 		Dept=0;
 		Order.Reset();
 	}
 	switch (Page)
 	{
-	case PageId::Title: case PageId::Report: Count=3; break;
+	case PageId::Title: Count=GKept ? 4 : 3; break;
+	case PageId::Report: Count=3; break;
 	case PageId::Pause: case PageId::Pick: Count=4; break;
 	case PageId::Settings: Count=9; break;
 	case PageId::None:
@@ -757,7 +763,7 @@ void SWCCityMenu::Select(int32 Index)
 {
 	if (Selected==Index || Index<0 || Index>=Count) return;
 	Previous=float(Selected);
-	Selected=Index;
+	Selected=Index; GSure=false;
 	Changed=FPlatformTime::Seconds();
 	if (Page==PageId::Pick && Selected<3) GM->PickHover=Selected;
 }
@@ -865,14 +871,21 @@ void SWCCityMenu::Activate(int32 Direction)
 		}
 		return;
 	}
-	if (Selected==0)
+	if (Page==PageId::Title)
 	{
-		if (Page==PageId::Title) GM->OpenPage(PageId::Pick);
-		else GM->Resume();
+		switch (Selected+(GKept ? 0 : 1))
+		{
+		case 0: if (!GM->Continue()) { GKept=false; Count=3; } break;
+		case 1: if (GKept && !GSure) GSure=true; else GM->OpenPage(PageId::Pick); break;
+		case 2: GM->OpenPage(PageId::Settings); break;
+		default: UKismetSystemLibrary::QuitGame(GM.Get(),nullptr,EQuitPreference::Quit,false);
+		}
+		return;
 	}
+	if (Selected==0) GM->Resume();
 	else if (Selected==1) GM->OpenPage(PageId::Settings);
-	else if (Page==PageId::Pause && Selected==2) GM->Restart();
-	else UKismetSystemLibrary::QuitGame(GM.Get(),nullptr,EQuitPreference::Quit,false);
+	else if (Selected==2) GM->Restart();
+	else { GM->Save(true); UKismetSystemLibrary::QuitGame(GM.Get(),nullptr,EQuitPreference::Quit,false); }
 }
 
 FReply SWCCityMenu::OnKeyDown(const FGeometry&, const FKeyEvent& E)

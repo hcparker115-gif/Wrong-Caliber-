@@ -40,5 +40,8 @@ chk h 120 -wccal=1 -wcfrom=13 -wcskip
 chk m 280 -wccal=1 -wcfrom=14 -wctower
 chk 2 160 -wccal=1 -wcfrom=15 -wcworks
 chk 3 480 -wccal=1 -wcfrom=16 -wcup
+chk 4 85 -wccal=1 -wcsave
+chk 5 85 -wccal=1 -wcfrom=10 -wcsave
+chk 6 85 -wccal=1 -wcfrom=16 -wcsave
 chk t 385 -wctour=1
-for k in ${ONLY:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 t}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+for k in ${ONLY:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 4 5 6 t}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|SAVE|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
