@@ -42,10 +42,10 @@ const TCHAR* AWCCity::TriggerName(ECityTrigger T) const { return Txt(T); }
 const TCHAR* AWCCity::OddityName(ECityOddity T) const { return Txt(T); }
 
 // ---------------------------------------------------------------- what the railing stops
-bool AWCCity::OpenEdge(const FVector2D& Q) const { return Q.X < 0 && (FMath::Abs(Q.Y) < Ship::PadHalfY - 24 || FMath::Abs(Q.Y - Ship::StairY) < StairHalf() - 14); }
+bool AWCCity::OpenEdge(const FVector2D& Q) const { return Q.X < 0 && FMath::Abs(Q.Y) < Ship::PadHalfY - 24; }
 bool AWCCity::Fenced(const FVector2D& From, const FVector2D& To) const
 {
-	// The way over the side is by the stairs or the pad. Nobody is stopped from coming back in.
+	// The way over the side is by a ladder or the pad. Nobody is stopped from coming back in.
 	const double Hx = Ship::HalfL - 34, Hy = Ship::HalfW - 40; const FVector2D A = From.GetAbs(), B = To.GetAbs(); if (A.X > Ship::HalfL + 2 || A.Y > Ship::HalfW + 2) return false;
 	if (B.Y > Hy && B.Y > A.Y + 1e-4) return true; if (B.X > Hx && !OpenEdge(To)) return B.X > A.X + 1e-4 || OpenEdge(From); return false;
 }
@@ -53,7 +53,22 @@ bool AWCCity::Post(const FVector2D& Q, float Up) const
 {
 	// Corner tubs, and the guard round the hatch.
 	if (bCorner && Up < 205) { FVector2D At; if (Tub(Q, &At) && FVector2D::Distance(Q, At) < 184) return true; }
-	const FVector2D D = Q - FVector2D(Ship::HatchX, 0); return Up < 108 && FMath::Abs(D.X) < 100 && FMath::Abs(D.Y) < 96 && (FMath::Abs(D.Y) > 44 || D.X < -44);
+	const FVector2D D = Q - FVector2D(Ship::HatchX, 0); return Up < 108 && D.X > -98 && D.X < 86 && FMath::Abs(D.Y) < 92 && (FMath::Abs(D.Y) > 44 || D.X < -44);
+}
+void AWCCity::HangLadders()
+{
+	const float DZ = Body().DeckZ; for (int32 k = 0; k < Ladders.Num(); ++k) { FLadder& A = Ladders[k]; A.Dir = k ? FVector2D(0, k == 1 ? -1 : 1) : FVector2D(-1, 0); A.P = k ? FVector2D(0, A.Dir.Y * Ship::HalfW) : FVector2D(-Ship::HalfL, Ship::StairY); A.Root->SetRelativeLocationAndRotation(FVector(A.P, DZ), FRotator(0, float(FMath::RadiansToDegrees(FMath::Atan2(A.Dir.Y, A.Dir.X))), 0)); A.Hold = 0; A.T = .001f; } Ladder(1);
+}
+bool AWCCity::LadderWay(const FCityBlock& B) const { for (auto& A : Ladders) if (CityOverlap(B, {A.P - A.Dir * 50, FVector2D(A.Dir.X != 0 ? 50 : 40, A.Dir.X != 0 ? 40 : 50), 0})) return true; return false; }
+void AWCCity::Ladder(float Dt)
+{
+	for (FLadder& A : Ladders)
+	{
+		const bool bWant = A.Hold > 0; A.Hold -= Dt; const float To = bWant ? 1 : 0; if (A.T == To) continue; if (A.T == 0 || A.T == 1) Fx->Play(TEXT("Purchase_Clunk"), 4, Frame().Out(FVector(A.P, Body().DeckZ)), .35f, .1f, 1600);
+		A.T = FMath::FInterpConstantTo(A.T, To, Dt, bWant ? 2.4f : 1.3f); const float e = FMath::SmoothStep(0.f, 1.f, A.T); A.Mid->SetRelativeLocation(FVector(0, 0, -137 * e)); A.Low->SetRelativeLocation(FVector(0, 0, -275 * e));
+		// The bars across the gap swing up like a level crossing.
+		for (int32 b = 0; b < 2; ++b) { const float a = 84 * e, c = FMath::Cos(FMath::DegreesToRadians(a)), s = FMath::Sin(FMath::DegreesToRadians(a)); A.Bar[b]->SetRelativeLocationAndRotation(FVector(-10 - 6 * b, -A.Half + A.Half * c, 58 + 46 * b + A.Half * s), FRotator(a, 90, 0)); }
+	}
 }
 void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Cal)
 {
@@ -65,7 +80,11 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 	for (auto* N : {TEXT("BW_Hull"), TEXT("BW_PadArm")}) if (WCA::Mesh(N)) Mesh(N, RootComponent, FVector::ZeroVector);
 	if (!WCA::Mesh(TEXT("BW_Hull"))) { Box(RootComponent, FVector(0, 0, 400), R0, FVector(2400, 1600, 40), TEXT("M_Metal")); Box(RootComponent, FVector(300, 0, 235), R0, FVector(1790, 610, 290), TEXT("M_Metal")); Box(RootComponent, FVector(-900, 0, 82), R0, FVector(600, 600, 20), TEXT("M_Metal")); for (float S : {-1.f, 1.f}) Box(RootComponent, FVector(-900, S * 312, 236), R0, FVector(600, 24, 290), TEXT("M_Metal")); }
 	Ship::RampRun = 260; if (WCA::Mesh(TEXT("BW_Rails_1"))) RailPart = Mesh(TEXT("BW_Rails_1"), RootComponent, FVector::ZeroVector);
-	Bars.Reset(); for (float S : {-1.f, 1.f}) for (float Z : {58.f, 104.f}) Bars.Add(Box(RootComponent, FVector(0, S * (Ship::HalfW - 10), DZ + Z), R0, FVector(124, 5, 5), TEXT("M_Hazard")));      // the gap amidships
+	Ladders.Reset(); for (int32 k = 0; k < 3; ++k)
+	{
+		FLadder A; A.Half = k ? 62 : 80; A.Root = Node(RootComponent, FVector::ZeroVector); Mesh(TEXT("BW_Ladder_Top"), A.Root, FVector::ZeroVector); A.Mid = Mesh(TEXT("BW_Ladder_Mid"), A.Root, FVector::ZeroVector); A.Low = Mesh(TEXT("BW_Ladder_Low"), A.Root, FVector::ZeroVector); for (int32 b = 0; b < 2; ++b) A.Bar[b] = Box(A.Root, FVector::ZeroVector, R0, FVector(A.Half * 2, 5, 5), TEXT("M_Hazard")); Ladders.Add(A);
+	}
+	HangLadders();
 	const bool bNewIntake = WCA::Mesh(TEXT("BW_Intake_R")) != nullptr;
 	// Four bogies. The links and wheels are instances that really go round.
 	for (float X : {-Ship::BogieX, Ship::BogieX}) for (float Y : {-Ship::BogieY, Ship::BogieY}) if (WCA::Mesh(TEXT("BW_Bogie"))) WCA::AddMesh(this, RootComponent, TEXT("BW_Bogie"), FTransform(FVector(X, Y, 0))); else Box(RootComponent, FVector(X, Y, 150), R0, FVector(420, 60, 120), TEXT("M_Metal"));
@@ -79,7 +98,6 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 		else if (WCA::Mesh(TEXT("City_Trunk"))) { Mesh(TEXT("City_Trunk"), RootComponent, FVector(Ship::HalfL, S * ShoeY, 160)); Mesh(TEXT("City_Trunk_Surface"), RootComponent, FVector(Ship::HalfL, S * ShoeY, 160)); }
 		else Box(RootComponent, FVector(950, S * ShoeY, 335), FRotator(-36.5f, 0, 0), FVector(620, 150, 30), TEXT("M_Metal"));
 	}
-	if (WCA::Mesh(TEXT("BW_Stair_1"))) StairPart = Mesh(TEXT("BW_Stair_1"), RootComponent, FVector(-1200, Ship::StairY, DZ)); else for (int32 i = 0; i < 14; ++i) Box(RootComponent, FVector(-1212 - i * 23, Ship::StairY, DZ - 20 - i * 28), R0, FVector(26, 120, 6), TEXT("M_Metal"));
 	if (WCA::Mesh(TEXT("BW_Ramp_1"))) RampPart = Mesh(TEXT("BW_Ramp_1"), RootComponent, FVector(-1200, 0, Ship::BayZ)); else { auto* H = Node(RootComponent, FVector(-1200, 0, Ship::BayZ)); Box(H, FVector(-138, 0, -5), R0, FVector(276, 580, 10), TEXT("M_Hazard")); RampPart = H; }
 	for (int32 r = 0; r < 8; ++r) { auto* C = WCA::AddInstanced(this, RootComponent, WCA::Mesh(FString(TEXT("Rounds_")) + WCA::RoundId(Round(r))), false, false); C->SetCullDistances(5000, 6000); RoundSets.Add(C); RoundPool[r].Comp = C; }
 	auto Lamp = [&](const FVector& At, float Cd, const FLinearColor& C) { auto* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetRelativeLocation(At); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetLightColor(C); L->SetAttenuationRadius(900); L->SetCastShadows(false); L->RegisterComponent(); AddInstanceComponent(L); };
@@ -317,7 +335,7 @@ bool AWCCity::CanPut(ECityThing K, const FVector2D& P, float Yaw, int32 Skip, FS
 	if (K == ECityThing::Pad || K == ECityThing::Depot) return No(TEXT("That is welded down"));
 	if ((K == ECityThing::Gun || K == ECityThing::Heavy) && !Ship::OnWalk(P)) return No(TEXT("Guns stand on the outer walk"));
 	for (float X : {-1.f, 1.f}) for (float Y : {-1.f, 1.f}) { const FVector2D C = P + CityTurn(FVector2D(B.Half.X * X, B.Half.Y * Y), Yaw); if (FMath::Abs(C.X) > Body().HalfL - 6 || FMath::Abs(C.Y) > Body().HalfW - 6) return No(TEXT("Hangs over the edge")); }
-	if (CityOverlap(B, {FVector2D(50 - Ship::HalfL, Ship::StairY), FVector2D(50, 90), 0})) return No(TEXT("Keep the stairs clear"));
+	if (LadderWay(B)) return No(TEXT("Keep the way to the ladder clear"));
 	if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(80, 80), 0})) return No(TEXT("Keep the garage hatch clear"));
 	for (auto& X : Fixed) if (CityOverlap(B, X)) return No(TEXT("The intake belts run here"));
 	if (CityOverlap(B, {FVector2D(Ship::DepotX - 295, 0), FVector2D(45, 230), 0})) return No(TEXT("Leave room in front of the bins"));
@@ -432,7 +450,7 @@ void AWCCity::Reward(ECityOrder O)
 	case ECityOrder::FirstLine: if (Line.EdgeKind < 1) Line.SetEdge(1); Spare[int(ECityThing::Belt)] += 10; ++Spare[int(ECityThing::Picker)]; break;
 	case ECityOrder::FullCircle: Line.SetEdge(2); Spare[int(ECityThing::Belt)] += 10; if (!bCorner) Swap(RailPart, TEXT("BW_Rails_3"), FVector::ZeroVector); break;
 	case ECityOrder::Business:
-		bRear = true; Ship::RampRun = 580; Swap(StairPart, TEXT("BW_Stair_4"), FVector(-1200, Ship::StairY, DZ)); Swap(RampPart, TEXT("BW_Ramp_4"), FVector(-1200, 0, Ship::BayZ)); GatePart = WCA::AddMesh(this, RootComponent, TEXT("BW_Stair_Gate"), FTransform(FVector(-1200, 356, DZ)));
+		bRear = true; Ship::RampRun = 580; Swap(RampPart, TEXT("BW_Ramp_4"), FVector(-1200, 0, Ship::BayZ));
 		for (auto* N : {TEXT("BW_Plough_L"), TEXT("BW_Plough_R")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity);
 		for (float Y : {-751.f, 751.f}) { WCA::AddMesh(this, RootComponent, TEXT("BW_Reverse_Lamp"), FTransform(FVector(-948, Y, DZ))); BackLamps.Add(WCA::AddMesh(this, RootComponent, TEXT("BW_Reverse_Lamp_Lens"), FTransform(FVector(-948, Y, DZ)))); } break;
 	case ECityOrder::Corner:
@@ -514,8 +532,8 @@ void AWCCity::Splice()
 	for (auto* N : {TEXT("BW2_Hull"), TEXT("BW2_BlankingPlate")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); RailPart = WCA::AddMesh(this, RootComponent, TEXT("BW2_Rails"), FTransform::Identity);
 	for (float X : {-Ship::BogieX, 0.f, Ship::BogieX}) for (float Y : {-Ship::BogieY, Ship::BogieY}) WCA::AddMesh(this, RootComponent, TEXT("BW_Bogie"), FTransform(FVector(X, Y, 0)));
 	auto More = [&](UInstancedStaticMeshComponent* I, TArray<FTransform>& T, int32 n) { TArray<FTransform> A; A.Init(FTransform::Identity, n); T.Append(A); I->AddInstances(A, false, false, false); }; More(LinkSet, LinkT, 2 * Ship::Links); More(BigSet, BigT, 4); More(SmallSet, SmallT, 4); bTread = false;
-	for (auto& B : Bars) if (B) { const FVector A = B->GetRelativeLocation(); B->SetRelativeLocation(FVector(0, FMath::Sign(A.Y) * (Ship::HalfW - 10), A.Z)); }
-	for (auto& D : Downs) D.P = Ship::Moved(D.P); AddDown(0, -1000); AddDown(0, 1000);
+	HangLadders();
+	for (auto& D : Downs) D.P = Ship::Moved(D.P); AddDown(190, -1000); AddDown(190, 1000);
 	for (auto& B : Fixed) B.C = Ship::Moved(B.C); for (auto& L : TrunkLine) for (FVector& Q : L) Q.X += Ship::Long;
 	for (int32 k = 0; k < BinSets.Num(); ++k) { for (int32 i = 0; i < 220; ++i) BinSets[k]->UpdateInstanceTransform(i, GNo, false, false, true); BinShown[k] = 0; } Flights.Reset(); FeedKey = -1; HeapIn = 0; WayFrom = FVector2D(1e9, 0);
 	for (int32 i = 0; i < Things.Num(); ++i) Move(i, Ship::Moved(Things[i].P), Things[i].Yaw); ++Version; Mobs->Splice(); if (OnSplice) OnSplice();
@@ -692,7 +710,7 @@ void AWCCity::Advance(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCCity_Advance);
 	Time += Dt; if (Lock > 0) Lock -= Dt; Heat = FMath::Max(0.f, Heat - Dt * (1.1f + Heat * .022f)); if (Lock <= 0) HouseHP = FMath::Min(HouseMax(), HouseHP + Dt * 2.5f); for (auto& T : Things) if (T.Is(ECityThing::Panel)) T.HP = FMath::Min(PanelMax(), T.HP + Dt * 1.5f);
-	Works(Dt); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } if (GatePart) { bool bNear = false; if (GateNear > 0) { GateNear -= Dt; bNear = true; } GateT = FMath::FInterpTo(GateT, bNear ? 1.f : 0.f, Dt, 5); GatePart->SetRelativeRotation(FRotator(0, -90 * GateT, 0)); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); } Draw(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
+	Works(Dt); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } Ladder(Dt); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); Draw(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
 }
 
 // ---------------------------------------------------------------- requisitions

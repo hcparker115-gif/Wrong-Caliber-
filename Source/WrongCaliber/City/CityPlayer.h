@@ -34,7 +34,7 @@ public:
 	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
 	int32 LookAt = -1;                                                        // the thing under the crosshair
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera; bool Aiming() const { return Aim > .5f; }
-	void Walk(float Dt);
+	void Walk(float Dt); int32 Rung = -1; bool bClimbUp = false, bOnRung = false; void Grab(int32 k); void Climb(float Dt);
 private:
 	bool Down(const FKey& K) const; bool Pressed(const FKey& K) const; void Drive(float Dt); void Gunner(float Dt); void Plan(float Dt); void Build(float Dt); void Use(float Dt); void Shoot(float Dt); bool FireHand(const FVector& Dir); void ShowHands(float Dt); void BuildHand(); void ShowBox(); void ShowCart(float Dt); void SetGhost(); int32 Aimed(float Far, FVector* At = nullptr) const; int32 AimedCell(float Far) const; void BuildLine(float Dt, const FVector2D& G); float FloorAt(const FVector& Q) const; bool Hits(const FVector2D& Q, float Z) const; void Collect(float Dt);
 	AWCCityMode* GM = nullptr; FRandomStream Rng; float Cool = 0, Aim = 0, Kick = 0, Slide = 0, Bob = 0, StepDist = 0, GunBusy = 0, GunUp = 1, Winch = 0, WantFov = 85, CartRoll = 0, CartPitch = 0, Spin = 0, SinceShot = 9, LoadT = 0, BoxUp = 0, RampT = 1, Act = 0; FVector2D Sway = FVector2D::ZeroVector; float LastYaw = 0; bool bLow = false; FVector DockFrom = FVector::ZeroVector; float DockYaw = 0;

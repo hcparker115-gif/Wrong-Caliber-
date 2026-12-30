@@ -1,4 +1,4 @@
-// Visitors to a city that will not stay put: they cross the ammunition, climb the stairs or the sides, and head for the control house.
+// Visitors to a city that will not stay put: they cross the ammunition, climb the sides, and head for the control house.
 // Plain arrays, no actor each. Drawn as instances whose walk is played by the material, like the old horde.
 #pragma once
 #include "CoreMinimal.h"
@@ -37,7 +37,7 @@ public:
 	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
 	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1; bool bPressure = true; int32 Crushed = 0;
 private:
-	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bStairs = false, bSleep = false, bSide = false; };
+	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; };
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
 	static int32 CellAt(const FVector2D& P); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
 	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 72, DY = 40;

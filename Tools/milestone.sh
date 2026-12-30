@@ -13,12 +13,12 @@ bash Tools/demo.sh ${tag}s 80 -wccal=1 -wcship -wcset=${tag}s | head -1
 bash Tools/demo.sh ${tag}w 84 -wccal=1 -wcwheel -wcset=${tag}w | head -1
 bash Tools/demo.sh ${tag}c 92 -wcclick -wcset=${tag}c | head -1
 bash Tools/demo.sh ${tag}b 75 -wccal=1 -wcbelt -wcset=${tag}b | head -1
-bash Tools/demo.sh ${tag}o 232 -wccal=1 -wcorder -wcset=${tag}o | head -1
+bash Tools/demo.sh ${tag}o 236 -wccal=1 -wcorder -wcset=${tag}o | head -1
 bash Tools/demo.sh ${tag}k 60 -wccal=1 -wccorner -wcset=${tag}k | head -1
 bash Tools/demo.sh ${tag}p 200 -wccal=1 -wcsplice -wcset=${tag}p | head -1
 bash Tools/demo.sh ${tag}j 160 -wccal=1 -wcfrom=6 -wcskip -wcset=${tag}j | head -1
 bash Tools/demo.sh ${tag}q 110 -wccal=1 -wcfrom=7 -wcskip -wcset=${tag}q | head -1
 bash Tools/demo.sh ${tag}l 130 -wccal=0 -wclane -wcset=${tag}l | head -1
-bash Tools/demo.sh ${tag}f 100 -wccal=1 -wcfence -wcset=${tag}f | head -1
+bash Tools/demo.sh ${tag}f 88 -wccal=1 -wcfence -wcset=${tag}f | head -1
 bash Tools/demo.sh ${tag}t 385 -wctour=1 -wcset=${tag}t | head -1
 for k in s w c b o k p j q l f t; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TOUR).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done

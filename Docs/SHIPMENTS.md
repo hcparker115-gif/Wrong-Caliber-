@@ -79,3 +79,7 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 ## The edge lane is yours, and the railing is real (milestone 7)
 - Edge belt is its own kit item. [X] lifts a metre, [Shift + X] the whole run, and it can be laid anywhere on deck, bends both ways. A gun on the outer walk feeds from any edge belt straight in line within about three metres. Ten more metres cost $90. Once it has been touched, rewards hand over loose pieces instead of relaying the ring, and the splice stretches whatever is there.
 - The railing, stair handrails, hatch guard and corner tubs now stop the player; the ways off are the stairs, the pad and the garage. The gap amidships has a barrier. Tops of things hold you up. Checks: -wclane (8), -wcfence (7).
+
+## Ladders instead of stairs
+- Three folding ladders (BW_Ladder_Top, _Mid, _Low; Art/Blender/bw_kit_j.py): stern at Y +446, and amidships on both sides at X 0. [E] at the top or at the foot drops one and climbs it; [W]/[S] turn round, [Space] lets go. Nobody on it, it folds up out of reach. The bars across each gap swing with it.
+- Zombies can no longer walk aboard at the stern. They climb the hull sides. The middle guns under the rim on the long hull moved to X 190 to clear the side ladders.

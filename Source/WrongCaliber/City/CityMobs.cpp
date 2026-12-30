@@ -70,7 +70,7 @@ void AWCMobs::DeckMap()
 bool AWCMobs::Spawn(const FVector2D& P, bool bRise, bool bSleep)
 {
 	if (Idle.IsEmpty()) return false; FMob& m = M[Idle.Pop(EAllowShrinking::No)]; m = FMob(); m.S = Walk; m.P = FVector(P, Field->DriveAt(P.X, P.Y)); const bool bRun = Rng.FRand() < .22f; m.Speed = bRun ? Rng.FRandRange(235.f, 285.f) : Rng.FRandRange(110.f, 170.f);
-	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); m.bStairs = Rng.FRand() < (City->bRear ? .25f : .5f); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; return true;
+	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); Rng.FRand(); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; return true;
 }
 bool AWCMobs::SpawnFar(const FVector& Eye, const FVector& Look)
 {
@@ -145,7 +145,7 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	else if (FMath::Abs(L.X) < 2300 + Ship::Sx && FMath::Abs(L.Y) < 1900 + Ship::Sy)
 	{
 		// Close enough to pick a way up.
-		const FVector2D A(L); if (m.Go.IsZero()) m.Go = m.bStairs || (L.X < -Ship::HalfL && FMath::Abs(L.Y) < 700) ? FVector(-30 - Ship::HalfL - City->StairRun(), Ship::StairY + (m.Phase - .5) * City->StairHalf(), 1) : FVector(FMath::Clamp(L.X + (m.Phase - .5) * 700, -1050. - Ship::Sx, 850. + Ship::Sx), L.Y > 0 ? 62 + Ship::HalfW : -62 - Ship::HalfW, 1);
+		const FVector2D A(L); if (m.Go.IsZero()) m.Go = FVector(FMath::Clamp(L.X + (m.Phase - .5) * 700, -1050. - Ship::Sx, 850. + Ship::Sx), L.Y > 0 ? 62 + Ship::HalfW : -62 - Ship::HalfW, 1);
 		const FVector2D G(m.Go), D = Route(A, G) - A; if (FVector2D::Distance(A, G) < 55 && City->Lock <= 0) { m.S = Climb; m.L = FVector(G, m.P.Z); m.Prey = -1; m.Since = float(Now); return; } Want = CityTurn(D.GetSafeNormal(), F.Yaw);
 	}
 	else
@@ -168,13 +168,6 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 	switch (m.S)
 	{
 	case Climb:
-		if (m.L.X < -40 - Ship::HalfL)
-		{
-			// The stairs. Nobody can put a wall here, which cuts both ways.
-			for (const FMob& o : M) if (&o != &m && o.S == Climb && o.L.X > m.L.X && o.L.X < m.L.X + 55 && FMath::Abs(o.L.Y - m.L.Y) < 45) return;
-			m.L.X += FMath::Min(m.Speed, 190.f) * (City->bRear && m.L.X > -220 - Ship::HalfL ? .3f : .82f) * Dt; m.L.Z = FMath::Max(m.L.Z, City->StairZ(m.L.X)); Turn(FVector2D(1, 0)); if (m.L.X > -40 - Ship::HalfL) { m.L.X = 15 - Ship::HalfL; m.L.Z = DZ; m.S = Deck; }
-		}
-		else
 		{
 			const float Side = m.L.Y > 0 ? 1 : -1; Turn(FVector2D(0, -Side)); if (m.L.Z < DZ - 95) { for (const FMob& o : M) if (&o != &m && (o.S == Climb || o.S == HitWall) && o.L.Y * Side > 0 && FMath::Abs(o.L.X - m.L.X) < 50 && o.L.Z > m.L.Z && o.L.Z < m.L.Z + 170) return; m.L.Z += (55 + m.Speed * .12f) * Dt; return; }
 			const FCityBlock Me{FVector2D(m.L.X, Side * (Ship::HalfW - 48)), FVector2D(24, 34), 0}; for (int32 k = 0; k < City->Things.Num(); ++k) if (!City->Things[k].Is(ECityThing::Pad) && CityOverlap(Me, City->Foot(City->Things[k]))) { if (City->Things[k].Is(ECityThing::Panel)) { m.S = HitWall; m.Prey = k; m.Next = float(Now) + 1; } else m.L.X += (m.Phase > .5f ? 60 : -60) * Dt; return; }
