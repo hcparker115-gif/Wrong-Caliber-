@@ -22,7 +22,7 @@ public:
 
 	// ---- hand weapon
 	int32 Mag = 0, Pocket = 0; float Reload = 0, HitMark = 0, KillMark = 0, Spread = 0, Heat = 0; bool bHot = false; const wc::HandDef& Hand() const; int32 PocketMax() const { return Hand().magazine * 6; } wc::Round Mine() const; void Refill();
-	wc::Round Box = wc::Round::Count; int32 BoxN = 0;                        // what is being carried across the deck
+	wc::Round Box = wc::Round::Count; int32 BoxN = 0, BoxV = 0;                        // what is being carried across the deck
 
 	// ---- the cart
 	bool bDocked = true; float Dock = 0, CartV = 0, CartYaw = 0, Steer = 0; FVector CartP = FVector::ZeroVector; TArray<int32> Cargo; int32 Rounds = 0; void Board(); int32 Near = -1; int32 Drums() const { int32 n = 0; for (int32 k : Cargo) n += k == 0; return n; }
@@ -31,7 +31,7 @@ public:
 	bool bPlan = false; FVector2D PlanAt = FVector2D::ZeroVector; float PlanYaw = 0, PlanHigh = 3600; bool bStakeOk = false; FCityStake Stake; void SetPlan(bool b);
 
 	// ---- rearranging the deck
-	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
+	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false, bTubTurn = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
 	int32 LookAt = -1;                                                        // the thing under the crosshair
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera; bool Aiming() const { return Aim > .5f; }
 	void Walk(float Dt); int32 Rung = -1; bool bClimbUp = false, bOnRung = false; void Grab(int32 k); void Climb(float Dt);

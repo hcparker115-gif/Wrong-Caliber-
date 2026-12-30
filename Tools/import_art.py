@@ -389,7 +389,7 @@ def characters():
 
 # ------------------------------------------------------------------ the crowd, animated by its material
 def crowd():
-    man = json.load(open(EXP + 'Crowd/crowd.json', encoding='utf-8-sig')); D = '/Game/WC/Materials/M_Crowd'
+    man = json.load(open(EXP + 'Crowd/crowd.json', encoding='utf-8-sig')); more = EXP + 'Crowd/crowd_sv16.json'; man['meshes'] += json.load(open(more, encoding='utf-8-sig'))['meshes'] if os.path.exists(more) else []; D = '/Game/WC/Materials/M_Crowd'
     code = re.search(r'```hlsl\n(.*?)```', open(ROOT + 'Docs/CROWD-MATERIAL.md', encoding='utf-8-sig').read(), re.S).group(1)
     def data(name):
         p = '/Game/WC/Textures/' + name

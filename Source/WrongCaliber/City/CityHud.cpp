@@ -309,7 +309,7 @@ struct FDials
 		int32 Rows = 0;
 		for (int32 K=0; K<6; ++K) Rows += City.Known[int32(AWCCity::PickRound(K))];
 		const float X = Width-Margin-190;
-		Sheet(X,Margin,190,53+Rows*20);
+		Sheet(X,Margin,190,77+Rows*20);
 		Print(TEXT("IN THE BINS"),X+12,Margin+13,11,Soft,128);
 		Slash(X+150,Margin+9,Rule);
 		float Y = Margin+34;
@@ -326,6 +326,8 @@ struct FDials
 			Print(Cache.Count(3+I,City.Bins[I]),X+178,Y,12,Cream,68,1);
 			Y += 20;
 		}
+		// What the road gave up besides ammunition.
+		Box(X+12,Y-9,166,1,Rule); Y += 4; Print(TEXT("Steel"),X+12,Y,12,Soft,60); Print(N(City.Salv.Steel),X+92,Y,12,Cream,40,1); Print(TEXT("Drives"),X+104,Y,12,Soft,60); Print(N(City.Salv.Drives),X+178,Y,12,Cream,34,1); Y += 20;
 		static const TCHAR* const Skiff[] = { TEXT(""), TEXT("Courier inbound"), TEXT("Courier loading"), TEXT("Courier away") };
 		double Worth = 0;
 		const double Spare = City.Surplus(&Worth);

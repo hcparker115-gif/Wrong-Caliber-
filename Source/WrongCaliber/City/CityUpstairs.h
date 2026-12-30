@@ -23,12 +23,12 @@ struct FCityUpstairs
 	bool OnFloor(const FVector2D& Q) const; bool Up(const FVector& L) const; bool Stops(const FVector2D& A, const FVector2D& B, float Z) const; bool Post(const FVector2D& Q, float Up) const;
 	bool Blocks(const FCityBlock& B, float High, FString* Why = nullptr, bool bEdge = false) const;      // legs, lifts and headroom for something on deck
 	// ---- feeding
-	bool Bare(int32 Cell) const; bool Runs(int32 h) const; int32 HoistOf(int32 Seat) const; int32 Wants(wc::Round R) const; void Draw(FWCInstPool* Pools, const FTransform& W); int32 Riding() const { return Rides.Num(); }
+	bool Bare(int32 Cell) const; bool Runs(int32 h) const; int32 HoistOf(int32 Seat) const; int32 Wants(wc::Round R, int32 V = 0) const; void Draw(FWCInstPool* Pools, const FTransform& W); int32 Riding() const { return Rides.Num(); }
 	double Lifted = 0;
 	// ---- Breakwater Row
 	struct FDecor { FCityBlock B; TArray<USceneComponent*> Parts; bool bShown = true, bSoft = false; }; TArray<FDecor> Decor; int32 Letters = -1; double Rent = 0; static constexpr double RentMax = 400; int32 Shops() const; void Row(); bool AtLetters(const FVector2D& Q) const; bool Reads(const FVector& E, const FVector& D) const;
 private:
 	void Land(int32 k); void Build(int32 k); void Clear(); void Dig(float Dt); FVector Along(int32 h, int32 Seat, double S, bool* bEnd = nullptr) const; USceneComponent* Pin(USceneComponent* P, const FVector& At, float Yaw = 0);
-	struct FRide { wc::Round R; float N; int32 Hoist, Seat; double S = 0; uint32 Seed = 0; int32 Slot[5] = {-1, -1, -1, -1, -1}; }; TArray<FRide> Rides; float Cool[Hoists] = {};
+	struct FRide { wc::Round R; float N; int32 Hoist, Seat; double S = 0; uint32 Seed = 0; int32 V = 0; int32 Slot[5] = {-1, -1, -1, -1, -1}; }; TArray<FRide> Rides; float Cool[Hoists] = {};
 	AWCCity* City = nullptr; TArray<FCityTower::FSolid> Hard; TArray<USceneComponent*> Lifters; TArray<UStaticMeshComponent*> Fans; UInstancedStaticMeshComponent* Buckets = nullptr; double Run = 0; int32 RowKey = -1; uint32 Count = 1;
 };

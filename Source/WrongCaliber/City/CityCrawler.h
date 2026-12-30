@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "City/CityField.h"
 #include "City/CityLine.h"
+#include "City/CitySalvage.h"
 #include "City/CityOrders.h"
 #include "City/CityCrane.h"
 #include "City/CityTower.h"
@@ -48,7 +49,7 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Jig, Returns, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 // The big guns stand on plots, eat from belts, and only bother with what is far away.
 inline bool CityBig(ECityThing K) { return K == ECityThing::Quad || K == ECityThing::Twin; }
@@ -69,6 +70,8 @@ struct FCityThing
 	bool bFoe = false; float FoeIn = 0; int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1, Shot = 0, Spot = -1;      // Spot: which seat upstairs
 	// the press hall and the assembly shop. Barrel belongs to any turret
 	double Ore = 0, Out = 0, Rest = 0; wc::Round OutR = wc::Round::Count; float Turn = 0, Pace = 0, Work = -1; int32 Barrel = 0; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Moves;
+	// treated rounds: what this gun asks for and has in its side clip; for a press, what it makes, which die it has and how warm that is
+	int32 Pref = 0; bool bOnly = false; double Fine = 0, Owed = 0; int32 V = 1, Die = -1; float Cold = 0;
 	bool Is(ECityThing K) const { return Kind == K; }
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
@@ -102,8 +105,9 @@ public:
 	// Boarding ladders: one astern, one amidships on each side. They hang folded under the rim until the player wants one.
 	struct FLadder { FVector2D P, Dir; float T = 0, Hold = 0, Half = 62, Out = 64, In = 52, Base = 0, Slide[2] = {137, 275}; bool bUp = false; USceneComponent* Root = nullptr; USceneComponent* Mid = nullptr; USceneComponent* Low = nullptr; USceneComponent* Bar[2] = {}; FVector Foot(float Z) const { return FVector(P + Dir * Out, Z); } FVector Top(float Z) const { return FVector(P - Dir * In, Z); } }; TArray<FLadder> Ladders; void HangLadders(); void Ladder(float Dt); bool LadderWay(const FCityBlock& B) const;      // bUp: this one goes from the deck to the gallery, Base above it
 	FCityTower Tower; void HangTower(); static FVector2D TowerFoot() { return FVector2D(Ship::HouseX - 262, 106); } int32 BeaconMax() const { return Tower.bOn ? 8 : 4; }
-	struct FHoist { FVector2D P; float Yaw = 0; int32 Cell = -1, Gun = -1; }; TArray<FHoist> Hoists; void Hoist(float Dt); void HangHoists(); int32 HoistFor(int32 Gun) const { for (auto& h : Hoists) if (h.Gun == Gun) return h.Cell; return -1; } float HoistS = 0; TArray<UStaticMeshComponent*> HoistBits; UInstancedStaticMeshComponent* Buckets = nullptr;
-	float Lift(const FCityThing& T) const { return bCorner && T.Is(ECityThing::Heavy) && FMath::Abs(T.P.X) > Ship::HalfL - 50 && FMath::Abs(T.P.Y) > Ship::HalfW - 50 ? 116.f : 0.f; }
+	struct FHoist { FVector2D P, Hub = FVector2D::ZeroVector; float Yaw = 0; int32 Cell = -1, Gun = -1; }; TArray<FHoist> Hoists; void Hoist(float Dt); void HangHoists();  float HoistS = 0; TArray<UStaticMeshComponent*> HoistBits; UInstancedStaticMeshComponent* Buckets = nullptr;
+	float Lift(const FCityThing& T) const { return (T.Is(ECityThing::Heavy) || T.Is(ECityThing::Gun)) && OnTub(T.P) ? TubTop : 0.f; }
+	static constexpr float TubTop = 116, TubR = 164, TubGun = 92; bool OnTub(const FVector2D& P, float R = 105) const { FVector2D At; return bCorner && Tub(P, &At) && FVector2D::Distance(P, At) < R; } int32 FeedCell(const FCityThing& T) const;      // the corner platforms: how high, how wide, and how far from the middle a turret may stand
 
 	// ---- marked rounds: wrong stamp, faintly warm. Each one read at the bench gives a bearing from where the ship stood
 	int32 Marks = 0; double NextMark = 3000; struct FBearing { FVector2D From; float Yaw; }; TArray<FBearing> Bearings; bool bCrossed = false; static constexpr double TownStep = 33000; static FVector2D Source() { return FVector2D(58000 - TownStep * AWCField::Town, -23000); } void ReadMark();
@@ -118,7 +122,7 @@ public:
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
 
 	// ---- the line
-	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N); bool Wrong(const FVector2D& At, wc::Round R) const; int32 EdgeRoom(wc::Round R) const; float PickerRest() const { return .5f / (1 + Level[6]); }
+	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N, int32 V = 0); bool Wrong(const FVector2D& At, wc::Round R, int32 V = 0) const; int32 EdgeRoom(wc::Round R, int32 V = 0) const; float PickerRest() const { return .5f / (1 + Level[6]); }
 
 	// ---- the crane, and what it needs from the ship
 	FCityCrane Crane; void Drop(int32 i); void Forget(); void Pit(const FVector2D& P, float Yaw); TArray<FVector> Holes; TArray<USceneComponent*> HoleParts; void Hole(const FVector& H); void Settle(const FVector2D& P, float Yaw); void SetWall(int32 i, const FCityBlock& B); int32 AddWall(const FCityBlock& B) { return Blocks.Add(B); } UPROPERTY() TObjectPtr<AWCRigs> Rigs; void Struck(const FVector& From, const FVector& To, float D); void GiveBearing(); TFunction<void(const FVector&)> OnShell; float Ground(const FVector2D& P) const; AWCMobs* Mob() const { return Mobs; } void FxPlay(const TCHAR* N, const FVector& At, float V); void FxDust(const FVector& At, float S); static constexpr float SmithR = 900;
@@ -135,6 +139,8 @@ public:
 	bool ClearShot(const FVector& From, const FVector& To, int32 Skip, int32 SkipWall = -1) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
 	// ---- the manufactory. CityWorks.cpp
 	TArray<FCityBuilt> Rack; double Pressed = 0; bool Paired(const FVector2D& P) const; bool StandsOn(const FCityThing& T, const FVector2D& Plot) const; FVector2D SnapPlot(ECityThing K, const FVector2D& P) const; static bool PressPort(const FCityThing& T, const FVector2D& P); wc::Round Pressing(const FCityThing& T) const; bool Press(FCityThing& T, wc::Round R, double N); static FCityBuilt Built(const FCityThing& T); double BuildCost(const FCityThing& T) const; void Choose(FCityThing& T, int32 What); bool StartBuild(FCityThing& T, FString* Why = nullptr); bool TakeBuilt(FCityThing& T); void Dress(int32 i, const FCityBuilt& B); void PartsOfWorks(FCityThing& T, USceneComponent* N, bool bGhost); void Shopfloor(float Dt);
+	// ---- salvage and the hand press. CitySalvage.cpp
+	FCitySalvage Salv; void Shelve(wc::Round R, double N, int32 V); void PutBack(wc::Round R, double N, int32 V); void Prefer(FCityThing& T, int32 V, bool bOnly); static double FineMax(const FCityThing& T); static constexpr double Port = 114; static FString LoadName(const FCityThing& T); bool OpenCrate(); bool CutPanel(); int32 DieSeats() const; int32 DiesIn() const; float PressTime() const; bool PressLot(FCityThing& T, FString* Why = nullptr); bool FitDie(FCityThing& T, FString* Why = nullptr); void Jigs(float Dt); int32 PortOf(const FCityThing& T) const; static FVector JigHead(float Down); int32 FireFine(const FCityThing& T, int32 V, const FVector& From, const FVector& To, const FVector& Dir, float Dm, float Range, FVector& End); static float FineOnRig(wc::Round R, int32 V);
 	// ---- upstairs, and the train on the stern. Guns up there are a list of their own: nothing on deck can bump into them
 	FCityUpstairs Attic; FCityTrain Train; UPROPERTY() TArray<FCityThing> Upper; void HangGallery(int32 k); int32 PutUp(wc::Round R, int32 Seat); void PackUp(int32 i); void Stow(FCityThing& T); void Fit(FCityThing& T, bool bOddity); void Dress(FCityThing& T, const FCityBuilt& B); void Tend(FCityThing& T, int32 i, float Dt, float Far, const TArray<FVector2D>& Smith);
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
@@ -157,7 +163,7 @@ private:
 	UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TObjectPtr<AWCMobs> Mobs; UPROPERTY() TObjectPtr<AWCFx> Fx; TArray<FCityBlock> Blocks; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Shoes; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> LinkSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> BigSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> SmallSet; TArray<FTransform> LinkT, BigT, SmallT; TArray<FVector> TrunkLine[3]; double Tread[2] = {}; FCityFrame TreadF; bool bTread = false; UPROPERTY() TObjectPtr<USceneComponent> SkiffRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fans; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> SkiffLoad;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> RoundSets; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> BinSets; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> TrayMix; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedSet; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FeedGlass;
-	FWCInstPool RoundPool[8]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
+	FWCInstPool RoundPool[13]; struct FFlight { wc::Round R; FVector A, B; float T, Dur, Arc; int32 Slot = -1; }; TArray<FFlight> Flights;
 	UPROPERTY() TObjectPtr<USceneComponent> WorksRoot; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Lifters; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> LifterFans; float SparkIn = 0;
 	TArray<int32> TrunkRide[3], TrunkR[3]; float BeltT = 0, ShoeUp = 0, TossAcc = 0, HeapIn = 0, SettleIn = 0, LaneIn = 0; int32 BinShown[8] = {}, FeedKey = -1; double Acc = 0; float Rumble = 0;
 };

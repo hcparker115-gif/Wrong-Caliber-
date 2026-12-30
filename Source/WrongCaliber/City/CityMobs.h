@@ -19,7 +19,7 @@ public:
 	void Advance(float Dt, double WorldTime);
 	void Draw();
 
-	static constexpr int32 Max = 720, Variants = 4, Each = Max / Variants, GX = 200, GY = 100; static constexpr float Cell = 200, Body = 30;
+	static constexpr int32 Max = 720, Variants = 4, Sorts = 6, Each = Max / Variants, GX = 200, GY = 100; static constexpr float Cell = 200, Body = 30;
 	enum EState : uint8 { Free, Walk, Climb, Deck, HitWall, HitHouse, HitPlayer, Thrown, Dying };
 
 	bool Live(int32 i) const { return i >= 0 && i < Max && M[i].S >= Walk && M[i].S <= HitPlayer; } int32 Alive() const { return NumAlive; } int32 Aboard() const { return NumAboard; }
@@ -28,6 +28,8 @@ public:
 	int32 Find(const FVector& Eye, float Range, float Seed, TFunctionRef<bool(const FVector&)> Clear) const;
 	int32 HitRay(const FVector& From, const FVector& Dir, int32 MaxHits, float Dmg, TArray<FCityHit>& Out, float Extra); int32 CountRay(const FVector& Eye, const FVector& Dir, float Extra, float Range) const;
 	int32 HitArea(const FVector& At, float Radius, float Dmg, int32 MaxHits); int32 Nearest(const FVector& P, float Radius, const TArray<int32>& Skip) const; bool Damage(int32 i, float Dmg, const FVector& From);
+	// what treated rounds do to them. Punch goes through whatever they are wearing and leaves it in pieces
+	bool Punch(int32 i, float Dmg, const FVector& From); void Slow(int32 i, float Sec, float To); void Tag(int32 i, float Sec, int32 Open); void Shove(int32 i, const FVector2D& Way, float Far); void LetGo(int32 i); void Lure(const FVector& P, float Sec); int32 Kit(int32 i) const { return Live(i) ? M[i].Kit : 0; } float Plate(int32 i) const { return Live(i) ? M[i].Plate : 0; } bool Tagged(int32 i) const { return Live(i) && M[i].TagT > Now; } bool Lured(int32 i) const { return Live(i) && M[i].LureT > Now; } float Kits = 0; bool Wear(int32 i, int32 Kit);
 	void Evict(float Radius);                                     // everyone aboard leaves by air
 	void Splice();                                                // whoever is on deck moves with their half of it
 	void Forget() { bDeckOld = true; for (auto& m : M) if (m.S == HitWall) { m.S = m.L.Z < 415 ? Climb : Deck; m.Prey = -1; } }        // the deck was rearranged
@@ -39,10 +41,10 @@ public:
 	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
 	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1; bool bPressure = true; int32 Crushed = 0;
 private:
-	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; };
+	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; uint8 Kit = 0; int8 Open = 0; int16 Slot = -1; float Plate = 0, SlowT = 0, SlowTo = 1, TagT = 0, LureT = 0; };      // Kit: 1 riot gear, 2 swollen. Slot: its place among the ones drawn apart
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
 	static int32 CellAt(const FVector2D& P); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
 	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 96, DY = 64;
 	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away;
-	TArray<FTransform> Xf[Variants], Last[Variants]; TArray<float> Custom[Variants]; bool bWas[Variants] = {true, true, true, true};
+	TArray<FTransform> Xf[Sorts], Last[Sorts]; TArray<float> Custom[Sorts]; bool bWas[Sorts] = {true, true, true, true, true, true}; TArray<int32> Rail[2]; FVector LureAt = FVector::ZeroVector; float Pace(const FMob& m) const { return Now < m.SlowT ? m.SlowTo : 1; } void Undress(FMob& m) { if (m.Slot >= 0) Rail[m.Kit - 1].Add(m.Slot); m.Slot = -1; }
 };

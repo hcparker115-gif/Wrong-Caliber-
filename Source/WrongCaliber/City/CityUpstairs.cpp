@@ -111,7 +111,7 @@ bool FCityUpstairs::Blocks(const FCityBlock& B, float High, FString* Why, bool b
 bool FCityUpstairs::Bare(int32 i) const { for (int32 h = 0; h < Hoists; ++h) if (HoistIn(h) < Down && FCityLine::At(HoistAt(h)) == i) return true; return false; }
 bool FCityUpstairs::Runs(int32 h) const { if (HoistIn(h) >= Down) return false; const int32 i = FCityLine::At(HoistAt(h)); return City->Line.Is(i) && City->Line.C[i].K == FLineCell::Edge; }
 int32 FCityUpstairs::HoistOf(int32 s) const { int32 B = -1; double Bd = 1e9; const FVector2D P = SeatAt(s); for (int32 h = 0; h < Hoists; ++h) if ((h < 2) == (s < 16) && Runs(h)) if (const double d = FMath::Abs(HoistAt(h).X - P.X); d < Bd) { Bd = d; B = h; } return B; }
-int32 FCityUpstairs::Wants(Round R) const { int32 n = 0; for (auto& G : City->Upper) n += G.R == R && HoistOf(G.Spot) >= 0; return n; }
+int32 FCityUpstairs::Wants(Round R, int32 V) const { int32 n = 0; for (auto& G : City->Upper) n += G.R == R && (V ? G.Pref == V : !G.bOnly) && HoistOf(G.Spot) >= 0; return n; }
 FVector FCityUpstairs::Along(int32 h, int32 s, double S, bool* bEnd) const
 {
 	// Up in a bucket, down the chute, along the trough. A trough does not climb over a gap, but the sections meet.
@@ -123,13 +123,13 @@ void FCityUpstairs::Dig(float Dt)
 	for (int32 h = 0; h < Hoists; ++h)
 	{
 		// Whoever is hungriest gets the next bucket.
-		if ((Cool[h] -= Dt) > 0 || !Runs(h)) continue; Cool[h] = .3f; const int32 Cell = FCityLine::At(HoistAt(h)); TArray<TPair<double, int32>> Q; for (int32 i = 0; i < City->Upper.Num(); ++i) { auto& G = City->Upper[i]; if (HoistOf(G.Spot) != h) continue; double Due = G.N; for (auto& R : Rides) if (R.Seat == G.Spot) Due += R.N; const double Mg = kTurretDefs[int(G.R)].magazine; if (Due < Mg * 2) Q.Add({(Due + G.Mag) / Mg, i}); }
-		Q.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; }); for (auto& q : Q) { auto& G = City->Upper[q.Value]; if (const float n = City->Line.Tap(Cell, G.R); n > 0) { FRide R; R.R = G.R; R.N = n; R.Hoist = h; R.Seat = G.Spot; R.Seed = ++Count; Rides.Add(R); City->Sorted += n; City->Xp += n * kRoundDefs[int(G.R)].xp * .1; Lifted += n; Cool[h] = .45f; break; } }
+		if ((Cool[h] -= Dt) > 0 || !Runs(h)) continue; Cool[h] = .3f; const int32 Cell = FCityLine::At(HoistAt(h)); TArray<TPair<double, int32>> Q; for (int32 i = 0; i < City->Upper.Num(); ++i) { auto& G = City->Upper[i]; if (HoistOf(G.Spot) != h) continue; double Due = G.N, Fine = G.Fine; for (auto& R : Rides) if (R.Seat == G.Spot) (R.V ? Fine : Due) += R.N; if (G.Pref && Fine < AWCCity::FineMax(G) * .7 && City->Line.OnEdge(G.R, G.Pref) > 0) Q.Add({Fine / AWCCity::FineMax(G) - 1, i}); if (G.bOnly) continue; const double Mg = kTurretDefs[int(G.R)].magazine; if (Due < Mg * 2) Q.Add({(Due + G.Mag) / Mg, i}); }
+		Q.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; }); for (auto& q : Q) { auto& G = City->Upper[q.Value]; const int32 V = q.Key < 0 ? G.Pref : 0; if (const float n = City->Line.Tap(Cell, G.R, V); n > 0) { FRide R; R.V = V; R.R = G.R; R.N = n; R.Hoist = h; R.Seat = G.Spot; R.Seed = ++Count; Rides.Add(R); if (!V) { City->Sorted += n; City->Xp += n * kRoundDefs[int(G.R)].xp * .1; } Lifted += n; Cool[h] = .45f; break; } }
 	}
 	for (int32 i = Rides.Num() - 1; i >= 0; --i)
 	{
 		FRide& R = Rides[i]; R.S += RideV * Dt; bool bEnd = false; const FVector P = Along(R.Hoist, R.Seat, R.S, &bEnd); if (!bEnd) continue; const int32 g = GunOn(R.Seat);
-		if (g >= 0 && City->Upper[g].R == R.R) { City->Upper[g].N += R.N; City->Toss(R.R, P, FVector(City->Upper[g].P, City->Body().DeckZ + Seat + 70), .35f, 30); } else City->Bins[int(R.R)] += R.N; Rides.RemoveAt(i);
+		if (g >= 0 && City->Upper[g].R == R.R && (R.V ? City->Upper[g].Pref == R.V : !City->Upper[g].bOnly)) { (R.V ? City->Upper[g].Fine : City->Upper[g].N) += R.N; City->Toss(R.R, P, FVector(City->Upper[g].P, City->Body().DeckZ + Seat + 70), .35f, 30); } else City->PutBack(R.R, R.N, R.V); Rides.RemoveAt(i);
 	}
 	// The buckets turn while there is something to fetch.
 	if (HoistIn(0) >= Down) return; const int32 Want = PerLift * Hoists; const bool bNew = !Buckets; if (bNew) { Buckets = WCA::AddInstanced(City, City->GetRootComponent(), WCA::Mesh(TEXT("BW2_Lift_Bucket"))); TArray<FTransform> X; X.Init(FTransform(FVector(0, 0, -9000)), Want); Buckets->AddInstances(X, false, false, false); }

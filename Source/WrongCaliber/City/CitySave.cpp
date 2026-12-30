@@ -135,9 +135,9 @@ void AWCCityMode::Pack(FArchive& Ar)
 		{
 			// The size goes first, so that a thing can learn new habits without breaking old saves.
 			TArray<uint8> B; if (bIn) K(B); FMemoryReader R(B); FMemoryWriter W(B); FKeep Q{bIn ? static_cast<FArchive&>(R) : static_cast<FArchive&>(W), K.Kinds, K.Orders, K.Rounds}; FCityThing New; FCityThing& T = bIn ? New : L[i];
-			Q.Kind(T.Kind); Q(T.P); Q(T.Yaw); Q.Round(T.R); Q(T.N); Q(T.HP); Q.Enum(T.Trigger); Q.Enum(T.Oddity); Q(T.Barrel); Q(T.Mag); Q(T.Kills); Q(T.Shot); Q(T.Find); Q(T.Spot); Q(T.bSell); Q(T.bOpen); Q(T.Ore); Q(T.Out); Q(T.Rest); Q.Round(T.OutR); Q(T.Work); Q(T.Seed); Q(T.Aim); Q(T.Pitch); if (!bIn) { K(B); continue; }
+			Q.Kind(T.Kind); Q(T.P); Q(T.Yaw); Q.Round(T.R); Q(T.N); Q(T.HP); Q.Enum(T.Trigger); Q.Enum(T.Oddity); Q(T.Barrel); Q(T.Mag); Q(T.Kills); Q(T.Shot); Q(T.Find); Q(T.Spot); Q(T.bSell); Q(T.bOpen); Q(T.Ore); Q(T.Out); Q(T.Rest); Q.Round(T.OutR); Q(T.Work); Q(T.Seed); Q(T.Aim); Q(T.Pitch); Q(T.Pref); Q(T.bOnly); Q(T.Fine); Q(T.Owed); Q(T.V); Q(T.Die); Q(T.Cold); if (!bIn) { K(B); continue; }
 			if (T.Kind == ECityThing::Count || ((T.Is(ECityThing::Gun) || CityBig(T.Kind)) && T.R == Round::Count)) continue; const int32 j = bUp ? C->PutUp(T.R, T.Spot) : C->Put(T.Kind, T.P, T.Yaw, T.R); FCityThing& X = L[j]; if (X.Is(ECityThing::Gun) && T.Barrel) C->Dress(X, {T.R, T.Barrel, T.Trigger, T.Oddity});
-			X.R = T.R; X.N = T.N; X.HP = T.HP; X.Trigger = T.Trigger; X.Oddity = T.Oddity; X.Barrel = T.Barrel; X.Mag = T.Mag; X.Kills = T.Kills; X.Shot = T.Shot; X.Find = T.Find; X.bSell = T.bSell; X.bOpen = T.bOpen; X.Ore = T.Ore; X.Out = T.Out; X.Rest = T.Rest; X.OutR = T.OutR; X.Work = T.Work; X.Seed = T.Seed; X.Aim = T.Aim; X.Pitch = T.Pitch;
+			X.R = T.R; X.N = T.N; X.HP = T.HP; X.Trigger = T.Trigger; X.Oddity = T.Oddity; X.Barrel = T.Barrel; X.Mag = T.Mag; X.Kills = T.Kills; X.Shot = T.Shot; X.Find = T.Find; X.bSell = T.bSell; X.bOpen = T.bOpen; X.Ore = T.Ore; X.Out = T.Out; X.Rest = T.Rest; X.OutR = T.OutR; X.Work = T.Work; X.Seed = T.Seed; X.Aim = T.Aim; X.Pitch = T.Pitch; X.Pref = T.Pref; X.bOnly = T.bOnly; X.Fine = T.Fine; X.Owed = T.Owed; X.V = T.V; X.Die = T.Die; X.Cold = T.Cold;
 		}
 	};
 	Box(TEXT("Deck"), [&](FKeep& K) { Things(K, C->Things, false); }); Box(TEXT("Upstairs"), [&](FKeep& K) { Things(K, C->Upper, true); });
@@ -145,6 +145,11 @@ void AWCCityMode::Pack(FArchive& Ar)
 	{
 		auto& L = C->Line; int32 X = FCityLine::NX, Y = FCityLine::NY; K(X); K(Y); if (X != FCityLine::NX || Y != FCityLine::NY) return; K(L.EdgeKind); K(L.bOwn); K(L.bTwin); K.Row(L.LaneOf, kRounds, &K.Rounds); K(L.Moved);
 		for (auto& Q : L.C) { if (bIn) Q = FLineCell(); K.Enum(Q.K); if (Q.K == FLineCell::None) continue; K(Q.In); K(Q.Out); K(Q.bPicker); if (Q.bPicker) { K.Round(Q.Pick); K(Q.Side); K(Q.Picked); } for (int32 k = 0; k < 2; ++k) { auto& Lots = Q.Lane(k); int32 n = Lots.Num(); K(n); if (bIn) Lots.SetNum(n); for (auto& l : Lots) { K(l.S); K.Round(l.R); K(l.N); K(l.Seed); } if (bIn) Lots.RemoveAll([](const FLineLot& l) { return l.R == Round::Count; }); } }
+	});
+	Box(TEXT("Salvage"), [&](FKeep& K)
+	{
+		auto& S = C->Salv; K(S.Steel); K(S.Drives); K(S.Made); K(S.Shot); for (int32 v = 1; v < FCitySalvage::Marks; ++v) { double Row[kRounds]; for (int32 r = 0; r < kRounds; ++r) Row[r] = S.Fine[r][v]; K.Row(Row, kRounds, &K.Rounds); for (int32 r = 0; r < kRounds; ++r) S.Fine[r][v] = Row[r]; }
+		for (auto& Q : C->Line.C) for (int32 k = 0; k < 2; ++k) for (auto& l : Q.Lane(k)) K(l.V);      // what is flagged on the belts, in the order the belts were written
 	});
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{
@@ -168,7 +173,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 	if (bIn && Pl) Pl->Start();
 	Box(TEXT("You"), [&](FKeep& K)
 	{
-		if (!Pl) return; if (!bIn) { C->Train.Owed(Owed, Scrap); Owed.Append(Pl->Cargo); } K(Owed); K(Scrap); bool bAboard = Pl->Where == ECityWhere::Aboard && Pl->Rung < 0 && !Pl->bAir; FVector L = Pl->L; float Yaw = Pl->Yaw() - C->Frame().Yaw, Pitch = Pl->GetController() ? float(FRotator::NormalizeAxis(Pl->GetController()->GetControlRotation().Pitch)) : 0; int32 Mag = Pl->Mag, Pocket = Pl->Pocket, BoxN = Pl->BoxN; Round Bx = Pl->Box; K(bAboard); K(L); K(Yaw); K(Pitch); K(Mag); K(Pocket); K.Round(Bx); K(BoxN); if (!bIn) return;
+		if (!Pl) return; if (!bIn) { C->Train.Owed(Owed, Scrap); Owed.Append(Pl->Cargo); } K(Owed); K(Scrap); bool bAboard = Pl->Where == ECityWhere::Aboard && Pl->Rung < 0 && !Pl->bAir; FVector L = Pl->L; float Yaw = Pl->Yaw() - C->Frame().Yaw, Pitch = Pl->GetController() ? float(FRotator::NormalizeAxis(Pl->GetController()->GetControlRotation().Pitch)) : 0; int32 Mag = Pl->Mag, Pocket = Pl->Pocket, BoxN = Pl->BoxN; Round Bx = Pl->Box; K(bAboard); K(L); K(Yaw); K(Pitch); K(Mag); K(Pocket); K.Round(Bx); K(BoxN); K(Pl->BoxV); if (!bIn) return;
 		if (bAboard) { Pl->L = L; Pl->Look(C->Frame().Yaw + Yaw, Pitch); } else Pl->Look(C->Frame().Yaw + 160, -4); Pl->Mag = Mag; Pl->Pocket = Pocket; Pl->Box = Bx; Pl->BoxN = Bx == Round::Count ? 0 : BoxN; Pl->Arrive();
 	});
 	if (bIn) { O.Parts += Scrap; if (Owed.Num()) Bring(Owed); for (auto& Q : Owed) Q = 0; } else Ar << Boxes;
