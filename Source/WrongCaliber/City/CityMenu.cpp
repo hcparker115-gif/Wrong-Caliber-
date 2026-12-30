@@ -25,7 +25,7 @@ using C = FColor;
 constexpr C Ink(16, 30, 33), Deep(9, 20, 23), Steel(33, 52, 54), Rule(68, 89, 88);
 constexpr C Paper(242, 235, 210), Soft(184, 200, 190), Gold(255, 187, 47), Rust(200, 65, 34);
 constexpr C Teal(21, 112, 113), Mint(124, 221, 183), Pencil(71, 83, 78);
-constexpr const TCHAR* Departments[] = { TEXT("CITY"), TEXT("TURRETS"), TEXT("DECK"), TEXT("SALVAGE") };
+constexpr const TCHAR* Departments[] = { TEXT("CITY"), TEXT("TURRETS"), TEXT("DECK"), TEXT("SALVAGE"), TEXT("PAINT") };
 constexpr int32 NumDepts = UE_ARRAY_COUNT(Departments);
 constexpr int32 TabBase = 100;
 constexpr float SlideLeft = 617, SlideWidth = 308;
@@ -531,7 +531,17 @@ void Diagram(Press& P, int32 Dept, const FString& Name, float Phase)
 			P.Disc(X+Co*.76f*R,Y+S*.76f*R,2.6f,Paper,8);
 		}
 	};
-	if (Name.Contains(TEXT("Fuel")))
+	if (Dept==4)
+	{
+		// Three open tins and what is in them.
+		FCityPaint Q; for (int32 I=0; I<FCityPaint::Liveries(); ++I) if (Name==FCityPaint::LiveryName(I)) Q=FCityPaint::Livery(I); const bool Own=Name.StartsWith(TEXT("Mix"));
+		for (int32 I=0; I<3; ++I)
+		{
+			const FColor K=Own ? FCityPaint::Mix(FMath::Frac(I/3.f+Phase*.02f),.62f,.62f) : Q.Color(I); const float X=(I-1)*156.f;
+			Plate(X-62,-78,124,178,Steel); Plate(X-62,-22,124,86,K); P.Box(X-68,-86,136,13,Ink); P.Box(X-54,-83,108,7,K); P.Box(X+30,-80,13,72+I*9.f,K);
+		}
+	}
+	else if (Name.Contains(TEXT("Fuel")))
 	{
 		const int32 N=Name.Contains(TEXT("tank")) ? 3 : 1;
 		for (int32 I=0; I<N; ++I)

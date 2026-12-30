@@ -33,6 +33,7 @@ public:
 	// ---- rearranging the deck
 	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false, bTubTurn = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
 	int32 Open = 0, OpenRow = 0; FCityMake Want; FString OpenWhy; void SetOpen(int32 Id); void Forge(float Dt);      // a gun of the player's own, opened up. Open is its number
+	bool bPaint = false; int32 PaintRow = 0; FCityPaint PaintWas; float PaintFar = 1, PaintHeld = 0; void SetPaint(bool b); void Painting(float Dt); bool Busy() const { return Open || bPaint; }      // choosing the ship's colors
 	int32 LookAt = -1;                                                        // the thing under the crosshair
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera; bool Aiming() const { return Aim > .5f; }
 	void Walk(float Dt); int32 Rung = -1; bool bClimbUp = false, bOnRung = false; void Grab(int32 k); void Climb(float Dt);

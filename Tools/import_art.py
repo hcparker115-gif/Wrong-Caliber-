@@ -7,6 +7,9 @@ import unreal
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).replace('\\', '/')
 EXP = ROOT + 'Art/Export/'
 PACK = ROOT + 'Intermediate/Packed/'
+# Names listed in Art/match.txt come from the set that was redone to match the guns. The first versions stay where they are.
+MATCH = set(open(ROOT + 'Art/match.txt').read().split()) if os.path.exists(ROOT + 'Art/match.txt') else set()
+def src_of(d): return (ROOT + 'Art/ExportMatch/' if d in MATCH else EXP) + d
 args = os.environ.get('WC_IMPORT', '').split()
 FORCE = 'force' in args
 WANT = [a for a in args if a != 'force']
@@ -108,6 +111,53 @@ float wet = Wet * up * smoothstep(.50, .62, big * .55 + mid * .35 + fine * .10);
 return float4(c, clamp(r, .05, .97));"""
 
 
+# The player's paint. Only what the mask marks is touched, and only for a color that has been picked (its alpha says how far).
+# The old color divided out leaves dirt, runs and fading, which are then laid over the new one.
+PAINT = """float3 k = float3(.2126, .7152, .0722); float l = dot(C, k); float3 m = K.rgb * float3(A.a, B.a, D.a);
+float3 o = C; o = lerp(o, A.rgb * min(l / dot(RA, k), 2.2), m.r); o = lerp(o, B.rgb * min(l / dot(RB, k), 2.2), m.g); o = lerp(o, D.rgb * min(l / dot(RD, k), 2.2), m.b);
+return float4(saturate(o), lerp(1, G, saturate(K.r + K.g + K.b)));"""
+FACTORY = {'main': (.031, .155, .150), 'trim': (.604, .258, .011), 'panel': (.72, .66, .44)}
+REFS = json.load(open(PACK + 'paint.json')) if os.path.exists(PACK + 'paint.json') else {}
+
+
+def rig_paint():
+    p = '/Game/WC/Materials/MPC_Rig'
+    if not have(p):
+        c = tools.create_asset('MPC_Rig', '/Game/WC/Materials', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew()); v = []
+        for k in FACTORY:
+            q = unreal.CollectionVectorParameter(); q.set_editor_property('parameter_name', k.capitalize()); q.set_editor_property('default_value', unreal.LinearColor(*FACTORY[k], 0)); v.append(q)
+        g = unreal.CollectionScalarParameter(); g.set_editor_property('parameter_name', 'Finish'); g.set_editor_property('default_value', 1.0)
+        c.set_editor_property('vector_parameters', v); c.set_editor_property('scalar_parameters', [g]); E.save_loaded_asset(c); made.append(p)
+    return E.load_asset(p)
+
+
+def painted(m, c, r):
+    """Base color and roughness with the paint on them. Parts that take none skip it all."""
+    mpc = rig_paint()
+    def col(k, y): n = ex(m, unreal.MaterialExpressionCollectionParameter, -1500, y); n.set_editor_property('collection', mpc); n.set_editor_property('parameter_name', k); return n
+    k = tex(m, 'Paint', -1500, -900, ST.SAMPLERTYPE_MASKS, E.load_asset('/Game/WC/Textures/T_Belt_RM')); ref = [ex(m, unreal.MaterialExpressionVectorParameter, -1500, 0 + i * 220, parameter_name=q.capitalize() + 'Ref', default_value=unreal.LinearColor(*FACTORY[q], 1)) for i, q in enumerate(FACTORY)]
+    cols = [ex(m, unreal.MaterialExpressionAppendVector, -1300, -600 + i * 120) for i in range(3)]
+    for i, q in enumerate(FACTORY): n = col(q.capitalize(), -600 + i * 120); L.connect_material_expressions(mask(m, n, -1400, -600 + i * 120, 'rgb'), '', cols[i], 'A'); L.connect_material_expressions(mask(m, n, -1400, -560 + i * 120, 'a'), '', cols[i], 'B')
+    o = custom_node(m, -1100, -500, PAINT, [('C', c, 'RGB'), ('K', k, 'RGB'), ('A', cols[0], ''), ('B', cols[1], ''), ('D', cols[2], ''), ('RA', ref[0], ''), ('RB', ref[1], ''), ('RD', ref[2], ''), ('G', col('Finish', -200), '')])
+    sc = ex(m, unreal.MaterialExpressionStaticSwitchParameter, -850, -500, parameter_name='Painted', default_value=False); L.connect_material_expressions(mask(m, o, -950, -520, 'rgb'), '', sc, 'True'); L.connect_material_expressions(c, 'RGB', sc, 'False')
+    ro = custom_node(m, -950, -300, 'return float3(saturate(M.r * W.a), M.gb);', [('M', r, 'RGB'), ('W', o, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    sr = ex(m, unreal.MaterialExpressionStaticSwitchParameter, -850, -300, parameter_name='Painted', default_value=False); L.connect_material_expressions(ro, '', sr, 'True'); L.connect_material_expressions(r, 'RGB', sr, 'False')
+    return sc, sr
+
+
+def take_paint(mi, base):
+    """Hands one ship part its mask and the color that mask was measured against."""
+    ref = REFS.get(base); path = f'/Game/WC/Textures/T_{base}_Paint'; src = f'{PACK}T_{base}_Paint.png'
+    if not ref or parent_of(base) != 'M_WC' or not os.path.exists(src): return
+    if not have(path) or FORCE and (wanted(base) or 'PAINT' in args):
+        run([src], '/Game/WC/Textures', names=[f'T_{base}_Paint']); t = E.load_asset(path)
+        if not t: problems.append('texture failed ' + src); return
+        t.set_editor_property('srgb', False); t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS); t.set_editor_property('max_texture_size', 512 if small(base) else 1024); t.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_WORLD); E.save_loaded_asset(t); made.append(path)
+    L.set_material_instance_texture_parameter_value(mi, 'Paint', E.load_asset(path)); L.set_material_instance_static_switch_parameter_value(mi, 'Painted', True)
+    for k, v in ref.items(): L.set_material_instance_vector_parameter_value(mi, k.capitalize() + 'Ref', unreal.LinearColor(*v, 1))
+    L.update_material_instance(mi)
+
+
 def custom_node(m, x, y, code, inputs, typ=unreal.CustomMaterialOutputType.CMOT_FLOAT4):
     cu = ex(m, unreal.MaterialExpressionCustom, x, y, code=code, output_type=typ); ci = []
     for nm, _, _ in inputs:
@@ -121,19 +171,19 @@ def mask(m, src, x, y, ch):
     k = ex(m, unreal.MaterialExpressionComponentMask, x, y, r='r' in ch, g='g' in ch, b='b' in ch, a='a' in ch); L.connect_material_expressions(src, '', k, ''); return k
 
 
-def wear(m, c, r, n, tint, pos, plain=None):
+def wear(m, c, r, n, tint, pos, plain=None, pin='RGB'):
     """Adds the weathering to a texture set and wires color and roughness."""
     vn = ex(m, unreal.MaterialExpressionVertexNormalWS, -1000, 900); s = [ex(m, unreal.MaterialExpressionScalarParameter, -1000, 1000 + i * 90, parameter_name=k, default_value=v) for i, (k, v) in enumerate((('Grime', .8), ('Dust', .6), ('Wet', .7)))]
-    w = custom_node(m, -350, 0, WEAR, [('C', c, 'RGB'), ('T', tint, ''), ('M', r, 'RGB'), ('N', n, 'RGB'), ('P', pos, ''), ('V', vn, ''), ('Grime', s[0], ''), ('Dust', s[1], ''), ('Wet', s[2], '')])
+    w = custom_node(m, -350, 0, WEAR, [('C', c, pin), ('T', tint, ''), ('M', r, pin), ('N', n, 'RGB'), ('P', pos, ''), ('V', vn, ''), ('Grime', s[0], ''), ('Dust', s[1], ''), ('Wet', s[2], '')])
     col, ro = mask(m, w, -150, -100, 'rgb'), mask(m, w, -150, 100, 'a')
     if plain:                                                      # small and countless things skip all of it
         a = ex(m, unreal.MaterialExpressionStaticSwitchParameter, 0, -100, parameter_name='Worn', default_value=True); b = ex(m, unreal.MaterialExpressionStaticSwitchParameter, 0, 100, parameter_name='Worn', default_value=True)
-        rr = mask(m, ex_pass(m, r), -150, 220, 'r'); L.connect_material_expressions(col, '', a, 'True'); L.connect_material_expressions(plain, '', a, 'False'); L.connect_material_expressions(ro, '', b, 'True'); L.connect_material_expressions(rr, '', b, 'False'); col, ro = a, b
+        rr = mask(m, ex_pass(m, r, pin), -150, 220, 'r'); L.connect_material_expressions(col, '', a, 'True'); L.connect_material_expressions(plain, '', a, 'False'); L.connect_material_expressions(ro, '', b, 'True'); L.connect_material_expressions(rr, '', b, 'False'); col, ro = a, b
     L.connect_material_property(col, '', MP.MP_BASE_COLOR); L.connect_material_property(ro, '', MP.MP_ROUGHNESS)
 
 
-def ex_pass(m, t):
-    a = ex(m, unreal.MaterialExpressionMultiply, -300, 260, const_b=1.0); L.connect_material_expressions(t, 'RGB', a, 'A'); return a
+def ex_pass(m, t, pin='RGB'):
+    a = ex(m, unreal.MaterialExpressionMultiply, -300, 260, const_b=1.0); L.connect_material_expressions(t, pin, a, 'A'); return a
 
 
 def masters():
@@ -150,8 +200,9 @@ def masters():
         m = base('M_WC', skeletal=True)
         c = tex(m, 'BaseColor', -700, -200, ST.SAMPLERTYPE_COLOR, B); r = tex(m, 'RM', -700, 100, ST.SAMPLERTYPE_MASKS, R); n = tex(m, 'Normal', -700, 400, ST.SAMPLERTYPE_NORMAL, N)
         t = ex(m, mel.MaterialExpressionVectorParameter, -700, -400, parameter_name='Tint', default_value=unreal.LinearColor(1, 1, 1, 1))
-        x = ex(m, mel.MaterialExpressionMultiply, -350, -250); L.connect_material_expressions(c, 'RGB', x, 'A'); L.connect_material_expressions(t, '', x, 'B')
-        lp = ex(m, mel.MaterialExpressionLocalPosition, -1000, 750); wear(m, c, r, n, t, lp, x)
+        pc, pr = painted(m, c, r)
+        x = ex(m, mel.MaterialExpressionMultiply, -350, -250); L.connect_material_expressions(pc, '', x, 'A'); L.connect_material_expressions(t, '', x, 'B')
+        lp = ex(m, mel.MaterialExpressionLocalPosition, -1000, 750); wear(m, pc, pr, n, t, lp, x, '')
         L.connect_material_property(r, 'G', MP.MP_METALLIC); L.connect_material_property(n, 'RGB', MP.MP_NORMAL)
         done(m, 'M_WC')
 
@@ -306,15 +357,15 @@ def relink():
         name = str(a.asset_name)
         if not name.startswith('MI_') or name.startswith('MI_Crowd'): continue
         mi = a.get_asset(); base = name[3:]
-        if mi.get_editor_property('parent') and not (FORCE and wanted('M_WC')): continue
-        L.set_material_instance_parent(mi, E.load_asset('/Game/WC/Materials/' + parent_of(base))); weather(mi, base); E.save_loaded_asset(mi); n += 1
+        if mi.get_editor_property('parent') and not (FORCE and (wanted('M_WC') or 'PAINT' in args and base in REFS)): continue
+        L.set_material_instance_parent(mi, E.load_asset('/Game/WC/Materials/' + parent_of(base))); weather(mi, base); take_paint(mi, base); E.save_loaded_asset(mi); n += 1
     log('RELINKED', n)
 
 
 def instance(base, folder=None):
     p = '/Game/WC/Materials/MI_' + base
     if need(p, base):
-        t = textures(folder or EXP + base, base)
+        t = textures(folder or src_of(base), base)
         if have(p): E.delete_asset(p)
         mi = tools.create_asset('MI_' + base, '/Game/WC/Materials', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         parent = 'M_Glow' if base in GLOW else 'M_Grass' if base.startswith('Grass_') else 'M_BeltTop' if base.endswith('_Surface') else 'M_WC'
@@ -324,7 +375,7 @@ def instance(base, folder=None):
             if a: L.set_material_instance_texture_parameter_value(mi, k, a)
         if base in GLOW:
             c, s = GLOW[base]; L.set_material_instance_vector_parameter_value(mi, 'Glow', unreal.LinearColor(*c, 1)); L.set_material_instance_scalar_parameter_value(mi, 'Strength', s)
-        weather(mi, base)
+        weather(mi, base); take_paint(mi, base)
         E.save_loaded_asset(mi); made.append(p)
     return p
 
@@ -347,7 +398,7 @@ def meshes():
     for d in names:
         p = '/Game/WC/Meshes/SM_' + d
         if not need(p, d): continue
-        run([f'{EXP}{d}/SM_{d}.fbx'], '/Game/WC/Meshes', o, ['SM_' + d]); m = E.load_asset(p)
+        run([f'{src_of(d)}/SM_{d}.fbx'], '/Game/WC/Meshes', o, ['SM_' + d]); m = E.load_asset(p)
         if not m: problems.append('mesh failed ' + d); continue
         src = 'Ammo_' + d[7:] if d.startswith('Rounds_') else d
         mi = E.load_asset(instance(src)) if d != 'HoseTube' else E.load_asset('/Game/WC/Materials/M_Hose')

@@ -5,12 +5,13 @@ sys.path.insert(0,os.path.dirname(__file__))
 from match_common import *
 from bw_kit_g import chain
 from sv16_spec import position
+from match_livery import recoat,presets
 draft='draft' in args
-def scene(before,bench):
+def scene(before,bench,scheme):
     clear()
     sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.device='CPU'
     sc.render.threads_mode='FIXED';sc.render.threads=3
-    sc.cycles.samples=3 if draft else 9
+    sc.cycles.samples=3 if draft else (6 if scheme in presets or scheme=='distance' else 9)
     sc.cycles.max_bounces=2;sc.cycles.use_denoising=True;sc.cycles.use_adaptive_sampling=False
     sc.view_settings.view_transform='AgX';sc.view_settings.look='None'
     sc.render.resolution_percentage=100
@@ -30,6 +31,8 @@ def scene(before,bench):
             root=old if before or n not in names else dest
             w.EXPORT=str(root);o=load(n,root)
             o.data.transform(o.matrix_world);io.apply_maps(o,n);data[n]=o.data
+            if scheme in presets and n in names:
+                recoat(o.data.materials[0],root/n/f'T_{n}_Paint.png',scheme)
             bpy.data.objects.remove(o,do_unlink=True)
         o=bpy.data.objects.new(n,data[n]);sc.collection.objects.link(o)
         o.location=p;o.rotation_euler=(0,b,a);return o
@@ -41,8 +44,8 @@ def scene(before,bench):
         for k in ['Mount','Yoke','Gun','Belt','Barrel']:
             put('EmpWater_'+k,V(p)+V((0,0,0 if k in ('Mount','Yoke') else .95)),a)
     if bench:
-        put('BW_Tub');emp((0,0,1.16),0)
-        put('BW_Station',(-.23,.83,.26));cis((-.23,.83,1.81),0)
+        put('BW_Tub',(0,0,0),-pi/2);emp((0,0,1.16),0)
+        put('BW_Station',(.082,.93,.26));cis((.082,.93,1.81),0)
     else:
         put('BW_Hull');put('BW_Rails_1')
         put('BW_Tub',(11.59,-7.59,4.2),-pi/4);emp((11.59,-7.59,5.36),-pi/4)
@@ -62,12 +65,12 @@ def scene(before,bench):
     return sc
 views={'before':((5.95,-.84,8.45),(9.23,-5.98,5.45),32),
        'eye':((10.43,-6.96,7.01),(11.64,-7.59,6.21),23),
-       'close':((.79,2.22,2.82),(.005,.31,2.02),36),
+       'close':((.79,2.22,2.82),(.045,.31,2.02),35),
        'distance':((9-15,-6-16,5+(625-225-256)**.5),(9,-6,5),55)}
-views['after']=views['before']
+for key in ['after',*presets]:views[key]=views['before']
 for v in args:
     if v not in views:continue
-    sc=scene(v=='before',v=='close')
+    sc=scene(v=='before',v=='close',v)
     p,q,lens=views[v];bpy.ops.object.camera_add(location=p);cam=bpy.context.object
     cam.rotation_euler=(V(q)-V(p)).to_track_quat('-Z','Y').to_euler();cam.data.lens=lens
     sc.camera=cam;sc.render.resolution_x,sc.render.resolution_y=(896,504) if draft else (1920,1080)

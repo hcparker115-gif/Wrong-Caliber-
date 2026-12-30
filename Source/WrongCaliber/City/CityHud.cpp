@@ -425,6 +425,27 @@ struct FDials
 		Line(TEXT("Settles in"),FString::Printf(TEXT("%.2f s"),B.Settle),A.Settle,B.Settle,.1,true); Line(TEXT("Loaded"),FString::Printf(TEXT("%d rounds"),B.Mag),A.Mag,B.Mag,G0.magazine); Line(New.Hits >= 13 ? TEXT("Hits, with practice") : TEXT("Hits"),FString::Printf(TEXT("+%.0f%%"),100*(B.Hit*New.Proof()-1)),A.Hit*Now.Proof(),B.Hit*New.Proof(),1);
 		Strip(TEXT("[W S] Part     [A D] Try another     [E] Bolt it on     [X] Put it back     [Mouse] Look round it     [Right mouse] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
 	}
+	void Paint()
+	{
+		// Three tins, each with its hue, strength and light, over the ship herself.
+		using FP = FCityPaint; const FP& Q = City.Paint; const float X = Margin, Y = Margin+116, W = 352, H = 29; const int32 Now = Q.Which(), Sel = Pawn.PaintRow; Sheet(X,Y,W,482); Mark(X+12,Y+10,Amber); Print(TEXT("PAINT SHOP"),X+46,Y+18,16,Cream,200); Print(TEXT("no charge"),X+W-14,Y+18,12,Soft,100,1); Box(X+12,Y+38,W-24,1.5f,Rule);
+		auto Pick = [&](int32 R, float Ry, const TCHAR* N, const FString& V) { const bool On = R == Sel; if (On) { Box(X+6,Ry,W-12,H-3,Metal); Box(X+6,Ry,4,H-3,Amber); } const float C = Ry+(H-3)*.5f; Print(N,X+18,C,12,Soft,84); if (!V.IsEmpty()) Print(V,X+126,C,14,Cream,190); if (On && !V.IsEmpty()) { Quad({X+114,C-6},{X+114,C+6},{X+106,C},{X+114,C-6},Amber); Quad({X+W-24,C-6},{X+W-16,C},{X+W-24,C+6},{X+W-24,C-6},Amber); } };
+		float Ry = Y+46; Pick(0,Ry,TEXT("Livery"),FP::LiveryName(Now)); Ry += H+2; Print(FP::LiveryNote(Now),X+18,Ry+8,11,Soft,W-32,0,false); Ry += 24;
+		static const TCHAR* const Part[] = {TEXT("Hue"),TEXT("Strength"),TEXT("Light")};
+		for (int32 k = 0; k < FP::Coats; ++k)
+		{
+			Box(X+18,Ry+3,W-36,18,Q.Color(k)); const FColor K = Q.Color(k); Print(FP::CoatName(k),X+26,Ry+12,12,K.R*2+K.G*5+K.B > 1000 ? Dye(20,30,30) : Cream,120); Ry += 24;
+			for (int32 a = 0; a < 3; ++a, Ry += H-3)
+			{
+				Pick(1+k*3+a,Ry,Part[a],FString()); constexpr int32 Bits = 30; const float Bx = X+106, Bw = (W-128)/Bits, C = Ry+(H-3)*.5f;
+				for (int32 i = 0; i < Bits; ++i) { const float v = (i+.5f)/Bits; Box(Bx+i*Bw,C-5,Bw+.5f,10,a == 0 ? FP::Mix(v,.75f,.75f) : a == 1 ? FP::Mix(Q.C[k][0],v,FMath::Max(Q.C[k][2],.35f)) : FP::Mix(Q.C[k][0],Q.C[k][1],v)); }
+				const float At = Bx+Bits*Bw*Q.C[k][a]; Box(At-3,C-9,6,18,Dye(20,30,30)); Box(At-1.5f,C-8,3,16,1+k*3+a == Sel ? Amber : Cream);
+			}
+			Ry += 3;
+		}
+		Pick(FP::Rows-1,Ry,TEXT("Finish"),FP::FinishName(Q.Finish));
+		Strip(TEXT("[W S] Row     [A D] Change, hold to run     [Mouse] Walk round her     [Wheel] Closer     [X] As it was     [E] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+	}
 	void Station()
 	{
 		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun, Hook = Pawn.Where == ECityWhere::Crane;
@@ -621,12 +642,13 @@ int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const 
 	D.Tally();
 	D.Watch();
 	D.Neighbour();
-	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan && !P->Open) D.Bins();
+	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan && !P->Busy()) D.Bins();
 	if (P->Open) D.Forge();
+	else if (P->bPaint) D.Paint();
 	else if (P->bPlan) D.Road();
 	else if (P->bBuild) D.Rack();
 	else D.Station();
-	if (!P->Open) { D.Sights(); D.Finder(); }
+	if (!P->Busy()) { D.Sights(); D.Finder(); }
 	D.Dispatch();
 	FSlateDrawElement::MakeCustomVerts(Out,L,FSlateResourceHandle(),Cache.Verts,Cache.Indices,nullptr,0,0);
 	const int32 Last = SCompoundWidget::OnPaint(Args,Whole,Cull,Out,L+2,Style,bEnabled);

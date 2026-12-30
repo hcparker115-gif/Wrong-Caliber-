@@ -36,7 +36,7 @@ FString FM::Name() const { return FString::Printf(TEXT("%s No. %d"), GCells[FMat
 // ---------------------------------------------------------------- what they add up to
 FCityWork::FCityWork(const FM& M)
 {
-	struct FCell { float Hit, Range, Rate, Heat, Turn, Settle; int32 Pierce, Burst; float Wind, Noise; }; static const FCell C[6] = {{1.7f, 1.15f, .85f, 1.4f, .95f, .08f, 1, 1, 0, 1}, {1.75f, 1.10f, 1, 1.3f, 1, .10f, 1, 1, 0, 1}, {1.25f, .95f, 1, .62f, .8f, .05f, 0, 1, 0, 1}, {1.35f, .95f, 1.18f, .55f, .8f, .05f, 0, 1, 0, 1.25f}, {1.1f, .87f, 1.12f, 1.05f, 1.15f, .03f, 0, 2, 0, 1}, {1.2f, .82f, 1.3f, 1.05f, 1.15f, .03f, 0, 6, .35f, 1.1f}};
+	struct FCell { float Hit, Range, Rate, Heat, Turn, Settle; int32 Pierce, Burst; float Wind, Noise; }; static const FCell C[6] = {{1.7f, 1.15f, .85f, 1.4f, .95f, .08f, 1, 1, 0, 1}, {1.75f, 1.10f, 1, 1.3f, 1, .10f, 1, 1, 0, 1}, {1.5f, .95f, 1, .62f, .8f, .05f, 0, 1, 0, 1}, {1.5f, .95f, 1.18f, .55f, .8f, .05f, 0, 1, 0, 1.25f}, {1.3f, .87f, 1.12f, 1.05f, 1.15f, .03f, 0, 2, 0, 1}, {1.2f, .82f, 1.3f, 1.05f, 1.15f, .03f, 0, 6, .35f, 1.1f}};
 	const FCell& c = C[M.K[FM::Cell]]; Hit = c.Hit; Range = c.Range; Rate = c.Rate; Heat *= c.Heat; Turn *= c.Turn; Settle = c.Settle; Pierce = c.Pierce; Burst = c.Burst; Wind = c.Wind; Noise = c.Noise; bSweep = M.Branch() == 2;
 	switch (M.K[FM::Mount]) { case 0: Turn *= .7f; Rate *= 1.06f; break; case 1: Turn *= .85f; Held = 1.2f; break; default: Turn *= 1.35f; Settle += .05f; }
 	switch (M.K[FM::Trip]) { case 0: Rate *= .92f; Heat *= .7f; break; case 1: Burst = FMath::Max(Burst, 3); Rate *= 1.03f; Heat *= .92f; bSweep = true; break; default: Rate *= 1.1f; bGov = true; }

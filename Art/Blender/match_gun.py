@@ -8,6 +8,12 @@ def make(k):
         for b in o.modifiers:
             if b.type=='BEVEL':b.width=min(b.width,.085 if k!='Mount_Steady' else .14)
         if k=='Cool_Loop' and tag=='cream':o['dial']=True
+        # Painted bracket/cheeks only. Keep all bores, glass, journals and contacts bare.
+        if ((k=='Frame' and o.name.startswith('poly')) or
+            (k=='Trip_Lever' and tag=='blued' and o.name.startswith('box')) or
+            (k=='Sight_Scope' and tag=='blued' and o.name.startswith('box')) or
+            (k=='End_Brake' and tag=='iron' and o.name.startswith('box'))):
+            o['enamel']=True
         if k=='Feed_Box' and tag=='yellow' and not o.get('slide'):o['strap']=True
     if k=='762_B1_Action':
         for s in S:
@@ -73,5 +79,5 @@ def make(k):
                 B('blued',(x,s*3.13,0),(.64,.14,3.62),0)
             B('iron',(4.3,0,2.61*s),(5.94,1.29,.08),0)
     for o,t in sv.d.bits:
-        o['swatch']='dial' if o.get('dial') else 'iron' if o.get('strap') else 'capacity' if t=='name16' and k=='Feed_Box' else t
+        o['swatch']='works16' if o.get('enamel') else 'safety' if t=='yellow' and not o.get('strap') else 'dial' if o.get('dial') else 'iron' if o.get('strap') else 'capacity' if t=='name16' and k=='Feed_Box' else t
     return [o for o,t in sv.d.bits]

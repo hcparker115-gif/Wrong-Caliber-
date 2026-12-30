@@ -1,6 +1,6 @@
 ﻿# Model rules (shared by Claude and GPT)
 
-Target look: `C:/Users/hcpar/.t3/scratch/2026-12-29-ok-do-me-a-favor-4fd51a9a/art/C-yard.jpg` and `C-gun.jpg`.
+Target look: `C-yard.jpg` and `C-gun.jpg`.
 Grubby, grounded, heavily used industrial realism. The game never winks; the joke is that nobody mentions the zombies.
 
 1. Everything is made by script in `Art/Blender/<asset>.py` using `wckit.py`. Original designs, no real brands or logos.

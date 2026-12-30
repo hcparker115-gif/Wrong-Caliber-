@@ -7,7 +7,8 @@ def flange(c,n,r=.012):
 def tub():
     # Rolled skirt, lower rub rail, stepped tread flange. Original seating radii and heights.
     for r,z,h,k in [(1.34,-.389,.465,'iron'),(1.523,-.132,.312,'slate'),(1.62,-.185,.119,'iron'),(1.557,.034,.201,'black'),(1.5,.547,1.006,'teal'),(1.573,.256,.103,'patina'),(1.619,1.034,.146,'iron'),(1.592,1.115,.09,'floor'),(1.614,1.087,.014,'steel'),(1.576,.294,.021,'yellow')]:
-        drum((0,0,z),r,h,k,36,'Z')
+        # Retain all 48 original rim vertices on the standing surface. Save the difference below deck.
+        drum((0,0,z),r,h,k,48 if k=='floor' or r==1.62 else 32 if z<.3 or z==1.087 else 36,'Z')
     for j in range(20):
         a=j*pi/10;n=V((cos(a),sin(a),0))
         box((.068,.016,.83),n*1.526+Z*.578,'iron',0,a)
@@ -21,7 +22,7 @@ def tub():
         cut=.257 if abs(j)<=1 else .104 if abs(j)==2 else 0
         top=2.144-cut;h=top-1.16
         # Folded plate, continuous toe, paired fishplates and a narrow capped channel.
-        box((.023,.431,h),n*1.526+Z*(1.16+h/2),'guard' if j%3 else 'teal',.002,a)
+        box((.023,.431,h-.011),n*1.526+Z*(1.16+(h-.011)/2),'guard' if j%3 else 'teal',.002,a)
         box((.141,.426,.015),n*1.47+Z*1.1675,'iron',0,a)
         box((.169,.431,.016),n*1.488+Z*(top-.008),'patina',.002,a)
         box((.011,.401,.027),n*1.41+Z*(top-.025),'yellow' if abs(j) in (2,5) else 'teal',0,a)
@@ -52,17 +53,17 @@ def tub():
         for t in S:
             flange(V((.649,y+.12*t,1.82)),V((0,t,0)),.025)
             flange(V((.325,y+.066*t,1.182)),Z)
-        rod((-1.538,.334*s,.122),(-1.538,.334*s,1.485),.025,'yellow',10)
+        rod((-1.538,.334*s,.122),(-1.538,.334*s,1.485),.037,'yellow',12)
         for z in (.477,1.039):bar((-1.531,.334*s,z),(-1.291,.334*s,z),.049,'iron',bev=0)
-    for i in range(5):drum((-1.545,0,.187+i*.239),.018,.71,'steel',10)
-    T(.703,.658,.045,(0,0,1.138),'yellow','Z',48)
+    for i in range(5):drum((-1.545,0,.187+i*.239),.029,.71,'steel',10)
+    T(.703,.658,.045,(0,0,1.138),'safety','Z',48)
     for i in range(16):
         a=i*pi/8;n=V((cos(a),sin(a),0))
         box((.072 if i%4 else .127,.015,.002),n*.775+Z*1.161,'cream',0,a)
 def station():
     L([(0,0),(.57,0),(.57,.064),(.526,.103),(.43,.103),(.37,.29),(.37,1.22),(.45,1.31),(.45,1.43),(0,1.43)],(0,0,0),'teal','Z',40)
     for z,r,h,k in [(.076,.566,.058,'iron'),(.32,.393,.036,'black'),(1.126,.385,.023,'yellow'),(1.388,.47,.069,'black'),(1.485,.489,.13,'patina'),(1.425,.491,.014,'steel'),(1.521,.491,.018,'iron')]:
-        C(r,h,(0,0,z),k,'Z',32)
+        C(r,h,(0,0,z),k,'Z',40 if z==1.485 else 32)
     for i in range(12):
         a=i*pi/6;n=V((cos(a),sin(a),0))
         flange(n*.503+Z*.105,Z,.019)
@@ -71,7 +72,7 @@ def station():
         if i%3==0:box((.013,.062,.023),n*.386+Z*1.191,'cream',0,a)
     for t in S:
         y=t*.532
-        P([(-.24,.24),(.37,.24),(.47,.42),(.47,1.27),(.36,1.45),(-.12,1.45),(-.24,1.22)],.022,(0,y,0),'teal','XZ',.002)
+        P([(-.24,.24),(.37,.24),(.47,.42),(.47,1.27),(.36,1.45),(-.12,1.45),(-.24,1.22)],.022,(0,y,0),'secondary','XZ',.002)
         box((.48,.121,.013),(.12,y,1.445),'patina',.002)
         for x in (-.12,.29):
             box((.016,.111,1.187),(x,y,.844),'teal')
@@ -84,9 +85,10 @@ def station():
         box((.251,.007,.102),(.079,t*.546,.914),'serial')
     for i in range(8):
         a=i*pi/4;flange(V((.412*cos(a),.412*sin(a),1.531)),Z,.014)
-def rails():
+def rails(path=None):
     # Reuse path breakpoints and existing shoe centres, including the hatch and two stern gaps.
-    first.rails(1)
+    if path:path()
+    else:first.rails(1)
     joints=set()
     for o in list(bpy.context.scene.objects):
         p=o.location.copy();a=o.rotation_euler.z;u=V((cos(a),sin(a),0));n=Z.cross(u)
@@ -127,6 +129,19 @@ def rails():
         elif abs(h-.086)<.001:
             box((l,b,.017),p+Z*.0345,'patina',0,a)
             for t in S:box((l,.012,.036),p+n*.081*t+Z*.015,'yellow',0,a)
+        elif path and abs(h-.156)<.001:
+            box((l,.016,h),p,'teal',0,a)
+            box((l,.081,.012),p+Z*.072,'patina',0,a)
+        elif path and abs(h-1.138)<.001:
+            box((l,.022,h),p,'guard',.002,a)
+            for t in S:
+                box((.016,b,h),p+u*t*(l/2-.015),'iron',0,a)
+                for z in (-.41,.41):box((l,.027,.036),p+n*t*.02+Z*z,'teal',0,a)
+        elif path and abs(h-.096)<.001:
+            box((l,b,.018),p+Z*.039,'patina',.002,a)
+            for t in S:box((l,.012,.078),p+n*t*(b/2-.006)-Z*.009,'yellow',0,a)
+        elif path and abs(h-1.212)<.001:box((l,b,h),p,'iron',.002,a)
+        elif path and abs(h-.091)<.001:box((l,b,h),p,'iron',0,a)
         else:raise ValueError(d)
 
 def belt(edge):
@@ -196,6 +211,7 @@ def panel():
             # Reduce across flats, keeping each washer seat and the depth of its hole.
             for v in o.data.vertices:
                 for j in ([1,2] if o.location.x>.1 or o.location.z>.2 and o.location.x<0 else [0,1]):v.co[j]*=.68
+        if o['swatch']=='yellow':o['swatch']='safety'
         if o.name.startswith('poly') and o['swatch']=='iron':o.scale.y=.24
         if o['swatch']=='black' and o.location.z>.64 and o.location.x>0:
             o.scale.x=.24;o.location.x=.073
@@ -206,6 +222,7 @@ def panel():
     for z in (.371,1.082):
         box((.086,2.942,.01),(.024,0,z),'teal')
     box((.01,.584,.172),(-.003,0,.71),'notice')
+    box((.011,2.946,.018),(-.049,0,1.292),'yellow')
     for t in S:
         box((.019,.029,1.147),(.047,t*1.466,.666),'teal')
         box((.025,.052,1.159),(.008,t*.269,.686),'iron')
@@ -216,6 +233,7 @@ def hull():
     idx=0
     for o in list(bpy.context.scene.objects):
         p=o.location
+        if o['swatch']=='yellow':o['swatch']='walk' if p.z>4.199 else 'safety'
         if p.z<3.05 or (abs(p.x+10.4)<.57 and abs(p.y)<.56):continue
         for m in o.modifiers:
             if m.type=='BEVEL':m.width=min(m.width,.007 if o['swatch']=='con' else .003)
@@ -226,9 +244,8 @@ def hull():
             for t in S:
                 box((2*dx-.036,.008,.0026),(p.x,p.y+t*(dy-.011),4.2005),'weld')
                 for s in S:drum((p.x+s*(dx-.073),p.y+t*(dy-.073),4.2002),.025,.002,'patina',8,'Z')
-        if o.name.startswith('box') and o['swatch']=='yellow' and p.z>4.199:o['swatch']='walk'
         if o.name.startswith('box') and o['swatch']=='teal' and abs(p.z-4.066)<.001:
-            for z in (4.012,4.136):box((1.971,.013,.019),(p.x,math.copysign(8.036,p.y),z),'patina')
+            for z in (4.012,4.136):box((1.971,.013,.019),(p.x,math.copysign(8.036,p.y),z),'yellow' if z>4.1 else 'patina')
             for t in S:
                 box((.083,.022,.164),(p.x+t*.815,math.copysign(8.043,p.y),4.066),'iron')
                 for z in (4.025,4.106):drum((p.x+t*.815,math.copysign(8.059,p.y),z),.014,.016,'steel',6)

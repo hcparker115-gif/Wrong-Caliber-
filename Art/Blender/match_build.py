@@ -18,7 +18,7 @@ def parts(n):
 def budget(n):
     return int(baseline[n]['tris']*(1.25 if n.startswith(('BW_Rails','BW_Belt','BW_Edge')) or n.endswith('Bucket') else 1.5))
 selected=[n for n in names if n in args or 'all' in args or ('gun' in args and n in gun) or ('deck' in args and n in deck)]
-if 'count' in args:
+if __name__=='__main__' and 'count' in args:
     for n in selected:
         obs=parts(n);dg=bpy.context.evaluated_depsgraph_get()
         t=sum(len(f.vertices)-2 for o in obs for f in o.evaluated_get(dg).data.polygons)
@@ -59,7 +59,7 @@ def project(o,me,coords,fac,charts,hero):
         if roundpart and abs(normal[ax])<.68:
             i,j=aa,ax
             # Snap the seam before wrapping. A rotated +/-pi vertex may sit on either side.
-            repeat=9 if dim[aa]*fac>2 else 4 if dim[aa]*fac>.7 else 1
+            repeat=(8 if len(o.data.vertices) in (66,98) else 9) if dim[aa]*fac>2 else 4 if dim[aa]*fac>.7 else 1
             ang=[round((atan2(coords[t][bb],coords[t][aa])/tau+.5)*repeat,5)%1 for t in ids]
             if max(ang)-min(ang)>.5:ang=[v+1 if v<.5 else v for v in ang]
             pts=[(u,(coords[t][ax]-low[ax])/dim[ax]) for u,t in zip(ang,ids)]
@@ -105,6 +105,9 @@ def make(n):
             vs.extend(o.matrix_world@p*fac for p in local)
             if o.get('slide'):mobile.extend(range(idx,len(vs)))
             for ids,key,uv in project(o,me,local,fac,charts,hero):
+                if key[1]=='plane' and o['swatch'] in ('guard','teal','deck','deck2','deck3','slate'):
+                    seed=round(o.location.x*301+o.location.y*719+o.location.z*859)
+                    uv=[(1-x if seed&1 else x,1-y if seed&2 else y) for x,y in uv]
                 fs.append([idx+i for i in ids]);corners.append((key,uv))
             e.to_mesh_clear()
         for o in obs:bpy.data.objects.remove(o,do_unlink=True)
@@ -133,7 +136,7 @@ def make(n):
     if 'mesh' not in args:
         subprocess.run(['python','-B',str(here/'match_maps.py'),n,str(size)],input=json.dumps(payload).encode(),check=True,
             creationflags=subprocess.CREATE_NO_WINDOW|subprocess.IDLE_PRIORITY_CLASS,stdout=sys.stdout,stderr=sys.stderr)
-if 'count' not in args:
+if __name__=='__main__' and 'count' not in args:
     failed=[]
     for n in selected:
         try:make(n)

@@ -32,7 +32,7 @@ def check():
         assert data['minArea']>1e-13 and np.isfinite([p.co[:] for p in a.data.vertices]).all()
         uv=np.array([v.uv[:] for v in a.data.uv_layers.active.data])
         assert np.isfinite(uv).all() and uv.min()>=-1e-5 and uv.max()<=1.00001,n
-        for tag in ('BaseColor','Normal','Roughness','Metallic'):
+        for tag in ('BaseColor','Normal','Roughness','Metallic','Paint'):
             path=dest/n/f'T_{n}_{tag}.png'
             im=bpy.data.images.load(str(path))
             assert tuple(im.size)==(data['size'],)*2
@@ -69,7 +69,8 @@ def check():
     print('MATCH AUDIT PASS',len(out),flush=True)
 def combinations():
     import sv16_audit as audit
-    audit.limits.update({k:3000 for k in audit.models})
+    source=json.loads((proof/'baseline.json').read_text())
+    audit.limits.update({n[3:]:int(source[n]['tris']*1.5) for n in gun})
     clear()
     for k in audit.models:
         n='SV_'+k

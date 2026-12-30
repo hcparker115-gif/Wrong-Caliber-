@@ -9,6 +9,8 @@
 !Content/Data/**
 !Art/Blender/**/*.py
 !Art/*.md
+!README.md
+!Art/match.txt
 !WrongCaliber.uproject
 Tools/*.log
 Saved/

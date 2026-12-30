@@ -9,12 +9,41 @@ Keep the 1917, small automatics and hand guns unchanged. Compare on the same dec
 | Section | Tub shield 132 mm, rail shield 138 mm, bucket wall 30–34 mm. Auto fork cheek 25 mm. | 18–25 mm shields, 8–14 mm folded returns and bucket sheet, 40–60 mm rail stock. Leave the outer stop, top and foot datums in place. |
 | Edge radius | Tub 24 mm, rail shield 27 mm, Cistern box 7.2 mm. Gun rail and sight details are millimetric. | 1–3 mm visible steel breaks, 0.4–1.5 mm close hardware, 4–7 mm concrete. Use a sharp low-cost fold and texture relief on narrow repeats. |
 | Fasteners | Original tub heads Ø58–62 mm. Typical 1917 stud Ø18 mm, Auto cap Ø12 mm. | Ø16–28 mm deck heads, Ø7–15 mm gun screws, larger bearing nuts at pivots. Use washers, pairs and meaningful spacing. |
-| Density | Area-weighted median on the 1917 gun 1,267 px/m, Auto 7.62 1,285, pistol 1,635. Original Cistern action 3,925. | Aim for 1,200–3,500 px/m on weapon bodies, more on small fittings, 450–1,000 on nearby fittings, 300–600 on broad plate. Check the visible face at eye height. Reuse trims with 8 px gutters. |
+| Density | Area-weighted median on the 1917 gun 1,267 px/m, Auto 7.62 1,285, pistol 1,635. Original Cistern action 3,925. | Aim for 1,200–3,500 px/m on weapon bodies, more on small fittings, 450–1,000 on nearby fittings, 300–750 on broad plate. Check the visible face at eye height. Reuse trims with 8 px gutters. |
 | Colour | Old teal #347674 and Works #23817A have HSV saturation 56% and 73%. The 1917’s old green #40534A is 23%. | Broad painted areas 15–32% saturation and 65–105 peak sRGB byte. Dark metal 35–75, bright rubbed steel 130–175. Keep saturated marks local. |
 | Finish | 1917 enamel roughness .52, metal .13 before dirt. Blued steel .52 / .79. Old deck .51 / .58. | Enamel .55–.66 / .08–.15, dark steel .43–.53 / .72–.85, exposed steel .32–.42 / .90–1, rubber .72–.85 / 0. Oxide loses metal and gains roughness. |
-| Wear and grain | Old city maps include a 5-sample axis and a random crop per face. Gun wear probes edges at roughly 1–4 mm. | Break up a 1–4 mm contact line, up to 8 mm on hull steel. Allow one texel minimum. Interrupt it with clean stretches. Use isotropic pits, multidirectional scratches, radial wear on rims and a single continuous wrap around cylinders. Reserve long parallel lines for tread, welds and intentional tooling. |
+| Wear and grain | Old city maps include a 5-sample axis and a random crop per face. Gun wear probes edges at roughly 1–4 mm. | Break up a 1–4 mm contact line, up to 8 mm on hull steel. Allow one texel minimum. Interrupt it with clean stretches. Use isotropic pits, multidirectional scratches, radial wear on rims and cylindrical UVs with the seam on a section boundary. Reserve long parallel lines for tread, welds and intentional tooling. |
 
-**Palette in sRGB**  Service green #46594F, shield #4B5D50, Cistern #4C5B48, cast iron #393E40, blue steel #30373D, deck #606461 / #676962 / #696A66, brass #AA8042, oxide #76472F. Use amber #BD8C32 on a lip or moving contact, diagonal #C8973B over #262724 at hazards, walk ochre #D0A048 and chalk #D2C6A6 at route edges. Retain the existing widths, breaks and sight lines. Keep 7.62 as black numerals on #98D9F3. Preserve every other caliber’s established hue and numeral. Check the marking in greyscale too.
+**Palette in sRGB**  Service green #46594F, including the Cistern, cast iron #393E40, blue steel #30373D, deck #606461 / #676962 / #696A66, brass #AA8042, oxide #76472F. Use amber #BD8C32 on a lip or moving contact, diagonal #C8973B over #262724 at hazards, walk ochre #D0A048 and chalk #D2C6A6 at route edges. Retain the existing widths, breaks and sight lines. Keep 7.62 as black numerals on #98D9F3. Preserve every other caliber’s established hue and numeral. Check the marking in greyscale too.
+
+## Player paint contract
+
+Every new mesh gets `T_<name>_Paint.png` beside its four PBR maps, including the gun modules. Use an 8-bit RGB PNG matching BaseColor dimensions and UVs, no embedded profile, non-sRGB sampling, linear masks. Reuse the existing slot. On a part without paint supply all zeros, including both rubber ribbons.
+
+| Linear channel | Paint on the mesh | sRGB reference | RGB bytes |
+|---|---|---|---|
+| R | Main body, shield faces and painted gun housings | #46594F | 70, 89, 79 |
+| G | Decorative caps, lips, trim bands and edge returns | #BD8C32 | 189, 140, 50 |
+| B | Secondary painted sheet and casing where present | #555A57 | 85, 90, 87 |
+
+Use these same three references on every batch. Vary lightness over one colour per channel. At full coverage write 255 to one channel. Feather coverage with wear, oxidation and dirt opacity. Cut it to zero at bare metal, exposed chips, rust, obscuring grime, glass, lamps and rubber. Protect warning chevrons, walk lines, the tub safety ring, dial faces, caliber plates, signs and lettering even where they share a paint hue. Use semantic material tags. Never key by hue. Keep the channel sum at or below 255, including gutters and filtered mips.
+
+For the proofs, decode swatches and BaseColor to linear RGB. Per channel multiply the target by BaseColor luminance divided by reference luminance, capped at 1.55. Mix the three targets by their masks and leave the residual weight on BaseColor. Preserve the exported normal, roughness and metal values. Bypass recolouring for the original finish. `match_livery.py` supplies the swatches and Blender node implementation. Read the [preset bytes](../Art/Concepts/MatchGuns/liveries.json) as sRGB8. The existing importer needs separate game-side support for Paint.
+
+[Near-black and orange](../Art/Concepts/MatchGuns/black.png) · [Cream and dark red](../Art/Concepts/MatchGuns/cream.png) · [Grey-blue and white](../Art/Concepts/MatchGuns/blue.png)
+
+| Preset | Main | Trim | Secondary |
+|---|---|---|---|
+| Night shift | #24282B | #DE7029 | #454B4C |
+| Tea service | #D8CEAE | #792E28 | #827965 |
+| Clear skies pending | #B5CBD5 | #F3F1E7 | #637886 |
+| Municipal property | #536B5C | #DDAC43 | #374842 |
+| Return to sender | #863E35 | #E3D5AF | #463E3A |
+| Dust included | #AF956D | #4A4237 | #74634D |
+| Last ferry | #324B63 | #E1BB63 | #728589 |
+| Management reserve | #594455 | #C4A478 | #3E3842 |
+| On our way | #AF5225 | #E5D9BA | #424B4A |
+| Primer is final | #757C7D | #2D383A | #505C60 |
 
 ## Build and review
 
@@ -25,7 +54,9 @@ python -B Art/Blender/match_run.py audit baseline
 python -B Art/Blender/match_run.py build all
 python -B Art/Blender/match_run.py audit check fit
 python -B Art/Blender/match_metrics.py
-python -B Art/Blender/match_run.py proof before after eye close distance
+python -B Art/Blender/match_clearance.py
+python -B Art/Blender/match_livery.py
+python -B Art/Blender/match_run.py proof before after eye close distance black cream blue
 python -B Art/Blender/match_rollout.py
 ```
 
@@ -34,6 +65,8 @@ The build also accepts one or more exact names, `deck` or `gun`. Geometry lives 
 [Before](../Art/Concepts/MatchGuns/before.png) · [After](../Art/Concepts/MatchGuns/after.png) · [At the gun](../Art/Concepts/MatchGuns/eye.png) · [Side by side](../Art/Concepts/MatchGuns/close.png) · [25 m](../Art/Concepts/MatchGuns/distance.png)
 
 Proofs use neutral daylight and the same AgX transform without a contrast look. The corner mixes phases to show all parts. The side-by-side view brings both bores to the same height on a test mounting. These are staged comparisons. Check collision, scroll, text at gameplay resolution and the engine’s additional wetness and dust in Unreal before rollout. [Original measurements](../Art/Concepts/MatchGuns/baseline.json) and [readback](../Art/Concepts/MatchGuns/measured.json) use Blender-local cm. [Samples](../Art/Concepts/MatchGuns/samples.json) use 40,000 surface-area-weighted UV points per mesh, including hidden faces. This avoids measuring unused atlas space.
+
+[Measured inventory](../Art/Concepts/MatchGuns/inventory.csv) lists triangles, bound deltas, active paint channels and map sizes. The pass moves 79,418 to 111,906 triangles for one of each asset. The Cistern accounts for 5,568 to 8,060. Median density on top-facing deck surfaces is 704 px/m, upper tub 452, Cistern action 2,709. The hull underside and lower tub get fewer pixels. The hatch matched 625 reference rays. A [1 cm projection check](../Art/Concepts/MatchGuns/clearance.json) found matching tub and station footprints and unchanged rail openings. Narrower bevels filled small deck corner gaps of up to 4 cm² each, with no lost deck coverage. The thinner rolled bucket lip sweeps Z 1.10 to 198.90 cm over 384 positions, inside the original 0.97 to 199.03 interval. The original Salvage clearance sweep passed all 10,206 builds with the nine replacements and the remaining production parts.
 
 ## Rollout by exposure
 

@@ -20,6 +20,9 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMemory.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -54,7 +57,7 @@ void AWCCityMode::BeginPlay()
 	if (GEngine && GEngine->GameViewport && !FParse::Param(Cmd, TEXT("wcnohud"))) { SAssignNew(Hud, SWCCityHud).Game(this); GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10); }
 	int32 Cal = -1; const bool bStraight = FParse::Value(Cmd, TEXT("wccal="), Cal); if ((bStraight || Bot) && !Lap) Pick(FMath::Max(0, Cal < 0 ? 1 : Cal)); else OpenPage(UGameplayStatics::HasOption(OptionsString, TEXT("fresh")) ? ECityPage::Pick : ECityPage::Title);
 }
-void AWCCityMode::EndPlay(const EEndPlayReason::Type Why) { if (Why == EEndPlayReason::Quit) Save(true); if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); Hud.Reset(); Super::EndPlay(Why); }
+void AWCCityMode::EndPlay(const EEndPlayReason::Type Why) { if (Why == EEndPlayReason::Quit) Save(true); EndSave(); if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef()); Hud.Reset(); Super::EndPlay(Why); }
 
 // ---------------------------------------------------------------- screens
 void AWCCityMode::OpenPage(ECityPage P)
@@ -199,6 +202,12 @@ void AWCCityMode::Guide()
 		if (Pi.Mood == ERigMood::Toll) { Goal = FString::Printf(TEXT("They want %s %s. Look at their rig and answer.  %.0f"), *FText::AsNumber(int64(Rigs->TollSize())).ToString(), *WCA::RoundName(Rigs->TollIn()).ToString(), FMath::Max(0.f, 45 - Pi.T)); Mark(FVector(Pi.P, 760)); return; } if (Pi.Mood == ERigMood::Fight) { Goal = TEXT("Keep your guns fed. Armour panels stop their shells."); Mark(FVector(Pi.P, 900)); return; }
 		if (Gu.Mood == ERigMood::Trading && !Rigs->bMet && !bRoute && X < 9500) { Goal = TEXT("The guild rig trades rounds for parts, fuel and favours. Park alongside it  [Q]"); Mark(FVector(Gu.P, 960)); return; }
 	}
+	if (C->Known[int(Round::R762)] && !C->bGo)
+	{
+		// The gun you build yourself: ask for it, stand it up, open it once.
+		if (!C->Frames) { Goal = TEXT("7.62 turned up. There is an open frame for it at requisitions, free  [Tab]"); return; }
+		int32 n = 0; for (auto* L : {&C->Things, &C->Upper}) for (auto& T : *L) if (T.Make.On()) { ++n; } if (!n && C->Rack.ContainsByPredicate([](const FCityBuilt& Q) { return Q.Make.On(); })) { Goal = TEXT("Stand the open frame at the rail  [B]. Then look at it and press E."); return; }
+	}
 	if (C->Hold == ECityHold::LastBite) { Goal = TEXT("Guns set? Then break through  [F]"); return; } if (C->Spare[int(ECityThing::Heavy)]) { Goal = TEXT("Place the water-cooled gun  [B]"); return; }
 	if (C->Hold == ECityHold::NoFuel || C->Fuel < 1500) { Goal = P->bDocked ? TEXT("Low on fuel. Take the cart out and find a drum.") : TEXT("Find a drum of fuel"); Mark(C->Frame().Out(FVector(Ship::HatchX, 0, 480))); return; }
 	if (FVector2D::Distance(C->Frame().P, FVector2D(AWCCityWorld::Pump())) < 2600 && !bWon) { Goal = TEXT("Stand near the pump side and hold E"); Mark(AWCCityWorld::Pump() + FVector(0, 0, 330)); return; }
@@ -279,14 +288,14 @@ void AWCCityMode::Kept(float Real)
 			for (int32 r = 0; r < 5; ++r) Free(ECityThing::Gun, Round(r)); Free(ECityThing::Heavy, Round::Count); Free(ECityThing::Hopper, Round::R9mm); Free(ECityThing::Panel, Round::Count); if (Ship::Tier > 0) { Free(ECityThing::Silo, Round::R762); C->Things.Last().N = 5000; } if (Ship::Tier > 1) { Free(ECityThing::Quad, Round::R50); Free(ECityThing::Press, Round::Count); Free(ECityThing::Assembly, Round::R556); C->Things.Last().Work = 3; }
 			for (int32 i = 0; i < C->Things.Num(); ++i) if (C->Things[i].Is(ECityThing::Gun) && C->Things[i].R == Round::R556) C->Dress(i, {Round::R556, 2, ECityTrigger::TwoBeat, ECityOddity::Glass}); if (C->Attic.bOn) for (int32 s : {1, 6, 20}) C->PutUp(Round::R762, s); C->Rack.Add({Round::R9mm, 1, ECityTrigger::LineUp, ECityOddity::Arc}); C->IssueFrame(); { FCityBuilt& M = C->Rack.Last(); M.Make.K[FCityMake::Cell] = 5; M.Make.K[FCityMake::Sight] = 2; M.Make.Tune[1] = -1; M.Make.Hits = 321; C->Loose[FCityMake::Feed][1] = 2; Free(ECityThing::Gun, Round::R762); C->IssueFrame(); C->Rack.Last().Make.K[FCityMake::Cell] = 2; C->Dress(C->Things.Num() - 1, C->Rack.Last()); C->Rack.Pop(); }
 			const int32 A = FCityLine::Outlet(0); if (A >= 0) for (int32 b = 0; b < FCityLine::Cells; ++b) { const auto L = C->Line.Path(A, b, false); if (L.Num() > 4 && L.Num() < 9 && C->Line.Can(L)) { C->Line.Lay(L, 0); break; } }
-			for (int32 i = 0; i < C->Crane.Finds.Num(); ++i) if (C->Crane.Finds[i].Kind == ECityThing::Wreck) { C->Crane.Flatten(i); break; } if (Land->Loot.Num() > 2) Land->Loot[2].bGone = true; Land->Litter(Field, 2000, 2600, 2); C->Pit(FVector2D(1500, -2500), 30); C->Marks = 1; C->Money = 1234; C->AddStake({FVector2D(C->Frame().P.X + 4200, 0), 0}); C->bGo = true;
+			for (int32 i = 0; i < C->Crane.Finds.Num(); ++i) if (C->Crane.Finds[i].Kind == ECityThing::Wreck) { C->Crane.Flatten(i); break; } if (Land->Loot.Num() > 2) Land->Loot[2].bGone = true; Land->Litter(Field, 2000, 2600, 2); C->Pit(FVector2D(1500, -2500), 30); C->Marks = 1; C->Paint = FCityPaint::Livery(3); C->Paint.Finish = 3; C->Repaint(); C->Money = 1234; C->AddStake({FVector2D(C->Frame().P.X + 4200, 0), 0}); C->bGo = true;
 		}
 		if (On(26)) { C->bGo = false; } if (On(30)) { P->Look(C->Frame().Yaw + 150, -8); } if (On(31)) { Snap(TEXT("v_before")); const FVector Q = C->Frame().Out(FVector(-3600, 3000, 2300)); bCam = true; CineAt = Q; CineLook = FRotator(-25, C->Frame().Yaw - 38, 0); CineFov = 70; } if (On(32)) Snap(TEXT("v_before_out")); if (On(33)) bCam = false;
 		if (On(34)) { const double T = FPlatformTime::Seconds(); const bool b = Save(); const double Ms = (FPlatformTime::Seconds() - T) * 1000; Is(TEXT("saves without a hitch"), b && Ms < 12, FString::Printf(TEXT("%.1f ms"), Ms)); Save(true); const FString D = SaveDiff(); Is(TEXT("what is in the file is what is on the deck"), D.IsEmpty(), D); M0 = C->Money; S0 = C->Sorted; T0 = C->Things.Num(); U0 = C->Upper.Num(); B0 = C->Line.Belts(); P0 = C->Frame().P; ++Lap; ToTitle(); }
 		return;
 	}
 	if (On(4)) { FString L; Is(TEXT("title knows about it"), Page == ECityPage::Title && HasSave(&L), L); Snap(TEXT("v_title")); } if (On(5)) MenuClick(TEXT("Continue"));
-	if (On(6)) { Is(TEXT("continue button"), Page == ECityPage::None); Is(TEXT("everything came back"), LastDiff.IsEmpty(), LastDiff); Is(TEXT("same city"), C->Things.Num() == T0 && C->Upper.Num() == U0 && C->Line.Belts() == B0 && FMath::Abs(C->Money - M0) < 400 && FVector2D::Distance(C->Frame().P, P0) < 50); Snap(TEXT("v_after")); }
+	if (On(6)) { Is(TEXT("continue button"), Page == ECityPage::None); FCityPaint Lb = FCityPaint::Livery(3); Lb.Finish = 3; Is(TEXT("still the color it was"), C->Paint.Same(Lb)); Is(TEXT("everything came back"), LastDiff.IsEmpty(), LastDiff); Is(TEXT("same city"), C->Things.Num() == T0 && C->Upper.Num() == U0 && C->Line.Belts() == B0 && FMath::Abs(C->Money - M0) < 400 && FVector2D::Distance(C->Frame().P, P0) < 50); Snap(TEXT("v_after")); }
 	if (On(7)) { CineAt = C->Frame().Out(FVector(-3600, 3000, 2300)); bCam = true; CineLook = FRotator(-25, C->Frame().Yaw - 38, 0); CineFov = 70; } if (On(8)) Snap(TEXT("v_after_out")); if (On(9)) { bCam = false; C->bGo = true; S0 = C->Sorted; P0 = C->Frame().P; } if (On(24)) { Is(TEXT("drives on"), FVector2D::Distance(C->Frame().P, P0) > 200); Is(TEXT("sorts on"), C->Sorted > S0); } if (On(25)) { Save(true); const FString D = SaveDiff(); Is(TEXT("saves again"), D.IsEmpty(), D); }
 }
 void AWCCityMode::Wheel(float Real)
@@ -698,6 +707,32 @@ void AWCCityMode::Bucket(float Real)
 	default: break;
 	}
 }
+void AWCCityMode::Painted(float Real)
+{
+	// A livery off the shelf, then the brush: slide a color, think better of it, slide another, keep it. Pictures of the rest.
+	using FP = FCityPaint; static float At = 0, H0 = 0; static FP Mine; const float W = At; At += Real; auto On = [&](float a) { return W < a && At >= a; }; auto* P = Player(); if (!P) return; AWCCity* C = City; P->HP = FMath::Max(P->HP, 60.f); C->bGo = false; auto Tap = [&](const FKey& K, float a, float n = .15f) { if (On(a)) Key(K, true); if (On(a + n)) Key(K, false); };
+	auto Shown = [&](int32 k) { auto* M = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/WC/Materials/MPC_Rig.MPC_Rig")); static const FName N[] = {TEXT("Main"), TEXT("Trim"), TEXT("Panel")}; return M ? UKismetMaterialLibrary::GetVectorParameterValue(this, M, N[k]) : FLinearColor(9, 9, 9, 9); };
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("PAINT %s %s | row %d livery %d hue %.2f in the shader %s %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, P->PaintRow, C->Paint.Which(), C->Paint.C[0][0], *Shown(0).ToString(), *More)); }; auto Buy = [&](const TCHAR* N) { for (int32 i = 0; i < C->Shop.Num(); ++i) if (C->Shop[i].Name() == N) return C->Buy(i); return false; };
+	if (On(3)) { Is(TEXT("as issued to begin with"), C->Paint.Which() == 0 && Shown(0).A == 1 && Shown(2).A == 0); const double M = C->Money; const bool b = Buy(TEXT("Fire station")); Is(TEXT("off the shelf and free"), b && C->Money == M && C->Paint.Which() == 11 && Shown(0).A == 1 && Shown(0).R > Shown(0).G * 4); Is(TEXT("not twice"), !Buy(TEXT("Fire station"))); }
+	if (On(2.5f))
+	{
+		// Who is aboard and takes no paint.
+		TMap<FString, int32> No; for (TActorIterator<AActor> It(GetWorld()); It; ++It) { TArray<UStaticMeshComponent*> L; It->GetComponents(L); for (auto* X : L) { if (!X->GetStaticMesh() || !X->IsVisible() || !X->GetMaterial(0)) continue; const FVector Q = C->Frame().In(X->Bounds.Origin); if (FMath::Abs(Q.X) > Ship::HalfL + 300 || FMath::Abs(Q.Y) > Ship::HalfW + 200 || X->Bounds.SphereRadius > 4000) continue; UTexture* T = nullptr; X->GetMaterial(0)->GetTextureParameterValue(FHashedMaterialParameterInfo(TEXT("Paint")), T); if (!T || !T->GetName().EndsWith(TEXT("_Paint"))) ++No.FindOrAdd(X->GetStaticMesh()->GetName()); } }
+		FString S; for (auto& Q : No) S += FString::Printf(TEXT(" %s x%d"), *Q.Key, Q.Value); Note(TEXT("PAINT done: no coat on") + S);
+	}
+	if (On(3.1f)) { P->SetShop(true); Buy(TEXT("Mix your own")); }
+	if (On(3.6f)) { Is(TEXT("outside with a brush"), P->bPaint && !P->bShop && P->Busy()); H0 = C->Paint.C[0][0]; } if (On(4.5f)) Snap(TEXT("p_shop"));
+	Tap(EKeys::S, 6); if (On(6.4f)) Is(TEXT("down to the hue"), P->PaintRow == 1); Tap(EKeys::D, 6.6f); if (On(7)) { Is(TEXT("one tap, one step"), FMath::IsNearlyEqual(FMath::Frac(C->Paint.C[0][0] - H0 + 1), .01f, .002f) && C->Paint.Which() < 0); } Tap(EKeys::D, 7.2f, 1.2f); if (On(8.7f)) { Is(TEXT("held down it runs"), FMath::Frac(C->Paint.C[0][0] - H0 + 1) > .1f); Snap(TEXT("p_slide")); }
+	Tap(EKeys::X, 9.6f); if (On(10)) Is(TEXT("as it was"), C->Paint.Which() == 11); Tap(EKeys::W, 10.2f); Tap(EKeys::A, 10.6f); if (On(11)) Is(TEXT("one livery back"), C->Paint.Which() == 10 && Shown(2).A == 1); Tap(EKeys::W, 11.2f); if (On(11.6f)) Is(TEXT("round to the finish"), P->PaintRow == FP::Rows - 1); Tap(EKeys::D, 11.8f); if (On(12.2f)) Is(TEXT("service finish"), C->Paint.Finish == 1);
+	if (On(12.4f)) Mine = C->Paint; Tap(EKeys::E, 12.6f); if (On(13.2f)) Is(TEXT("kept, and back on deck"), !P->bPaint && C->Paint.Same(Mine) && P->Where == ECityWhere::Aboard);
+	// Every livery from the same two places.
+	constexpr float T = 14, Each = 2.6f; const int32 n = FP::Liveries(), i = FMath::FloorToInt((At - T) / Each); const FVector2D B(Ship::HalfL, Ship::HalfW); if (At > T && i < n)
+	{
+		const float a = T + i * Each, u = At - a; if (On(a + .02f) || (i == 0 && On(T + .02f))) { C->Paint = FP::Livery(i); C->Repaint(); } bCam = true; const bool bFar = u < 1.3f; const FVector Eye = bFar ? FVector(-B.X * 1.35f, B.Y * 2.3f, 900) : FVector(B.X * .2f, B.Y - 230, C->Body().DeckZ + 175), To = bFar ? FVector(0, 0, 330) : FVector(B.X * .95f, B.Y - 330, C->Body().DeckZ + 60);
+		CineAt = C->Frame().Out(Eye); CineLook = (C->Frame().Out(To) - CineAt).Rotation(); CineFov = bFar ? 50 : 72; if (On(a + .9f)) Snap(FString::Printf(TEXT("p_far%d"), i)); if (On(a + 2.1f)) Snap(FString::Printf(TEXT("p_near%d"), i));
+	}
+	if (On(T + n * Each + .5f)) { bCam = false; Note(TEXT("PAINT done")); }
+}
 void AWCCityMode::Forged(float Real)
 {
 	// A gun put together by hand: issued, stood up, opened with the keys, paid for, taken apart for nothing, and then all six kinds in front of a crowd.
@@ -757,6 +792,7 @@ void AWCCityMode::Clicks(float Real)
 	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
 	static const bool bCards = FParse::Param(FCommandLine::Get(), TEXT("wcpostcard")); if (bCards) { Postcards(Real); return; }
+	static const bool bPnt = FParse::Param(FCommandLine::Get(), TEXT("wcpaint")); if (bPnt) { Painted(Real); return; }
 	static const bool bFrg = FParse::Param(FCommandLine::Get(), TEXT("wcforge")); if (bFrg) { Forged(Real); return; }
 	static const bool bBkt = FParse::Param(FCommandLine::Get(), TEXT("wcbucket")); if (bBkt) { Bucket(Real); return; }
 	static const bool bPrs = FParse::Param(FCommandLine::Get(), TEXT("wcpress")); if (bPrs) { Pressing(Real); return; }

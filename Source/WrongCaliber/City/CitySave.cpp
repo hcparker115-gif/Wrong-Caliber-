@@ -26,6 +26,8 @@ namespace
 {
 	constexpr uint32 Magic = 0x53434357; constexpr int32 Format = 1;
 	TFuture<bool> Writing;
+	// Wait for the last one and let go of it. Held on to until the program ends, it takes the whole thing down on the way out.
+	bool Written() { if (!Writing.IsValid()) return true; const bool b = Writing.Get(); Writing.Reset(); return b; }
 
 	// Reads or writes, whichever the archive is for. Reading stops quietly where an older save ends.
 	struct FKeep
@@ -155,6 +157,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 		{ auto& Q = C->Crane; K(Q.bGrab); K(Q.bGiven); K(Q.Bites); K(Q.Scooped); K.Row(Q.Held.GetData(), kRounds, &K.Rounds); K.Row(Q.Bunk.GetData(), kRounds, &K.Rounds); }
 	});
 	Box(TEXT("Forge"), [&](FKeep& K) { K(C->Frames); for (auto& Row : C->Loose) K.Row(Row, 6); int32 n = C->Rack.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityMake M; if (!bIn) M = C->Rack[i].Make; Made(K, M); if (bIn && C->Rack.IsValidIndex(i)) C->Rack[i].Make = M; } });
+	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{
 		int32 n = C->Crane.Finds.Num(); K(n); for (int32 i = 0; i < n; ++i)
@@ -190,19 +193,20 @@ FString AWCCityMode::SaveLabel() const
 }
 bool AWCCityMode::Save(bool bWait)
 {
-	static const bool bTest = FString(FCommandLine::Get()).Contains(TEXT("wcquit=")) && !FParse::Param(FCommandLine::Get(), TEXT("wcsave")); if (bTest || !CanSave() || Played < 20) return false; if (Writing.IsValid() && !Writing.IsReady()) { if (!bWait) return false; Writing.Wait(); }
+	static const bool bTest = FString(FCommandLine::Get()).Contains(TEXT("wcquit=")) && !FParse::Param(FCommandLine::Get(), TEXT("wcsave")); if (bTest || !CanSave() || Played < 20) return false; if (Writing.IsValid() && !Writing.IsReady()) { if (!bWait) return false; } Written();
 	TArray<uint8> D; FMemoryWriter W(D); Pack(W); SavedAt = Played; SaveIn = 60; const FString File = Path(), L = SaveLabel();
 	// A new city does not write over the last one. It goes in the drawer.
 	if (bFresh) { bFresh = false; auto& F = IFileManager::Get(); if (F.FileExists(*File)) F.Move(*(File.LeftChop(5) + TEXT("_before.city")), *File, true, true); }
-	Writing = Async(EAsyncExecution::ThreadPool, [File, L, D = MoveTemp(D)] { return Write(File, L, D); }); if (bWait) { Writing.Wait(); return Writing.Get(); } return true;
+	Writing = Async(EAsyncExecution::ThreadPool, [File, L, D = MoveTemp(D)] { return Write(File, L, D); }); return bWait ? Written() : true;
 }
+void AWCCityMode::EndSave() { Written(); }
 bool AWCCityMode::HasSave(FString* Label)
 {
-	if (Writing.IsValid()) Writing.Wait(); FHead H; const bool b = Read(Path(), H, false) || Read(Path() + TEXT(".bak"), H, false); if (b && Label) *Label = H.Label; return b;
+	Written(); FHead H; const bool b = Read(Path(), H, false) || Read(Path() + TEXT(".bak"), H, false); if (b && Label) *Label = H.Label; return b;
 }
 bool AWCCityMode::Continue()
 {
-	if (Writing.IsValid()) Writing.Wait(); FHead H; if (!Read(Path(), H, true) && !Read(Path() + TEXT(".bak"), H, true)) return false; const float Vol = AWCFx::MasterVolume; AWCFx::MasterVolume = 0; bLoading = true; { FMemoryReader R(H.Data); Pack(R); } bLoading = bFresh = false; AWCFx::MasterVolume = Vol; SavedAt = Played; SaveIn = 60;
+	Written(); FHead H; if (!Read(Path(), H, true) && !Read(Path() + TEXT(".bak"), H, true)) return false; const float Vol = AWCFx::MasterVolume; AWCFx::MasterVolume = 0; bLoading = true; { FMemoryReader R(H.Data); Pack(R); } bLoading = bFresh = false; AWCFx::MasterVolume = Vol; SavedAt = Played; SaveIn = 60;
 	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("wcsave")); if (bTest) LastDiff = SaveDiff(); ToastAge = BannerAge = 99; Announce(TEXT("WHERE WERE WE"), TEXT("Everything is where you left it. The visitors were asked to wait outside.")); Resume(); Fx->PlayUI(TEXT("Purchase_Clunk"), .4f); return true;
 }
 // The same city, packed twice: once before, once after a trip through the file. Anything that differs was not kept.
