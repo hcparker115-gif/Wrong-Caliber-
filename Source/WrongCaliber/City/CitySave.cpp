@@ -129,14 +129,16 @@ void AWCCityMode::Pack(FArchive& Ar)
 		// Something in the post is still in the post, and nearly here.
 		O.At = At == 255 ? 0 : At; O.Flight = FCityOrders::Idle; if (Sent != 255) { O.Sent = ECityOrder(Sent); O.Flight = FCityOrders::Away; O.Eta = 6; } for (int32 k = 0; k < n && !O.Open(O.At); ++k) O.At = (O.At + 1) % int32(ECityOrder::Count);
 	});
+	// One frame and what is bolted to it. A part this version has never heard of becomes the plainest of its kind.
+	auto Made = [](FKeep& K, FCityMake& M) { K(M.Id); K.Row(M.K, FCityMake::Socks); K.Row(M.Tune, FCityMake::Tunes); K(M.Heat); K(M.Sunk); K(M.bHot); K(M.Hits); if (K.In()) { for (int32 s = 0; s < FCityMake::Socks; ++s) if (M.K[s] >= FCityMake::Kinds(s)) M.K[s] = 0; for (int8& t : M.Tune) t = int8(FMath::Clamp<int32>(t, -FCityMake::Notch, FCityMake::Notch)); } };
 	auto Things = [&](FKeep& K, TArray<FCityThing>& L, bool bUp)
 	{
 		int32 n = L.Num(); K(n); for (int32 i = 0; i < n; ++i)
 		{
 			// The size goes first, so that a thing can learn new habits without breaking old saves.
 			TArray<uint8> B; if (bIn) K(B); FMemoryReader R(B); FMemoryWriter W(B); FKeep Q{bIn ? static_cast<FArchive&>(R) : static_cast<FArchive&>(W), K.Kinds, K.Orders, K.Rounds}; FCityThing New; FCityThing& T = bIn ? New : L[i];
-			Q.Kind(T.Kind); Q(T.P); Q(T.Yaw); Q.Round(T.R); Q(T.N); Q(T.HP); Q.Enum(T.Trigger); Q.Enum(T.Oddity); Q(T.Barrel); Q(T.Mag); Q(T.Kills); Q(T.Shot); Q(T.Find); Q(T.Spot); Q(T.bSell); Q(T.bOpen); Q(T.Ore); Q(T.Out); Q(T.Rest); Q.Round(T.OutR); Q(T.Work); Q(T.Seed); Q(T.Aim); Q(T.Pitch); Q(T.Pref); Q(T.bOnly); Q(T.Fine); Q(T.Owed); Q(T.V); Q(T.Die); Q(T.Cold); if (!bIn) { K(B); continue; }
-			if (T.Kind == ECityThing::Count || ((T.Is(ECityThing::Gun) || CityBig(T.Kind)) && T.R == Round::Count)) continue; const int32 j = bUp ? C->PutUp(T.R, T.Spot) : C->Put(T.Kind, T.P, T.Yaw, T.R); FCityThing& X = L[j]; if (X.Is(ECityThing::Gun) && T.Barrel) C->Dress(X, {T.R, T.Barrel, T.Trigger, T.Oddity});
+			Q.Kind(T.Kind); Q(T.P); Q(T.Yaw); Q.Round(T.R); Q(T.N); Q(T.HP); Q.Enum(T.Trigger); Q.Enum(T.Oddity); Q(T.Barrel); Q(T.Mag); Q(T.Kills); Q(T.Shot); Q(T.Find); Q(T.Spot); Q(T.bSell); Q(T.bOpen); Q(T.Ore); Q(T.Out); Q(T.Rest); Q.Round(T.OutR); Q(T.Work); Q(T.Seed); Q(T.Aim); Q(T.Pitch); Q(T.Pref); Q(T.bOnly); Q(T.Fine); Q(T.Owed); Q(T.V); Q(T.Die); Q(T.Cold); Made(Q, T.Make); if (!bIn) { K(B); continue; }
+			if (T.Kind == ECityThing::Count || ((T.Is(ECityThing::Gun) || CityBig(T.Kind)) && T.R == Round::Count)) continue; const int32 j = bUp ? C->PutUp(T.R, T.Spot) : C->Put(T.Kind, T.P, T.Yaw, T.R); FCityThing& X = L[j]; if (X.Is(ECityThing::Gun) && (T.Barrel || T.Make.On())) C->Dress(X, {T.R, T.Barrel, T.Trigger, T.Oddity, T.Make});
 			X.R = T.R; X.N = T.N; X.HP = T.HP; X.Trigger = T.Trigger; X.Oddity = T.Oddity; X.Barrel = T.Barrel; X.Mag = T.Mag; X.Kills = T.Kills; X.Shot = T.Shot; X.Find = T.Find; X.bSell = T.bSell; X.bOpen = T.bOpen; X.Ore = T.Ore; X.Out = T.Out; X.Rest = T.Rest; X.OutR = T.OutR; X.Work = T.Work; X.Seed = T.Seed; X.Aim = T.Aim; X.Pitch = T.Pitch; X.Pref = T.Pref; X.bOnly = T.bOnly; X.Fine = T.Fine; X.Owed = T.Owed; X.V = T.V; X.Die = T.Die; X.Cold = T.Cold;
 		}
 	};
@@ -152,6 +154,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 		for (auto& Q : C->Line.C) for (int32 k = 0; k < 2; ++k) for (auto& l : Q.Lane(k)) K(l.V);      // what is flagged on the belts, in the order the belts were written
 		{ auto& Q = C->Crane; K(Q.bGrab); K(Q.bGiven); K(Q.Bites); K(Q.Scooped); K.Row(Q.Held.GetData(), kRounds, &K.Rounds); K.Row(Q.Bunk.GetData(), kRounds, &K.Rounds); }
 	});
+	Box(TEXT("Forge"), [&](FKeep& K) { K(C->Frames); for (auto& Row : C->Loose) K.Row(Row, 6); int32 n = C->Rack.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityMake M; if (!bIn) M = C->Rack[i].Make; Made(K, M); if (bIn && C->Rack.IsValidIndex(i)) C->Rack[i].Make = M; } });
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{
 		int32 n = C->Crane.Finds.Num(); K(n); for (int32 i = 0; i < n; ++i)

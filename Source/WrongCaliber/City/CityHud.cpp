@@ -395,6 +395,36 @@ struct FDials
 		Strip(Keys,Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
 		Sight(Mid-2,Horizon-2,4,4,Pawn.bPutOk ? Mint : Red);
 	}
+	void Forge()
+	{
+		// The gun in the middle, what is bolted to it on the left, what that comes to on the right.
+		using FM = FCityMake; const FCityThing* T = nullptr; for (auto* L : {&City.Things,&City.Upper}) for (auto& Q : *L) if (Q.Make.Id == Pawn.Open) T = &Q; if (!T) return;
+		const FM& Now = T->Make; const FM& New = Pawn.Want; const float X = Margin, Y = Margin+116, W = 392, H = 33; double S = 0, D = 0; City.MakeCost(Now,New,S,D); const bool Same = New.Same(Now);
+		Sheet(X,Y,W,54+H*FM::Rows+76); Mark(X+12,Y+10,Amber); Print(New.Name().ToUpper(),X+46,Y+18,16,Cream,210); Print(FString::Printf(TEXT("%d down"),Now.Hits),X+W-14,Y+18,12,Soft,110,1); Box(X+12,Y+38,W-24,1.5f,Rule);
+		float Ry = Y+46;
+		for (int32 R = 0; R < FM::Rows; ++R, Ry += H)
+		{
+			const bool On = R == Pawn.OpenRow, Fixed = R == FM::Length && New.Ports() > 1, Diff = R < FM::Socks ? New.K[R] != Now.K[R] : New.Tune[R-FM::Socks] != Now.Tune[R-FM::Socks]; if (On) Box(X+6,Ry,W-12,H-3,Metal); if (On) Box(X+6,Ry,4,H-3,Amber);
+			const float C = Ry+(H-3)*.5f; Print(FM::RowName(R),X+18,C,12,Soft,84); Print(Fixed ? TEXT("Matched to the action") : R < FM::Socks ? FM::Part(R,New.K[R]).Name : FM::TuneName(R-FM::Socks,New.Tune[R-FM::Socks]),X+126,C,14,Diff ? Amber : Cream,128);
+			if (On && !Fixed) { Quad({X+114,C-6},{X+114,C+6},{X+106,C},{X+114,C-6},Amber); Quad({X+262,C-6},{X+270,C},{X+262,C+6},{X+262,C-6},Amber); }
+			FString Tag; if (R < FM::Socks && !Fixed && R != FM::Length) { const auto& Q = FM::Part(R,New.K[R]); Tag = !Diff ? FString() : City.Loose[R][New.K[R]] > 0 ? FString(TEXT("on the shelf")) : Q.D > 0 ? FString::Printf(TEXT("%.0f steel, %.0f dr."),Q.S,Q.D) : FString::Printf(TEXT("%.0f steel"),Q.S); } else if (Diff) { const int32 n = R < FM::Socks ? 0 : FMath::Abs(int32(New.Tune[R-FM::Socks]))-FMath::Abs(int32(Now.Tune[R-FM::Socks])); Tag = n > 0 ? FString::Printf(TEXT("%d steel"),n) : FString(TEXT("free")); }
+			Print(Tag,X+W-16,C,12,Tag.EndsWith(TEXT("shelf")) || Tag == TEXT("free") ? Mint : Amber,102,1);
+		}
+		static const TCHAR* const Tuned[] = {TEXT("Loose turns faster and wobbles longer. Tight does neither"),TEXT("Thick cools better and fires slower. Thin is the other way about"),TEXT("Long reaches further and fires slower. Quick gives some reach back")};
+		const int32 Row = Pawn.OpenRow; Print(Row == FM::Length && New.Ports() > 1 ? TEXT("More than one bore. There is one length and it is this one") : Row < FM::Socks ? FM::Part(Row,New.K[Row]).Does : Tuned[Row-FM::Socks],X+16,Ry+12,12,Cream,W-48,0,false);
+		if (Row >= FM::Socks) Print(FString::Printf(TEXT("%d of %d notches used. A hundred down earns another"),New.Turned(),Now.Notches()),X+16,Ry+34,12,New.Turned() > Now.Notches() ? Red : Soft,W-32,0,false);
+		const bool Can = City.Salv.Steel >= S && City.Salv.Drives >= D; Print(!Pawn.OpenWhy.IsEmpty() ? Pawn.OpenWhy : Same ? FString(TEXT("Nothing changed")) : S+D < 1 ? FString(TEXT("Costs nothing. It is all here")) : FString::Printf(TEXT("%.0f steel, %.0f drives.   You have %.0f and %.0f"),S,D,FMath::FloorToDouble(City.Salv.Steel),FMath::FloorToDouble(City.Salv.Drives)),X+16,Ry+56,12,!Pawn.OpenWhy.IsEmpty() || !Can ? Red : Same ? Soft : Mint,W-32);
+
+		const FCityWork A(Now), B(New); const auto& G0 = kTurretDefs[int32(T->R)]; const double PerSec = G0.shotsPerSec*(1+.12*City.Level[2]); const float Vx = Width-Margin-300, Vy = Y; Sheet(Vx,Vy,300,322); Print(TEXT("AGAINST AN ORDINARY ONE"),Vx+14,Vy+18,12,Soft,250); Box(Vx+12,Vy+36,276,1.5f,Rule);
+		float Sy = Vy+54; auto Line = [&](const TCHAR* N, const FString& V, double Was, double Is, double Plain, bool Less = false)
+		{
+			const double w = Less ? Plain/FMath::Max(Was,.001) : Was/Plain, n = Less ? Plain/FMath::Max(Is,.001) : Is/Plain; const Dye Tint = n > w*1.005 ? Mint : n < w*.995 ? Red : Cream; Print(N,Vx+14,Sy,12,Soft,140); Print(V,Vx+286,Sy,13,Tint,120,1);
+			const float F = 272*float(FMath::Clamp(n*.5,0.,1.)), F0 = 272*float(FMath::Clamp(w*.5,0.,1.)); Box(Vx+14,Sy+11,272,4,Rule); Box(Vx+14,Sy+11,FMath::Min(F,F0),4,Cream); if (F > F0) Box(Vx+14+F0,Sy+11,F-F0,4,Mint); if (F < F0) Box(Vx+14+F,Sy+11,F0-F,4,Red); Box(Vx+14+135,Sy+8,2,10,Soft); Sy += 38;
+		};
+		Line(TEXT("Reach"),FString::Printf(TEXT("%.0f m"),G0.range*B.Range/100),A.Range,B.Range,1); Line(TEXT("Shots a second"),FString::Printf(TEXT("%.1f"),PerSec*B.Rate),A.Rate,B.Rate,1); Line(TEXT("Can keep up"),FString::Printf(TEXT("%.1f a second"),B.Keeps(PerSec)),A.Keeps(PerSec),B.Keeps(PerSec),PerSec); Line(TEXT("Turns"),FString::Printf(TEXT("%.0f deg a second"),B.Turn),A.Turn,B.Turn,260);
+		Line(TEXT("Settles in"),FString::Printf(TEXT("%.2f s"),B.Settle),A.Settle,B.Settle,.1,true); Line(TEXT("Loaded"),FString::Printf(TEXT("%d rounds"),B.Mag),A.Mag,B.Mag,G0.magazine); Line(New.Hits >= 13 ? TEXT("Hits, with practice") : TEXT("Hits"),FString::Printf(TEXT("+%.0f%%"),100*(B.Hit*New.Proof()-1)),A.Hit*Now.Proof(),B.Hit*New.Proof(),1);
+		Strip(TEXT("[W S] Part     [A D] Try another     [E] Bolt it on     [X] Put it back     [Mouse] Look round it     [Right mouse] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+	}
 	void Station()
 	{
 		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun, Hook = Pawn.Where == ECityWhere::Crane;
@@ -591,12 +621,12 @@ int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const 
 	D.Tally();
 	D.Watch();
 	D.Neighbour();
-	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan) D.Bins();
-	if (P->bPlan) D.Road();
+	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan && !P->Open) D.Bins();
+	if (P->Open) D.Forge();
+	else if (P->bPlan) D.Road();
 	else if (P->bBuild) D.Rack();
 	else D.Station();
-	D.Sights();
-	D.Finder();
+	if (!P->Open) { D.Sights(); D.Finder(); }
 	D.Dispatch();
 	FSlateDrawElement::MakeCustomVerts(Out,L,FSlateResourceHandle(),Cache.Verts,Cache.Indices,nullptr,0,0);
 	const int32 Last = SCompoundWidget::OnPaint(Args,Whole,Cull,Out,L+2,Style,bEnabled);

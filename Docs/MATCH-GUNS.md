@@ -1,0 +1,78 @@
+# Breakwater at gun scale
+
+Keep the 1917, small automatics and hand guns unchanged. Compare on the same deck, at arm’s length and at 25 m. The old ship had enough pixels on many surfaces. It spent them on stretched streaks and large, randomly placed chips. The guns put wear on contact edges and dirt in joints. The Cistern also needs smaller radii and mechanical detail.
+
+## Benchmarks and working limits
+
+| Feature | Evidence from the source | Target for the refit |
+|---|---|---|
+| Section | Tub shield 132 mm, rail shield 138 mm, bucket wall 30–34 mm. Auto fork cheek 25 mm. | 18–25 mm shields, 8–14 mm folded returns and bucket sheet, 40–60 mm rail stock. Leave the outer stop, top and foot datums in place. |
+| Edge radius | Tub 24 mm, rail shield 27 mm, Cistern box 7.2 mm. Gun rail and sight details are millimetric. | 1–3 mm visible steel breaks, 0.4–1.5 mm close hardware, 4–7 mm concrete. Use a sharp low-cost fold and texture relief on narrow repeats. |
+| Fasteners | Original tub heads Ø58–62 mm. Typical 1917 stud Ø18 mm, Auto cap Ø12 mm. | Ø16–28 mm deck heads, Ø7–15 mm gun screws, larger bearing nuts at pivots. Use washers, pairs and meaningful spacing. |
+| Density | Area-weighted median on the 1917 gun 1,267 px/m, Auto 7.62 1,285, pistol 1,635. Original Cistern action 3,925. | Aim for 1,200–3,500 px/m on weapon bodies, more on small fittings, 450–1,000 on nearby fittings, 300–600 on broad plate. Check the visible face at eye height. Reuse trims with 8 px gutters. |
+| Colour | Old teal #347674 and Works #23817A have HSV saturation 56% and 73%. The 1917’s old green #40534A is 23%. | Broad painted areas 15–32% saturation and 65–105 peak sRGB byte. Dark metal 35–75, bright rubbed steel 130–175. Keep saturated marks local. |
+| Finish | 1917 enamel roughness .52, metal .13 before dirt. Blued steel .52 / .79. Old deck .51 / .58. | Enamel .55–.66 / .08–.15, dark steel .43–.53 / .72–.85, exposed steel .32–.42 / .90–1, rubber .72–.85 / 0. Oxide loses metal and gains roughness. |
+| Wear and grain | Old city maps include a 5-sample axis and a random crop per face. Gun wear probes edges at roughly 1–4 mm. | Break up a 1–4 mm contact line, up to 8 mm on hull steel. Allow one texel minimum. Interrupt it with clean stretches. Use isotropic pits, multidirectional scratches, radial wear on rims and a single continuous wrap around cylinders. Reserve long parallel lines for tread, welds and intentional tooling. |
+
+**Palette in sRGB**  Service green #46594F, shield #4B5D50, Cistern #4C5B48, cast iron #393E40, blue steel #30373D, deck #606461 / #676962 / #696A66, brass #AA8042, oxide #76472F. Use amber #BD8C32 on a lip or moving contact, diagonal #C8973B over #262724 at hazards, walk ochre #D0A048 and chalk #D2C6A6 at route edges. Retain the existing widths, breaks and sight lines. Keep 7.62 as black numerals on #98D9F3. Preserve every other caliber’s established hue and numeral. Check the marking in greyscale too.
+
+## Build and review
+
+From the project root use system Python. The launcher runs one idle-priority Blender 5.3 process with three CPU threads, factory settings and audio off. Run each command to completion in order.
+
+```
+python -B Art/Blender/match_run.py audit baseline
+python -B Art/Blender/match_run.py build all
+python -B Art/Blender/match_run.py audit check fit
+python -B Art/Blender/match_metrics.py
+python -B Art/Blender/match_run.py proof before after eye close distance
+python -B Art/Blender/match_rollout.py
+```
+
+The build also accepts one or more exact names, `deck` or `gun`. Geometry lives in `match_deck.py` and `match_gun.py`. The per-mesh UV library and raster rules live in `match_build.py` and `match_maps.py`. Write only to `Art/ExportMatch/<name>`. Keep one slot, UV0, the original FBX names and centimetre placement via Blender metres and inverted Y. Retain SV_Slide red and preserve each belt ribbon byte for byte. Use sRGB BaseColor and linear Roughness, Metallic and +Y Normal. The importer flips green and consumes roughness in R and metal in G. Keep 1K on straight belts, surfaces and bucket, 4K on the hull, 2K elsewhere. Cap repeat geometry at 125% and other meshes at 150% of source triangles.
+
+[Before](../Art/Concepts/MatchGuns/before.png) · [After](../Art/Concepts/MatchGuns/after.png) · [At the gun](../Art/Concepts/MatchGuns/eye.png) · [Side by side](../Art/Concepts/MatchGuns/close.png) · [25 m](../Art/Concepts/MatchGuns/distance.png)
+
+Proofs use neutral daylight and the same AgX transform without a contrast look. The corner mixes phases to show all parts. The side-by-side view brings both bores to the same height on a test mounting. These are staged comparisons. Check collision, scroll, text at gameplay resolution and the engine’s additional wetness and dust in Unreal before rollout. [Original measurements](../Art/Concepts/MatchGuns/baseline.json) and [readback](../Art/Concepts/MatchGuns/measured.json) use Blender-local cm. [Samples](../Art/Concepts/MatchGuns/samples.json) use 40,000 surface-area-weighted UV points per mesh, including hidden faces. This avoids measuring unused atlas space.
+
+## Rollout by exposure
+
+523 source folders, 20 in this pass, 61 locked references and 442 remaining. Each name below is an exact export folder. Crowd, Guard and Zombie include every rig, variant, animation and LOD in their folders. Keep those rigs and motion data intact. Priorities are an art estimate from the deck route and phase order. Confirm actual use before spending time on legacy sets.
+
+G means model and maps. M means retain the FBX and only update maps where the comparison warrants it. Treat M as a review ceiling for existing weapons, characters, glass and lenses. Keep shared treatment stamp addresses and the emissive overrides.
+
+### 1. Walk, sorting line and immediate neighbours (59)
+
+**G**  `BW_Belt50`, `BW_BeltEnd`, `BW_BeltLeft`, `BW_BeltRight`, `BW_BeltUp`, `BW_Board`, `BW_Chute_A`, `BW_Chute_B`, `BW_Crate`, `BW_Dock`, `BW_EdgeTurn`, `BW_Feed`, `BW_Intake_L`, `BW_Intake_R`, `BW_PartBox`, `BW_Picker`, `BW_Picker_Head`, `BW_Rails_3`, `BW_Rails_4`, `City_Bench`, `City_Depot`, `City_House`, `City_Pad`, `City_Shoe`, `Courier_Bin`, `Courier_Fan`, `Courier_Skiff`, `Dress_Bench`, `Dress_Bin`, `Dress_Board`, `Dress_Chair`, `Dress_Chest`, `Dress_Cone`, `Dress_Crates`, `Dress_Generator`, `Dress_Jack`
+
+**M**  `BW_Belt50_Surface`, `BW_BeltLeft_Surface`, `BW_BeltRight_Surface`, `BW_BeltUp_Surface`, `BW_Crate_Lid`, `BW_Dock_Lever`, `BW_EdgeTurn_Surface`, `BW_Feed_Window`, `BW_Intake_L_Surface`, `BW_Intake_R_Surface`, `BW_Picker_Lens`, `Courier_Skiff_Lens`, `Dress_Brass`, `Dress_Broken`, `Dress_Cans`, `Dress_Coil`, `Dress_Drain`, `Dress_Paint`, `Dress_Sign`, `Dress_Spill`, `Dress_Sweep`, `Dress_Tarp`, `Dress_Tea`
+
+### 2. Close equipment, cargo and alternative builds (99)
+
+**G**  `AmmoHopper`, `Bucket`, `Bucket_Handle`, `ReadyRack`, `SV_762_A1_Action`, `SV_762_A1_Barrel`, `SV_762_A2_Action`, `SV_762_A2_Barrel`, `SV_762_B2_Action`, `SV_762_B2_Barrel`, `SV_762_C1_Action`, `SV_762_C1_Barrel`, `SV_762_C2_Action`, `SV_762_C2_Barrel`, `SV_BenchVise`, `SV_Cool_Fins`, `SV_Cool_Sink`, `SV_End_Inductor`, `SV_End_Plain`, `SV_Feed_Drum`, `SV_Feed_Stick`, `SV_Grab_Head`, `SV_Grab_Hopper`, `SV_Grab_Jaw`, `SV_Grab_JawL`, `SV_Grab_Rest`, `SV_HandJig`, `SV_Mount_Brake`, `SV_Mount_Snap`, `SV_ReturnBin`, `SV_ReturnRack`, `SV_Sight_Scanner`, `SV_Sight_Twin`, `SV_TestStand`, `SV_Trip_Cam`, `SV_Trip_Governor`, `ScrapBin`, `Turret_Clamp_T1`, `Turret_Clamp_T2`, `Turret_Clamp_T3`, `WK_Assembly`, `WK_Assembly_Arm`, `WK_Assembly_Fore`, `WK_Press`, `WK_Press_Ram`, `WK_Press_Wheel`, `WK_Receiver`
+
+**M**  `Ammo_12ga`, `Ammo_40mm`, `Ammo_50`, `Ammo_556`, `Ammo_762`, `Ammo_9mm`, `Ammo_Junk`, `Ammo_Rail`, `Bare_12ga`, `Bare_556`, `Bare_9mm`, `Case_12ga`, `Case_40mm`, `Case_50`, `Case_556`, `Case_762`, `Case_9mm`, `Hand_Bucket`, `Hand_Turret762_R`, `Hand_Turret_L`, `Hand_Turret_R`, `Heap_12ga`, `Heap_40mm`, `Heap_50`, `Heap_556`, `Heap_762`, `Heap_9mm`, `Heap_Rail`, `Issue_12ga`, `Issue_556`, `Issue_9mm`, `Rounds_12ga`, `Rounds_40mm`, `Rounds_50`, `Rounds_556`, `Rounds_762`, `Rounds_9mm`, `Rounds_Junk`, `Rounds_Rail`, `SV_Angle`, `SV_DieHead`, `SV_PacketFlag`, `SV_SortGate`, `SV_Spool`, `SV_ToolRoll`, `Turret_Clamp_Stripe`, `WK_Assembly_Lens`, `WK_Barrel_Long`, `WK_Barrel_Short`, `WK_Drum`, `WK_Pocket`, `WK_Press_Lens`
+
+### 3. Later decks and access (60)
+
+**G**  `BT_Base`, `BT_Dish`, `BT_Ladder_Low`, `BT_Ladder_Mid`, `BT_Ladder_Top`, `BT_Lamp`, `BT_Mast`, `BT_Tower`, `BT_Wheelhouse`, `BW2_BlankingPlate`, `BW2_Edge2_100`, `BW2_Edge2_Turn`, `BW2_Hull`, `BW2_Intake_M`, `BW2_Nose`, `BW2_Pad`, `BW2_Rails`, `BW2_Silo`, `BW3_Flank_L`, `BW3_Flank_R`, `BW3_Hull`, `BW3_Nose`, `BW3_Outrigger`, `BW3_Plot`, `BW3_Rails`, `BW_Ladder_Low`, `BW_Ladder_Mid`, `BW_Ladder_Top`, `BW_PadArm`, `BW_Ramp_1`, `BW_Ramp_4`, `BW_Stair_1`, `BW_Stair_4`, `BW_Stair_Gate`, `UP_Bench`, `UP_Cradle`, `UP_Davit`, `UP_Gallery`, `UP_Gallery_End`, `UP_Gallery_Rail`, `UP_Ladder_Low`, `UP_Ladder_Mid`, `UP_Ladder_Top`, `UP_Lift`, `UP_PostBox`, `UP_Sign`, `UP_StreetLamp`, `UP_Trough`
+
+**M**  `BT_Flag`, `BT_Lamp_Lens`, `BT_Lens`, `BW2_Edge2_100_Surface_A`, `BW2_Edge2_100_Surface_B`, `BW2_Edge2_Turn_Surface_A`, `BW2_Edge2_Turn_Surface_B`, `BW2_Intake_M_Surface`, `BW2_Silo_Fill`, `UP_Bunting`, `UP_Planter`, `UP_StreetLamp_Lens`
+
+### 4. Ship silhouette, approaches and running gear (60)
+
+**G**  `BW2_BigSkiff`, `BW2_BigSkiff_Fan`, `BW2_Crane_Boom`, `BW2_Crane_Bridge`, `BW2_Crane_Bridge2`, `BW2_Crane_Head`, `BW2_Crane_Rail`, `BW2_Crane_Stands`, `BW2_Crane_Trolley`, `BW2_Scaffold`, `BW2_Scaffold_L`, `BW2_Section`, `BW2_SidePlough_L`, `BW2_SidePlough_R`, `BW3_Crane_Boom_Tip`, `BW3_Crane_Leg`, `BW3_Crane_Sleeve`, `BW3_Crane_Stop`, `BW3_Crawler`, `BW3_SidePlough_L`, `BW3_SidePlough_R`, `BW_Bogie`, `BW_Down_Base`, `BW_Down_Gun`, `BW_Down_Yoke`, `BW_Plough_L`, `BW_Plough_R`, `BW_Reverse_Lamp`, `Cart_Body`, `Cart_Steer`, `City_Hull`, `City_Ramp`, `City_Stairs`, `City_Stand`, `City_Trunk`, `Fuel_Drum`, `Fuel_Pump`, `LightMast`, `Parts_Crate`, `UP_Train_Claw`, `UP_Train_Loco`, `UP_Train_Wagon`
+
+**M**  `BW2_BigSkiff_Lens`, `BW2_Crane_Hook`, `BW2_Crane_Jacks`, `BW2_Crane_Rods`, `BW3_Crane_Rod`, `BW_BigWheel`, `BW_Link`, `BW_Reverse_Lamp_Lens`, `BW_SmallWheel`, `Cart_Wheel`, `City_Track`, `City_Trunk_Surface`, `Emp_Cart`, `Emp_Rail`, `Fuel_Pump_Lens`, `LightMast_Lens`, `Parts_Crate_Lens`, `UP_Train_Lens`
+
+### 5. Horde, crew and roadside (67)
+
+**G**  `Barrel`, `Baths`, `Bus_Wreck`, `CarWreck`, `Container`, `FK_Chemist`, `FK_Gunsmith`, `FK_Hole`, `FK_Kiosk`, `FK_Pawn`, `FK_Signal`, `FK_Welder`, `FencePanel`, `Overpass`, `Pylon`, `R2_Bank`, `R2_Cinema`, `R2_Gate`, `R2_Gate_Leaf_L`, `R2_Gate_Leaf_R`, `R2_Gate_Piers`, `R2_Hotel`, `R2_Lamp`, `R2_Store`, `R2_Tram`, `RR_Guild`, `RR_Hull`, `RR_Pirate`, `RR_Turret`, `RR_Turret_Gun`, `RR_Wreck`, `Shed`, `Water_Tower`
+
+**M**  `Crowd`, `DeadTree_A`, `DeadTree_B`, `Debris_A`, `FK_Chemist_Lens`, `FK_Gunsmith_Lens`, `FK_Kiosk_Lens`, `FK_Pawn_Lens`, `FK_Signal_Lens`, `FK_Welder_Lens`, `Grass_A`, `Grass_B`, `Grass_C`, `Ground_Field`, `Ground_Yard`, `Guard`, `Pallet`, `PileGround_L0`, `PileGround_L1`, `PileGround_L2`, `Pile_L0`, `Pile_L1`, `Pile_L2`, `RR_Guild_Lens`, `RR_Link`, `RR_Pirate_Lens`, `RR_Wheel`, `Rock_A`, `Rock_B`, `Ruin_A`, `Ruin_B`, `Ruin_C`, `Shed_Glass`, `Zombie`
+
+### 6. Other installations, vehicles and legacy kits (97)
+
+**G**  `Bay`, `BayFeed`, `Beacon`, `Belt`, `BeltCorner`, `BeltGate`, `BeltGate_Arm`, `BeltIncline`, `BeltSplit`, `BeltSplit_Plate`, `BeltTile`, `BeltTurn`, `Crane_Base`, `Crane_ClawL`, `Crane_ClawR`, `Crane_GrabTop`, `Crane_Jib`, `Crane_Trolley`, `Digger_Spout`, `Hopper`, `Hopper_Gate`, `Hopper_MotorWeight`, `Lift`, `Platform`, `Sorter`, `Sorter_Beacon`, `Terminal`, `Wall_Floodlight`, `Wall_PA`, `Wall_T1`, `Wall_T2`, `Wall_T3`, `Wall_WalkOpen`, `Wall_Walkway`
+
+**M**  `Beacon_Lens`, `BeltCorner_Surface`, `BeltGate_Lens`, `BeltIncline_Surface`, `BeltTile_Surface`, `BeltTurn_Surface`, `Belt_Surface`, `Crane_Cable`, `GL40_Barrel`, `GL40_Drum`, `GL40_Gun`, `GL40_Kit2`, `GL40_Kit3`, `GL40_Mount`, `GL40_Yoke`, `GS_40_Barrels`, `GS_40_Gun`, `GS_40_Yoke`, `GS_50_Barrels`, `GS_50_Gun`, `GS_50_Yoke`, `GS_Chute`, `GS_Drum`, `HeavyGun_Barrel`, `HeavyGun_Base`, `HeavyGun_Belt`, `HeavyGun_Body`, `HeavyGun_Kit2`, `HeavyGun_Kit3`, `HeavyGun_Yoke`, `Hose`, `HoseTube`, `MG762_Belt`, `MG762_Gun`, `MG762_Kit2`, `MG762_Kit3`, `MG762_Mount`, `MG762_Nest`, `MG762_Strut`, `Metal_Painted`, `Rail_Coils`, `Rail_Gun`, `Rail_Kit2`, `Rail_Kit3`, `Rail_Mount`, `Rail_Rack`, `Rail_Yoke`, `Rifle`, `Rifle_Kit2`, `Rifle_Kit3`, `Rifle_Mag`, `SMG`, `SMG_Bolt`, `SMG_Kit2`, `SMG_Kit2_Mag`, `SMG_Kit3`, `SMG_Mag`, `Shotgun`, `Shotgun_Kit2`, `Shotgun_Kit3`, `Shotgun_Pump`, `Terminal_Screen`, `Wall_Wire`

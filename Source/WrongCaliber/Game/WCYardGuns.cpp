@@ -1,5 +1,6 @@
 // Gun rigs: the small turrets and every stage of the heavy emplacement. One place knows which meshes make which gun.
 #include "Game/WCYard.h"
+#include "City/CityForge.h"
 #include "Components/StaticMeshComponent.h"
 using namespace wc;
 static const TCHAR* KeyOf(Round R) { static const TCHAR* K[] = {TEXT("556"), TEXT("9mm"), TEXT("12ga"), TEXT("762"), TEXT("50"), TEXT("40mm")}; return K[FMath::Min(int(R), 5)]; }
@@ -29,6 +30,17 @@ void FWCGunRig::BuildTurret(AActor* Owner, USceneComponent* Parent, const FTrans
 	Mesh(Owner, WCA::Best({*Head, Stand[TurretIndex(K)]}), Barrel, FVector::ZeroVector);
 	if (Tier >= 1 && WCA::Mesh(TEXT("Auto_Kit2"))) Mesh(Owner, TEXT("Auto_Kit2"), Pitch, FVector::ZeroVector);
 	if (Tier >= 2 && WCA::Mesh(TEXT("Auto_Kit3"))) Mesh(Owner, TEXT("Auto_Kit3"), Pitch, FVector::ZeroVector);
+}
+
+void FWCGunRig::BuildOwn(AActor* Owner, USceneComponent* Parent, const FTransform& At, const FCityMake& M)
+{
+	// Every part has its own place on the frame, measured from the pin it nods on. Docs/SALVAGE16-KIT.md.
+	using FM = FCityMake; static const TCHAR* Cells[] = {TEXT("A1"), TEXT("A2"), TEXT("B1"), TEXT("B2"), TEXT("C1"), TEXT("C2")}; static const TCHAR* Mounts[] = {TEXT("Steady"), TEXT("Brake"), TEXT("Snap")}; static const TCHAR* Trips[] = {TEXT("Lever"), TEXT("Cam"), TEXT("Governor")}; static const TCHAR* Sights[] = {TEXT("Scope"), TEXT("Twin"), TEXT("Scanner")}; static const TCHAR* Feeds[] = {TEXT("Stick"), TEXT("Drum"), TEXT("Box")}; static const TCHAR* Cools[] = {TEXT("Fins"), TEXT("Loop"), TEXT("Sink")}; static const TCHAR* Ends[] = {TEXT("Plain"), TEXT("Brake"), TEXT("Inductor")};
+	Destroy(); Nodes(Owner, Parent, At, 30); BarrelX = 16; Barrel->SetRelativeLocation(FVector(BarrelX, 0, 0)); const FString C = Cells[M.K[FM::Cell]]; const FString S = TEXT("SV_");
+	Mesh(Owner, S + TEXT("Mount_") + Mounts[M.K[FM::Mount]], Yaw, FVector::ZeroVector); Mesh(Owner, S + TEXT("Frame"), Pitch, FVector::ZeroVector); Mesh(Owner, S + TEXT("762_") + C + TEXT("_Action"), Pitch, FVector(0, 0, -6)); Mesh(Owner, S + TEXT("Trip_") + Trips[M.K[FM::Trip]], Pitch, FVector(-22, 0, 0)); Mesh(Owner, S + TEXT("Sight_") + Sights[M.K[FM::Sight]], Pitch, FVector(6, 0, 6)); Mesh(Owner, S + TEXT("Feed_") + Feeds[M.K[FM::Feed]], Pitch, FVector(-17, 7, 0)); Mesh(Owner, S + TEXT("Cool_") + Cools[M.K[FM::Cool]], Pitch, FVector(-17, -7, 0));
+	const float L = M.Tube(), Rest = M.K[FM::Cell] < 2 ? 48 : M.K[FM::Cell] < 4 ? 40 : L, Es = M.Ports() > 1 ? .5f : 1.f; Mesh(Owner, S + TEXT("762_") + C + TEXT("_Barrel"), Barrel, FVector::ZeroVector); Parts.Last()->SetRelativeScale3D(FVector(L / Rest, 1, 1));
+	for (int32 k = 0; k < M.Ports(); ++k) { const float a = k * 2 * PI / 5; const FVector2D Q = M.Ports() == 2 ? FVector2D(0, k ? -3 : 3) : M.Ports() == 5 ? FVector2D(4.4f * FMath::Sin(a), 4.4f * FMath::Cos(a)) : FVector2D::ZeroVector; Mesh(Owner, S + TEXT("End_") + Ends[M.K[FM::End]], Barrel, FVector(L, Q.X, Q.Y), Es); }
+	static const float EndL[] = {4, 8, 10}; MuzzleX = 16 + L + EndL[M.K[FM::End]] * Es; MuzzleZ = M.Ports() == 5 ? 4.4f : M.Ports() == 2 ? 3 : 0; bSpins = M.Ports() == 5; Travel = 1.4f;
 }
 
 void FWCGunRig::Fit(AActor* Owner, int32 K)
@@ -84,6 +96,6 @@ void FWCGunRig::Advance(float Dt)
 		if (SpinRate > 0) { Spin += SpinRate * 1500 * Dt; SpinRate = FMath::Max(0.f, SpinRate - Dt * 1.1f); Barrel->SetRelativeRotation(FRotator(0, 0, FMath::Fmod(Spin, 360.f))); }
 		return;
 	}
-	if (Recoil > 0) { Recoil = FMath::Max(0.f, Recoil - Dt * Back); Barrel->SetRelativeLocation(FVector(-Travel * Recoil, 0, 0)); }
+	if (Recoil > 0) { Recoil = FMath::Max(0.f, Recoil - Dt * Back); Barrel->SetRelativeLocation(FVector(BarrelX - Travel * Recoil, 0, 0)); }
 }
 FVector FWCGunRig::Muzzle() const { return Pitch ? Pitch->GetComponentTransform().TransformPosition(FVector(MuzzleX, MuzzleY, MuzzleZ)) : FVector::ZeroVector; }

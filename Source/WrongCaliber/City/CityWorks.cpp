@@ -72,8 +72,8 @@ void AWCCity::Shopfloor(float Dt)
 }
 
 // ---------------------------------------------------------------- the assembly shop
-FString FCityBuilt::Name() const { return WCA::RoundName(R).ToString() + kCityBarrels[Barrel].Tag; }
-FCityBuilt AWCCity::Built(const FCityThing& T) { return {T.R, T.Barrel, T.Trigger, T.Oddity}; }
+FString FCityBuilt::Name() const { return Make.On() ? Make.Name() : WCA::RoundName(R).ToString() + kCityBarrels[Barrel].Tag; }
+FCityBuilt AWCCity::Built(const FCityThing& T) { return {T.R, T.Barrel, T.Trigger, T.Oddity, T.Make}; }
 double AWCCity::BuildCost(const FCityThing& T) const { static const double C[] = {120, 100, 140, 350, 950, 1300}; return C[FMath::Min(int(T.R), 5)] + kCityBarrels[T.Barrel].Cost + (T.Trigger != ECityTrigger::Direct ? 160 : 0) + (T.Oddity != ECityOddity::None ? 260 : 0); }
 void AWCCity::Choose(FCityThing& T, int32 What)
 {
@@ -89,7 +89,7 @@ bool AWCCity::StartBuild(FCityThing& T, FString* Why)
 }
 bool AWCCity::TakeBuilt(FCityThing& T) { if (T.Work < BuildFor) return false; Rack.Add(Built(T)); T.Rig.Destroy(); T.Work = -1; Sound(TEXT("Purchase_Clunk")); return true; }
 void AWCCity::Dress(int32 i, const FCityBuilt& B) { Dress(Things[i], B); }
-void AWCCity::Dress(FCityThing& T, const FCityBuilt& B) { T.Barrel = B.Barrel; T.Trigger = B.Trigger; T.Oddity = B.Oddity; DropParts(T); MakeParts(T, RootComponent, false); }
+void AWCCity::Dress(FCityThing& T, const FCityBuilt& B) { T.Barrel = B.Barrel; T.Trigger = B.Trigger; T.Oddity = B.Oddity; T.Make = B.Make; DropParts(T); MakeParts(T, RootComponent, false); }
 void AWCCity::PartsOfWorks(FCityThing& T, USceneComponent* N, bool bGhost)
 {
 	auto Mesh = [&](const TCHAR* M, const FTransform& At, USceneComponent* P = nullptr) { auto* C = WCA::AddMesh(this, P ? P : N, M, At); T.Parts.Add(C); return C; };
