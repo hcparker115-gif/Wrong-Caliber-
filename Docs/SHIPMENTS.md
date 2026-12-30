@@ -62,3 +62,10 @@ Corner office: 600 7.62 and one parts crate. Reward: four corner tubs, rails wit
 - Guns under the rim (`Under`): load 40 rounds of 7.62 at a time straight from the bins, only see zombies below deck level on their own side.
 - Marked rounds: one turns up on the bench as sorting goes on. Reading it gives a bearing from where the ship stands; two readings from places at least 50 m apart cross, which points at Hull 02.
 - Test: `-wccorner`, 8 checks, now part of Tools/milestone.sh.
+
+## Built in milestone 6 (2026-12-29)
+More ship, in two loads: 4,000 5.56 + 4,000 9mm + 1,500 7.62, then 4,000 slugs + one parts crate (the three fuel drums of the first plan were dropped: they would have emptied the tank). Opens when bearings have crossed and Full circle, Back in business and Corner office are done.
+- The courier no longer sells rounds the open order still needs.
+- Opening the second box starts the works (`BeginWorks`, 44 s). It refuses without room: 37 x 27 m clear of buildings.
+- `Ship::Fit` sets all sizes, `Ship::Moved` says where any spot on the old deck went. Use both, never write 1200 or 800 again.
+- `-wcfrom=6` starts with everything earned and the last order loaded. Test: `-wcsplice`, 13 checks.

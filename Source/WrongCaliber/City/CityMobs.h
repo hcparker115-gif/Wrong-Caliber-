@@ -28,6 +28,7 @@ public:
 	int32 HitRay(const FVector& From, const FVector& Dir, int32 MaxHits, float Dmg, TArray<FCityHit>& Out, float Extra); int32 CountRay(const FVector& Eye, const FVector& Dir, float Extra, float Range) const;
 	int32 HitArea(const FVector& At, float Radius, float Dmg, int32 MaxHits); int32 Nearest(const FVector& P, float Radius, const TArray<int32>& Skip) const; bool Damage(int32 i, float Dmg, const FVector& From);
 	void Evict(float Radius);                                     // everyone aboard leaves by air
+	void Splice();                                                // whoever is on deck moves with their half of it
 	void Forget() { bDeckOld = true; for (auto& m : M) if (m.S == HitWall) { m.S = m.L.Z < 415 ? Climb : Deck; m.Prey = -1; } }        // the deck was rearranged
 
 	bool Spawn(const FVector2D& P, bool bRise, bool bSleep = false); bool SpawnFar(const FVector& Eye, const FVector& Look); void Clear();
@@ -39,7 +40,7 @@ private:
 	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bStairs = false, bSleep = false, bSide = false; };
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
 	static int32 CellAt(const FVector2D& P); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
-	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 48, DY = 32;
+	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 72, DY = 40;
 	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away;
 	TArray<FTransform> Xf[Variants], Last[Variants]; TArray<float> Custom[Variants]; bool bWas[Variants] = {true, true, true, true};
 };

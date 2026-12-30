@@ -7,6 +7,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 using namespace wc;
 
+int32 FCityLine::Outlet(int32 k) { return At(FVector2D(50 + Ship::Sx, k ? -300 : 300)); }
 static float YawOf(int32 d) { return 90.f * (d & 3); }
 
 void FCityLine::Setup(AWCCity* InCity)
@@ -42,9 +43,9 @@ bool FCityLine::Can(const TArray<int32>& P, FString* Why) const
 	for (int32 k = 0; k < P.Num(); ++k)
 	{
 		const int32 i = P[k]; if (Is(i)) { if (k > 0 && k < P.Num() - 1) return No(TEXT("There is a belt in the way")); if (k == 0 && P.Num() > 1 && C[i].K == FLineCell::Edge) return No(TEXT("The edge lane only gives to guns")); if (k == 0 && P.Num() > 1 && C[i].bPicker) return No(TEXT("There is a picker on that one")); continue; }
-		const FVector2D M = Mid(i); const FCityBlock B{M, FVector2D(47, 43), 0, 60}; if (FMath::Abs(M.X) > 1150 || FMath::Abs(M.Y) > 700) return No(TEXT("Over the edge"));
+		const FVector2D M = Mid(i); const FCityBlock B{M, FVector2D(47, 43), 0, 60}; if (FMath::Abs(M.X) > Ship::HalfL - 50 || FMath::Abs(M.Y) > Ship::HalfW - 100) return No(TEXT("Over the edge"));
 		if (OnThing(i)) return No(P.Num() > 1 && k == P.Num() - 1 ? TEXT("Stop one square short: the belt tips in by itself") : TEXT("Something is standing there"));
-		for (auto& X : City->Fixed) if (CityOverlap(B, X)) return No(TEXT("The intakes run here")); if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(70, 70), 0})) return No(TEXT("Keep the garage hatch clear")); if (CityOverlap(B, {FVector2D(-1150, Ship::StairY), FVector2D(50, 80), 0})) return No(TEXT("Keep the stairs clear"));
+		for (auto& X : City->Fixed) if (CityOverlap(B, X)) return No(TEXT("The intakes run here")); if (CityOverlap(B, {FVector2D(Ship::HatchX, 0), FVector2D(70, 70), 0})) return No(TEXT("Keep the garage hatch clear")); if (CityOverlap(B, {FVector2D(50 - Ship::HalfL, Ship::StairY), FVector2D(50, 80), 0})) return No(TEXT("Keep the stairs clear"));
 	}
 	if (Cost(P) > City->Spare[int(ECityThing::Belt)]) return No(TEXT("Not enough belt. Buy another ten metres  [Tab]")); if (P.Num() == 1 && Is(P[0])) return No(TEXT("Hold and drag to lead a belt away from here")); return true;
 }
@@ -80,9 +81,29 @@ void FCityLine::PutPicker(int32 i, Round R, int32 Side) { FLineCell& Q = C[i]; Q
 void FCityLine::SetEdge(int32 Kind)
 {
 	EdgeKind = Kind; auto Put = [&](double X, double Y, int32 In, int32 Out) { const int32 i = At(FVector2D(X, Y)); if (C[i].K == FLineCell::Belt) { Take(i); if (Is(i)) Take(i); } C[i] = FLineCell(); C[i].K = FLineCell::Edge; C[i].In = int8(In); C[i].Out = int8(Out); };
-	if (Kind >= 1) for (int32 x = 0; x < 16; ++x) Put(-750 + 100 * x, 500, 2, 2);
-	if (Kind >= 2) { for (int32 x = 0; x < 16; ++x) Put(-750 + 100 * x, -500, 0, 0); for (int32 y = 0; y < 9; ++y) { Put(850, -400 + 100 * y, 1, 1); Put(-850, -400 + 100 * y, 3, 3); } Put(850, -500, 0, 1); Put(850, 500, 1, 2); Put(-850, 500, 2, 3); Put(-850, -500, 3, 0); }
+	const double X = Ship::RingX, Y = Ship::RingY; if (Kind >= 1) for (double x = 100 - X; x < X - 50; x += 100) Put(x, Y, 2, 2);
+	if (Kind >= 2) { for (double x = 100 - X; x < X - 50; x += 100) Put(x, -Y, 0, 0); for (double y = 100 - Y; y < Y - 50; y += 100) { Put(X, y, 1, 1); Put(-X, y, 3, 3); } Put(X, -Y, 0, 1); Put(X, Y, 1, 2); Put(-X, Y, 2, 3); Put(-X, -Y, 3, 0); }
 	Join();
+}
+
+void FCityLine::Splice()
+{
+	// The deck has just been cut and pulled apart. Everything keeps its place on its own half; whatever used to run across the gap gets new belt, on the house.
+	static TArray<FLineCell> Was; Was.Reset(); Was.Append(C, Cells); for (auto& Q : C) Q = FLineCell();
+	auto Push = [&](int32 i, int32 d) { const FLineCell& Q = Was[i]; return Q.K == FLineCell::Belt && (Q.Out == d || (Q.bPicker && ((Q.Out + (Q.Side > 0 ? 1 : 3)) & 3) == d)); };
+	auto Fill = [&](FVector2D A, int32 d, int32 n) { for (int32 k = 0; k < n; ++k) { A += Dir(d) * 100; const int32 i = At(A); if (i < 0 || C[i].K != FLineCell::None) return; C[i].K = FLineCell::Belt; C[i].In = C[i].Out = int8(d); } };
+	for (int32 i = 0; i < Cells; ++i)
+	{
+		FLineCell& Q = Was[i]; if (Q.K == FLineCell::Edge) { for (auto& L : Q.Lots) City->Stock(int(L.R), L.N); continue; } if (Q.K != FLineCell::Belt) continue;
+		if (const int32 j = At(Ship::Moved(Mid(i))); j >= 0) C[j] = Q;
+	}
+	// Things have not been moved yet when this runs, so a hopper or the dock across the cut still counts as a neighbour.
+	for (int32 i = 0; i < Cells; ++i) for (int32 d = 0; d < 4; ++d)
+	{
+		if (!Push(i, d)) continue; const int32 n = Next(i, d); if (n < 0) continue; const FVector2D A = Mid(i), B = Mid(n), A2 = Ship::Moved(A); bool bTo = Was[n].K != FLineCell::None; if (!bTo) for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({B, FVector2D(18, 18), 0}, City->Foot(T))) bTo = true; if (!bTo) continue;
+		if ((A.X > Ship::Cut) != (B.X > Ship::Cut)) Fill(A2, d, int32(2 * Ship::Long / 100)); else if (Was[n].K == FLineCell::Edge && (d & 1)) Fill(A2, d, int32(Ship::Wide / 100));
+	}
+	if (EdgeKind) SetEdge(EdgeKind); else Join();
 }
 
 // ---------------------------------------------------------------- moving

@@ -4,13 +4,13 @@
 #include "Rules/WCRules.h"
 class AWCCity; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UTextRenderComponent; class USceneComponent;
 
-enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, Count };
+enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, ShipA, ShipB, Count };
 struct FCityWant { wc::Round R = wc::Round::Count; double N = 0; bool bParts = false; };      // a caliber, or salvaged parts by the crate
 struct FCityOrderDef { const TCHAR* Name; const TCHAR* Gets; const TCHAR* Sub; TArray<FCityWant> Wants; ECityOrder After = ECityOrder::Count; };
 
 struct FCityOrders
 {
-	static constexpr double DockX = -740, DockY = -250, BoardX = -930;                          // inside the ring, on the port side
+	static constexpr double DockY = -250; static inline double DockX = -740, BoardX = -930;                          // inside the ring, on the port side
 	enum EFlight : uint8 { Idle, Out, Away, Back, Landed };
 	EFlight Flight = Idle; float Eta = 0; ECityOrder Sent = ECityOrder::Count;
 	bool Done[int(ECityOrder::Count)] = {}; double Load[int(ECityOrder::Count)][3] = {}; int32 At = 0, Parts = 0; bool bSeen = false;
