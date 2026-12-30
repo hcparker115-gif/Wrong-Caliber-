@@ -16,7 +16,8 @@ void FCityCrane::Build()
 	if (bOn || !Ship::bBig) return; bOn = true; AWCCity* C = City; USceneComponent* Root = C->GetRootComponent(); const float DZ = C->Body().DeckZ;
 	auto Pin = [&](USceneComponent* P) { auto* N = NewObject<USceneComponent>(C); N->SetMobility(EComponentMobility::Movable); N->SetupAttachment(P); N->RegisterComponent(); C->AddInstanceComponent(N); return N; };
 	WCA::AddMesh(C, Root, TEXT("BW2_Crane_Stands"), FTransform::Identity); WCA::AddMesh(C, Root, TEXT("BW2_Crane_Jacks"), FTransform::Identity); Lift = Pin(Root); WCA::AddMesh(C, Lift, TEXT("BW2_Crane_Rods"), FTransform::Identity);
-	Rails = WCA::AddInstanced(C, Lift, WCA::Mesh(TEXT("BW2_Crane_Rail")), false, true); Rails->SetHasPerInstancePrevTransforms(false); TArray<FTransform> T; for (float s : {-1.f, 1.f}) for (int32 i = 0; i < 17; ++i) T.Add(FTransform(FVector(i == 0 ? -1350 : i == 16 ? 150 : -1400 + 100 * i, s * Rail, i % 16 ? 840 : 839.6)));      // joints fall so that a gap can open halfway between two legs Rails->AddInstances(T, false, false, false);
+	Rails = WCA::AddInstanced(C, Lift, WCA::Mesh(TEXT("BW2_Crane_Rail")), false, true); Rails->SetHasPerInstancePrevTransforms(false); TArray<FTransform> T; for (float s : {-1.f, 1.f}) for (int32 i = 0; i < 17; ++i) T.Add(FTransform(FVector(i == 0 ? -1350 : i == 16 ? 150 : -1400 + 100 * i, s * Rail, i % 16 ? 840 : 839.6)));
+	Rails->AddInstances(T, false, false, false);      // joints fall so that a gap can open halfway between two legs
 	Bridge = Pin(Lift); WCA::AddMesh(C, Bridge, TEXT("BW2_Crane_Bridge2"), FTransform::Identity); Boom = Pin(Bridge); WCA::AddMesh(C, Boom, TEXT("BW2_Crane_Boom"), FTransform::Identity); Head = Pin(Bridge); WCA::AddMesh(C, Head, TEXT("BW2_Crane_Head"), FTransform::Identity); HookPart = Pin(Root); WCA::AddMesh(C, HookPart, TEXT("BW2_Crane_Hook"), FTransform::Identity);
 	for (auto& R : Rope) R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(4, 4, 100), TEXT("M_Metal"), true, false); for (auto& R : Chain) R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(4, 4, 100), TEXT("M_Metal"), false, false);
 	if (auto* M = WCA::Mat(TEXT("M_Ghost"))) MarkMat = UMaterialInstanceDynamic::Create(M, C); for (auto& R : Mark) { R = WCA::AddBox(C, Root, FVector::ZeroVector, FRotator::ZeroRotator, FVector(100, 9, 5), TEXT("M_Ghost"), false, false); if (MarkMat) R->SetMaterial(0, MarkMat); R->SetCastShadow(false); }
@@ -66,6 +67,7 @@ bool FCityCrane::CanFold(float At) const
 }
 
 // ---------------------------------------------------------------- picking up and putting down
+int32 FCityCrane::Tiles() const { return Rails ? Rails->GetInstanceCount() : 0; }
 int32 FCityCrane::Aboard(ECityThing K) const { int32 n = 0; for (auto& T : City->Things) n += T.Is(K); return n; }
 void FCityCrane::Wall(int32 i)
 {

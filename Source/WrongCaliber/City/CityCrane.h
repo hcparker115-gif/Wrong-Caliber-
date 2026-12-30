@@ -24,7 +24,7 @@ struct FCityCrane
 	bool Out() const { return bOn && (bManned || FMath::Abs(Y) > 560); }                                       // the ship waits for it
 	FVector Tip() const { return FVector(X + Swing.X, Y + Swing.Y, Run + 25 + Rise * Ease() - Drop - Seat); }      // the bottom of the hook, on the ship
 	float Floor(const FCityBlock& B) const; FString Stuck; float StuckT = 0;      // what the load is up against
-	FCityBlock Under() const; float Bottom() const; bool OverDeck() const; bool CanSet(FVector2D* At = nullptr, float* Yaw = nullptr); int32 Aboard(ECityThing K) const; void Scrap(int32 Thing); void Crushed(int32 Block); void Relocate(int32 i, const FVector2D& P, float Yaw);
+	FCityBlock Under() const; float Bottom() const; bool OverDeck() const; bool CanSet(FVector2D* At = nullptr, float* Yaw = nullptr); int32 Aboard(ECityThing K) const; int32 Tiles() const; void Scrap(int32 Thing); void Crushed(int32 Block); void Relocate(int32 i, const FVector2D& P, float Yaw);
 private:
 	float Slack = 0; float Ease() const { return FMath::SmoothStep(0.f, 1.f, Up); } bool Blocked(const FCityBlock& B, float Zb) const; bool CanFold(float At) const; void Hook(int32 i); void Fall(float Dt); void Gates(float Dt); void Draw(float Dt); void Stand(int32 i, const FVector& P, float Yaw); void Wall(int32 i); FVector Half(int32 i) const;
 	AWCCity* City = nullptr; float HitIn = 0, FallV = 0, FallFrom = 0, Clank = 0, FoldIn = 0, FoldX = 0; FVector Blend = FVector::ZeroVector; float BlendYaw = 0; int32 Dropping = -1; float Gate[2] = {}; int32 GateI[2] = {-1, -1}; bool bThud = false;
