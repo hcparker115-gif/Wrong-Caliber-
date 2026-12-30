@@ -15,12 +15,12 @@ struct FLineCell
 
 struct FCityLine
 {
-	static constexpr int32 NX = 36, NY = 19, Cells = NX * NY; static constexpr float Gap = 25, Speed = 100, Lot = 20, Tread = 44;
-	FLineCell C[Cells]; int32 Version = 0; int32 EdgeKind = 0; bool bOwn = false, bTwin = false; int32 LaneOf[8] = {}; float Off(const FLineCell& Q, int32 k) const { return bTwin && Q.K == FLineCell::Edge ? (k ? 22.f : -22.f) : 0.f; } void Double();                    // 0 none, 1 starboard lane, 2 all the way round
+	static constexpr int32 NX = 48, NY = 31, Cells = NX * NY; static constexpr float Gap = 25, Speed = 100, Lot = 20, Tread = 44;
+	TArray<FLineCell> C; FCityLine() { C.SetNum(Cells); } int32 Version = 0; int32 EdgeKind = 0; bool bOwn = false, bTwin = false; int32 LaneOf[8] = {}; float Off(const FLineCell& Q, int32 k) const { return bTwin && Q.K == FLineCell::Edge ? (k ? 22.f : -22.f) : 0.f; } void Double();                    // 0 none, 1 starboard lane, 2 all the way round
 	void Setup(AWCCity* InCity); void Advance(float Dt); void Draw(FWCInstPool* Pools, const FTransform& World, float Dt);
 
-	static int32 At(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X + 1800) / 100), y = FMath::FloorToInt32((P.Y + 950) / 100); return x < 0 || y < 0 || x >= NX || y >= NY ? -1 : y * NX + x; }
-	static FVector2D Mid(int32 i) { return FVector2D(-1750 + 100 * (i % NX), -900 + 100 * (i / NX)); }
+	static int32 At(const FVector2D& P) { const int32 x = FMath::FloorToInt32((P.X + 2400) / 100), y = FMath::FloorToInt32((P.Y + 1550) / 100); return x < 0 || y < 0 || x >= NX || y >= NY ? -1 : y * NX + x; }
+	static FVector2D Mid(int32 i) { return FVector2D(-2350 + 100 * (i % NX), -1500 + 100 * (i / NX)); }
 	static FVector2D Dir(int32 d) { static const FVector2D D[] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; return D[d & 3]; }
 	static int32 Next(int32 i, int32 d) { const int32 x = i % NX + (d == 0) - (d == 2), y = i / NX + (d == 1) - (d == 3); return x < 0 || y < 0 || x >= NX || y >= NY ? -1 : y * NX + x; }
 	static int32 Outlet(int32 k);       // where the depot lets mixed rounds out, one on each side
@@ -29,7 +29,7 @@ struct FCityLine
 	// ---- laying. A path runs one way, then the other; where it meets a belt it joins it.
 	TArray<int32> Path(int32 From, int32 To, bool bYFirst) const; bool Can(const TArray<int32>& P, FString* Why = nullptr, bool bEdge = false) const; int32 Cost(const TArray<int32>& P) const; void Lay(const TArray<int32>& P, int32 Single, bool bEdge = false); int32 TakeRun(int32 i); bool Take(int32 i, bool* bPicker = nullptr);
 	bool OnThing(int32 i) const; bool Live() const { for (int32 k = 0; k < 2; ++k) if (const int32 i = Outlet(k); Is(i) && C[i].K == FLineCell::Belt && !C[i].bStuck) return true; return false; }
-	bool CanPick(int32 i, FString* Why = nullptr) const; void PutPicker(int32 i, wc::Round R, int32 Side); void SetEdge(int32 Kind); void Join(); void Splice();
+	bool CanPick(int32 i, FString* Why = nullptr) const; void PutPicker(int32 i, wc::Round R, int32 Side); void SetEdge(int32 Kind); void Join(); void Splice(); bool Skirt(int32 i);
 	void Ghost(const TArray<int32>& P, int32 Single, bool bOk, UMaterialInstanceDynamic* M); void NoGhost();
 
 	// ---- the rim

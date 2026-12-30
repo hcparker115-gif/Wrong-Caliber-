@@ -4,7 +4,7 @@
 #include "Rules/WCRules.h"
 class AWCCity; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UTextRenderComponent; class USceneComponent;
 
-enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, ShipA, ShipB, Mouth, Lanes, Savings, Finders, Count };
+enum class ECityOrder : uint8 { FirstLine, FullCircle, Business, Opinion, Taste, Corner, ShipA, ShipB, Mouth, Lanes, Savings, Finders, WideA, WideB, Count };
 struct FCityWant { wc::Round R = wc::Round::Count; double N = 0; bool bParts = false; };      // a caliber, or salvaged parts by the crate
 struct FCityOrderDef { const TCHAR* Name; const TCHAR* Gets; const TCHAR* Sub; TArray<FCityWant> Wants; ECityOrder After = ECityOrder::Count; };
 

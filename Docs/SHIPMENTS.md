@@ -104,3 +104,11 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - Unmanned it reels in, comes inboard and folds down, unless a silo stands where it would have to lie. Then it stays up.
 - Dropped or swung loads kill. Three small buildings: newsagent's (everything sells for 10% more), gunsmith's (turrets within 9 m fire 25% faster), signal cabin (turrets see 20% further). Wrecks break up on deck for parts, armour panels and money. They can be lifted again and moved; build mode leaves them alone.
 - Checks: -wccrane, -wcfrom=10 -wcskip. Skip-ahead start: -wcfrom=10, with two shops and a car beside the ship.
+
+## Milestone 11: Outriggers (in progress)
+- Orders OUTRIGGERS 1 OF 2 and 2 OF 2 after FINDERS, KEEPERS. `Ship::Tier` 0, 1, 2. `Ship::Fit(tier)` sets the numbers, `Ship::Moved()` says where a spot on the old deck went. Belt grid 48 x 31, the same everywhere.
+- The third hull is not cut: X above 100 goes 600 forward, below -1150 goes 600 back, the old outer walk goes 600 out. Belts are filled in, a belt that would run into a crane leg is led round it (`FCityLine::Skirt`).
+- Twelve plots. A shop set down within 70 cm of a plot centre snaps to it and works half as hard again.
+- Mesh names carry `SM_`. Comparing without it meant no old hull was ever removed before 38dd9f6. `AWCCity::Pieces()` counts parts by name for the tests.
+- Tests: `-wcwide`, `-wcfrom=11 -wcskip`, and `-wcfence` now covers all three hulls.
+- Still to do: the second district (Docs/RING2-KIT.md).

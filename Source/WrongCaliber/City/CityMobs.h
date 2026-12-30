@@ -41,7 +41,7 @@ private:
 	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; };
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
 	static int32 CellAt(const FVector2D& P); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
-	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 72, DY = 40;
+	TArray<uint8> Solid, Shut; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 96, DY = 64;
 	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away;
 	TArray<FTransform> Xf[Variants], Last[Variants]; TArray<float> Custom[Variants]; bool bWas[Variants] = {true, true, true, true};
 };

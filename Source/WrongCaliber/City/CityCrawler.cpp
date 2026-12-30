@@ -24,7 +24,7 @@ static const FTransform GNo(FQuat::Identity, FVector::ZeroVector, FVector::ZeroV
 // ---------------------------------------------------------------- driving
 bool FCityDrive::Step(const TArray<FCityStake>& Route, float Cap, float Dt)
 {
-	const FCityChassis& B = kChassis[Ship::bBig]; if (!Route.IsValidIndex(Leg)) { V = FMath::Max(0.f, V - 200 * Dt); return false; }
+	const FCityChassis& B = kChassis[Ship::Tier]; if (!Route.IsValidIndex(Leg)) { V = FMath::Max(0.f, V - 200 * Dt); return false; }
 	const FCityStake& S = Route[Leg]; const FVector2D To = S.P - F.P, Fwd = CityTurn(FVector2D(1, 0), F.Yaw); const double D = To.Size(); const bool bLast = Leg == Route.Num() - 1;
 	if (!bFacing && (D < 90 || (D < 700 && (To | Fwd) < 0))) { if (bLast) bFacing = true; else { ++Leg; return true; } }
 	if (bFacing) { V = 0; const float E = Norm(S.Yaw - F.Yaw), T = B.Turn * Dt; F.Yaw += FMath::Clamp(E, -T, T); if (FMath::Abs(E) <= T) { bFacing = false; ++Leg; } return true; }
@@ -73,7 +73,7 @@ void AWCCity::Ladder(float Dt)
 }
 void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Cal)
 {
-	Line.bOwn = false; Ship::Fit(false); FCityOrders::DockX = -740; FCityOrders::BoardX = -930; Field = InField; Mobs = InMobs; Fx = InFx; Blocks = InBlocks; Caliber = Cal; HouseHP = HouseMax(); Known[0] = Known[1] = Known[2] = Known[7] = true;
+	Line.bOwn = false; Ship::Fit(0); FCityOrders::DockX = -740; FCityOrders::BoardX = -930; Field = InField; Mobs = InMobs; Fx = InFx; Blocks = InBlocks; Caliber = Cal; HouseHP = HouseMax(); Known[0] = Known[1] = Known[2] = Known[7] = true;
 	auto Node = [&](USceneComponent* P, const FVector& At) { USceneComponent* C = NewObject<USceneComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetupAttachment(P); C->SetRelativeLocation(At); C->RegisterComponent(); return C; };
 	auto Mesh = [&](const TCHAR* N, USceneComponent* P, const FVector& At, float Yaw = 0) { return WCA::AddMesh(this, P, N, FTransform(FRotator(0, Yaw, 0), At)); };
 	auto Box = [&](USceneComponent* P, const FVector& At, const FRotator& R, const FVector& S, const TCHAR* M) { return WCA::AddBox(this, P, At, R, S, M, true, false); };
@@ -220,7 +220,7 @@ void AWCCity::Scoop(float Dt)
 {
 	// The two shoes take what they pass over. Everything else in front of the hull is shoved to the sides.
 	Intake = FMath::FInterpTo(Intake, 0, Dt, 3); bShoesUp = InTray() > TrayMax() * .97; const FCityFrame& F = Drive.F; const bool bRoll = FMath::Abs(Drive.V) > 2; ClearLane(Dt); if (!bRoll && !Drive.bFacing && Time > 1) return;
-	const FVector2D C(F.Out(FVector(150, 0, 0))); const int32 R = Ship::bBig ? 25 : 20, cx = AWCField::IX(C.X), cy = AWCField::IY(C.Y); bool bAny = false; double Room = FMath::Max(0., TrayMax() - InTray());
+	const FVector2D C(F.Out(FVector(150, 0, 0))); const int32 R = Ship::Tier > 1 ? 33 : Ship::bBig ? 25 : 20, cx = AWCField::IX(C.X), cy = AWCField::IY(C.Y); bool bAny = false; double Room = FMath::Max(0., TrayMax() - InTray());
 	for (int32 y = cy - R; y <= cy + R; ++y) for (int32 x = cx - R; x <= cx + R; ++x)
 	{
 		if (!Field->In(x, y)) continue; const float h = Field->Raw(x, y); if (h < 3) continue;
@@ -452,7 +452,7 @@ bool AWCCity::ClearShot(const FVector& A, const FVector& B, int32 Skip) const
 
 void AWCCity::BigPad()
 {
-	bBulk = true; Ship::PadX = -2120; Ship::PadHalfX = 320; Ship::PadHalfY = 430; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Pad)) { DropParts(Things[i]); MakeParts(Things[i], RootComponent, false); Move(i, FVector2D(Ship::PadX, 0), 0); } Orders.PlaceBox();
+	bBulk = true; Ship::PadX = -1520 - Ship::Sx; Ship::PadHalfX = 320; Ship::PadHalfY = 430; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Pad)) { DropParts(Things[i]); MakeParts(Things[i], RootComponent, false); Move(i, FVector2D(Ship::PadX, 0), 0); } Orders.PlaceBox();
 }
 void AWCCity::Silos(float Dt)
 {
@@ -529,7 +529,8 @@ void AWCCity::Reward(ECityOrder O)
 	case ECityOrder::Opinion: bDetour = true; WayFrom = FVector2D(1e9, 0); break;
 	case ECityOrder::Taste: bTaste = true; break;
 	case ECityOrder::ShipA: Spare[int(ECityThing::Belt)] += 30; ++Spare[int(ECityThing::Picker)]; break;
-	case ECityOrder::ShipB: BeginWorks(); break;
+	case ECityOrder::WideA: Spare[int(ECityThing::Belt)] += 40; ++Spare[int(ECityThing::Picker)]; Spare[int(ECityThing::Panel)] += 4; break;
+	case ECityOrder::ShipB: case ECityOrder::WideB: BeginWorks(); break;
 	case ECityOrder::Finders: Crane.Build(); break;
 	case ECityOrder::Savings: Spare[int(ECityThing::Silo)] += 2; Spare[int(ECityThing::Belt)] += 20; BigPad(); break;
 	case ECityOrder::Lanes: Line.Double(); FeedKey = -1; Spare[int(ECityThing::Belt)] += 20; ++Spare[int(ECityThing::Picker)]; break;
@@ -554,18 +555,18 @@ void AWCCity::AddDown(double X, double Y)
 	FDown& D = Downs.AddDefaulted_GetRef(); D.P = FVector2D(X, Y); D.Yaw = Y > 0 ? 90 : -90; auto* Base = Pin(RootComponent, FVector(D.P, Body().DeckZ), D.Yaw); WCA::AddMesh(this, Base, TEXT("BW_Down_Base"), FTransform::Identity);
 	D.Yoke = Pin(Base, FVector(102, 0, -73), 0); WCA::AddMesh(this, D.Yoke, TEXT("BW_Down_Yoke"), FTransform::Identity); D.Gun = Pin(D.Yoke, FVector(0, 0, -52), 0); WCA::AddMesh(this, D.Gun, TEXT("BW_Down_Gun"), FTransform::Identity);
 }
-bool AWCCity::RoomToGrow() const { const FCityBlock N{Drive.F.P, FVector2D(1860, 1330), Drive.F.Yaw}; for (auto& B : Blocks) if (B.High > Crushable && CityOverlap(N, B)) return false; return Drive.F.P.X > AWCField::X0 + 2500 && Drive.F.P.X < AWCField::X0 + 37500 && FMath::Abs(Drive.F.P.Y) < 7800; }
+bool AWCCity::RoomToGrow() const { const FCityBlock N{Drive.F.P, Ship::bBig ? FVector2D(2460, 1980) : FVector2D(1860, 1330), Drive.F.Yaw}; for (auto& B : Blocks) if (B.High > Crushable && CityOverlap(N, B)) return false; return Drive.F.P.X > AWCField::X0 + 2500 && Drive.F.P.X < AWCField::X0 + 37500 && FMath::Abs(Drive.F.P.Y) < 7800; }
 void AWCCity::BeginWorks()
 {
-	if (Ship::bBig || WorksT >= 0) return; WorksT = 0; Route.Reset(); Drive.Leg = 0; Drive.V = 0; Drive.bFacing = false; bGo = bBack = false;
+	if (Ship::Tier > 1 || WorksT >= 0) return; WorksT = 0; bWide = Ship::bBig; Route.Reset(); Drive.Leg = 0; Drive.V = 0; Drive.bFacing = false; bGo = bBack = false;
 	auto Pin = [&](USceneComponent* P, const FVector& At) { auto* C = NewObject<USceneComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetupAttachment(P); C->SetRelativeLocation(At); C->RegisterComponent(); return C; };
-	WorksRoot = Pin(RootComponent, FVector::ZeroVector); WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold"), FTransform(FVector(Ship::Cut, 1160, 0))); WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold_L"), FTransform(FVector(Ship::Cut, -1160, 0)));
-	for (int32 k = 0; k < 3; ++k)
+	WorksRoot = Pin(RootComponent, FVector::ZeroVector); if (bWide) for (float X : {-1800.f, -600.f, 600.f, 1800.f}) { WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold"), FTransform(FVector(X, 1800, 0))); WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold_L"), FTransform(FVector(X, -1800, 0))); } else WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold"), FTransform(FVector(Ship::Cut, 1160, 0))); if (!bWide) WCA::AddMesh(this, WorksRoot, TEXT("BW2_Scaffold_L"), FTransform(FVector(Ship::Cut, -1160, 0)));
+	for (int32 k = 0; k < (bWide ? 4 : 3); ++k)
 	{
 		auto* N = Pin(WorksRoot, FVector(0, 0, -9000)); Lifters.Add(N); WCA::AddMesh(this, N, TEXT("BW2_BigSkiff"), FTransform::Identity); WCA::AddMesh(this, N, TEXT("BW2_BigSkiff_Lens"), FTransform::Identity);
-		for (float X : {-326.f, 326.f}) for (float Y : {-228.f, 228.f}) LifterFans.Add(WCA::AddMesh(this, N, TEXT("BW2_BigSkiff_Fan"), FTransform(FVector(X, Y, 171)))); Slabs.Add(WCA::AddMesh(this, N, TEXT("BW2_Section"), FTransform(FVector(0, 0, -190))));
+		for (float X : {-326.f, 326.f}) for (float Y : {-228.f, 228.f}) LifterFans.Add(WCA::AddMesh(this, N, TEXT("BW2_BigSkiff_Fan"), FTransform(FVector(X, Y, 171)))); Slabs.Add(bWide ? WCA::AddMesh(this, N, TEXT("BW3_Outrigger"), FTransform(FRotator(0, k & 1 ? 180 : 0, 0), FVector(0, 0, -300))) : WCA::AddMesh(this, N, TEXT("BW2_Section"), FTransform(FVector(0, 0, -190))));
 	}
-	for (float s : {-1.f, 1.f}) Fx->Dust(Drive.F.Out(FVector(Ship::Cut, s * 1230, 60)), 300); Sound(TEXT("Purchase_Clunk")); if (Announce) Announce(TEXT("HOLD STILL"), TEXT("They are going to cut it in half. The guns still work. They will need to."));
+	for (float s : {-1.f, 1.f}) Fx->Dust(Drive.F.Out(FVector(Ship::Cut, s * 1230, 60)), 300); Sound(TEXT("Purchase_Clunk")); if (Announce) Announce(TEXT("HOLD STILL"), bWide ? TEXT("Nothing gets cut in half this time. They were a little disappointed.") : TEXT("They are going to cut it in half. The guns still work. They will need to."));
 }
 void AWCCity::Works(float Dt)
 {
@@ -573,38 +574,50 @@ void AWCCity::Works(float Dt)
 	for (int32 k = 0; k < Lifters.Num(); ++k)
 	{
 		// In from the east one behind the other, wait above the cut, and away again with empty hooks.
-		const FVector Hover(Ship::bBig ? 0 : Ship::Cut, (k - 1) * 760, DZ + 780 + (k & 1) * 240), Far = Hover + FVector(-9000, (k - 1) * 3500, 4200); const float In = FMath::Clamp((T - 2 - k * 4) / 13, 0.f, 1.f), Out = FMath::Clamp((T - CutAt - 1.5f - k * 1.5f) / 9, 0.f, 1.f); const float a = Out > 0 ? 1 - Out * Out : FMath::InterpEaseOut(0.f, 1.f, In, 2.5f);
+		const float Late = bWide ? FMath::Clamp((T - 19) / 10, 0.f, 1.f) : 0; const FVector Hover = bWide ? FVector(k < 2 ? 1200 : -1200, k & 1 ? 1300 : -1300, FMath::Lerp(DZ + 780., 660., double(FMath::SmoothStep(0.f, 1.f, Late)))) : FVector(Ship::bBig ? 0 : Ship::Cut, (k - 1) * 760, DZ + 780 + (k & 1) * 240), Far = Hover + FVector(-9000, (k - 1) * 3500, 4200); const float In = FMath::Clamp((T - 2 - k * 4) / 13, 0.f, 1.f), Out = FMath::Clamp((T - CutAt - 1.5f - k * 1.5f) / 9, 0.f, 1.f); const float a = Out > 0 ? 1 - Out * Out : FMath::InterpEaseOut(0.f, 1.f, In, 2.5f);
 		Lifters[k]->SetRelativeLocation(In <= 0 || Out >= 1 ? FVector(0, 0, -9000) : FMath::Lerp(Far, Hover, a) + FVector(FMath::Sin(T * 1.3f + k) * 8, FMath::Cos(T * 1.1f + k * 2) * 8, FMath::Sin(T * 2 + k) * 7)); Lifters[k]->SetRelativeRotation(FRotator(Out > 0 ? -7 * (1 - Out) : 9 * (1 - a), 0, 0));
 	}
 	for (int32 i = 0; i < LifterFans.Num(); ++i) LifterFans[i]->AddLocalRotation(FRotator(0, 1500 * Dt * (i & 1 ? 1 : -1), 0));
 	if (T > 12 && T < CutAt && (SparkIn -= Dt) <= 0)
 	{
 		// The cut walks across the deck from both rails towards the middle.
-		SparkIn = .06f + Rng.FRand() * .08f; const float q = (T - 12) / (CutAt - 12), S = Rng.FRand() < .5f ? -1 : 1; const FVector At = Drive.F.Out(FVector(Ship::Cut + Rng.FRandRange(-6.f, 6.f), S * 800 * (1 - q), DZ + 6)); Fx->Flash(At, FVector(0, 0, 1), .3f + Rng.FRand() * .3f, Rng.FRand() < .3f); if (Rng.FRand() < .25f) Fx->Dust(At, 60);
+		SparkIn = .06f + Rng.FRand() * .08f; const float q = (T - 12) / (CutAt - 12), S = Rng.FRand() < .5f ? -1 : 1; const FVector At = Drive.F.Out(FVector(Ship::Cut + Rng.FRandRange(-6.f, 6.f), S * 800 * (1 - q), DZ + 6)) * (bWide ? 0 : 1) + (bWide ? Drive.F.Out(FVector(S * 1800 * (1 - q), Rng.FRand() < .5f ? -1000 : 1000, DZ + 6)) : FVector::ZeroVector); Fx->Flash(At, FVector(0, 0, 1), .3f + Rng.FRand() * .3f, Rng.FRand() < .3f); if (Rng.FRand() < .25f) Fx->Dust(At, 60);
 	}
-	if (On(26)) { if (Announce) Announce(TEXT("MIND THE GAP"), TEXT("Stand on whichever half you would like to keep")); }
+	if (On(26)) { if (Announce) Announce(TEXT("MIND THE GAP"), bWide ? TEXT("There is going to be a lot more deck. Try not to be where it arrives.") : TEXT("Stand on whichever half you would like to keep")); }
 	if (On(CutAt)) { Splice(); for (auto& S : Slabs) S->SetVisibility(false); Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(0, 0, DZ)), 1.f, .1f, 12000); for (int32 i = 0; i < 9; ++i) Fx->Dust(Drive.F.Out(FVector(Rng.FRandRange(-600.f, 600.f), (i & 1 ? 1 : -1) * Ship::HalfW, 90)), 260); }
-	if (On(Gone)) { for (float s : {-1.f, 1.f}) Fx->Dust(Drive.F.Out(FVector(Ship::Cut, s * 1230, 60)), 300); TArray<USceneComponent*> All; WorksRoot->GetChildrenComponents(true, All); for (auto* C : All) C->DestroyComponent(); WorksRoot->DestroyComponent(); WorksRoot = nullptr; Lifters.Reset(); Slabs.Reset(); LifterFans.Reset(); WorksT = -1; Heat = 100; if (Announce) Announce(TEXT("HULL 02"), TEXT("Thirty-six metres by twenty. The new part says TEMPORARY.")); Sound(TEXT("Unlock_Chime")); }
+	if (On(Gone)) { for (float s : {-1.f, 1.f}) Fx->Dust(Drive.F.Out(FVector(Ship::Cut, s * 1230, 60)), 300); TArray<USceneComponent*> All; WorksRoot->GetChildrenComponents(true, All); for (auto* C : All) C->DestroyComponent(); WorksRoot->DestroyComponent(); WorksRoot = nullptr; Lifters.Reset(); Slabs.Reset(); LifterFans.Reset(); WorksT = -1; Heat = 100; if (Announce) { if (bWide) Announce(TEXT("OUTRIGGERS"), TEXT("Forty-eight metres by thirty-two. Some of it used to be a harbour.")); else Announce(TEXT("HULL 02"), TEXT("Thirty-six metres by twenty. The new part says TEMPORARY.")); } Sound(TEXT("Unlock_Chime")); }
 }
 int32 AWCCity::Pieces(const TCHAR* Name) const { int32 n = 0; for (USceneComponent* C : RootComponent->GetAttachChildren()) if (auto* S = Cast<UStaticMeshComponent>(C)) n += S->GetStaticMesh() && S->GetStaticMesh()->GetName() == FString(TEXT("SM_")) + Name; return n; }
 void AWCCity::Splice()
 {
-	if (Ship::bBig) return; TSet<USceneComponent*> Mine; for (auto& T : Things) if (T.Parts.Num()) Mine.Add(T.Parts[0]);
-	Ship::Fit(true); Line.Splice(); FCityOrders::DockX -= Ship::Long; FCityOrders::BoardX -= Ship::Long;
+	if (Ship::Tier > 1) return; const bool bThird = Ship::bBig, bHadCrane = Crane.bOn; Crane.Strip(); TSet<USceneComponent*> Mine; for (auto& T : Things) if (T.Parts.Num()) Mine.Add(T.Parts[0]);
+	Ship::Fit(Ship::Tier + 1); if (bBulk) { Ship::PadX = -1520 - Ship::Sx; Ship::PadHalfX = 320; Ship::PadHalfY = 430; } Line.Splice(); FCityOrders::DockX -= Ship::Long; FCityOrders::BoardX -= Ship::Long;
 	// Every part keeps its shape and goes with its own end of the ship. Parts drawn from the ship's middle are told apart by name.
 	const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (USceneComponent* C : All)
 	{
 		if (!C || Mine.Contains(C) || C == SkiffRoot || C == WorksRoot || C->IsA<UInstancedStaticMeshComponent>()) continue; auto* S = Cast<UStaticMeshComponent>(C); FString N = S && S->GetStaticMesh() ? S->GetStaticMesh()->GetName() : FString(); N.RemoveFromStart(TEXT("SM_"));
-		if (N == TEXT("BW_Hull") || N == TEXT("BW_Bogie") || N.StartsWith(TEXT("BW_Rails"))) { C->DestroyComponent(); continue; } const FVector At = C->GetRelativeLocation(); if (At.Size2D() < 1) C->SetRelativeLocation(At + FVector(N.Contains(TEXT("Intake")) ? Ship::Long : -Ship::Long, 0, 0)); else C->SetRelativeLocation(FVector(Ship::Moved(FVector2D(At)), At.Z));
+		if (N == TEXT("BW_Hull") || N == TEXT("BW_Bogie") || N.StartsWith(TEXT("BW_Rails")) || N == TEXT("BW2_Hull") || N == TEXT("BW2_Rails") || N == TEXT("BW2_BlankingPlate") || N == TEXT("BW2_Nose") || N.StartsWith(TEXT("BW2_SidePlough"))) { C->DestroyComponent(); continue; } FVector At = C->GetRelativeLocation(); if (bThird && N.StartsWith(TEXT("BW_Reverse_Lamp"))) At.Y = FMath::Sign(At.Y) * 932; if (bThird && FMath::Abs(At.Y) < 1 && FMath::Abs(At.X + Ship::Long) < 1) C->SetRelativeLocation(At - FVector(Ship::Long, 0, 0)); else if (At.Size2D() < 1) C->SetRelativeLocation(At + FVector(N.Contains(TEXT("Intake")) ? Ship::Long : -Ship::Long, 0, 0)); else C->SetRelativeLocation(FVector(Ship::Moved(FVector2D(At)), At.Z));
 	}
-	for (auto* N : {TEXT("BW2_Hull"), TEXT("BW2_BlankingPlate")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); RailPart = WCA::AddMesh(this, RootComponent, TEXT("BW2_Rails"), FTransform::Identity);
+	if (bThird)
+	{
+		for (auto* N : {TEXT("BW3_Hull"), TEXT("BW3_Flank_L"), TEXT("BW3_Flank_R"), TEXT("BW3_Nose"), TEXT("BW3_SidePlough_L"), TEXT("BW3_SidePlough_R")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); for (float Y : {-1.f, 1.f}) WCA::AddMesh(this, RootComponent, TEXT("BW3_Crawler"), FTransform(FVector(0, Y * Ship::CrawlY, 0)));
+		for (float Y : {-1000.f, 1000.f}) for (float X = -1600; X < 1000; X += 500) Plots.Add({FVector2D(X, Y), WCA::AddMesh(this, RootComponent, TEXT("BW3_Plot"), FTransform(FVector(X, Y, Body().DeckZ)))});
+	}
+	else for (auto* N : {TEXT("BW2_Hull"), TEXT("BW2_BlankingPlate")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); RailPart = WCA::AddMesh(this, RootComponent, bThird ? TEXT("BW3_Rails") : TEXT("BW2_Rails"), FTransform::Identity);
 	for (float X : {-Ship::BogieX, 0.f, Ship::BogieX}) for (float Y : {-Ship::BogieY, Ship::BogieY}) WCA::AddMesh(this, RootComponent, TEXT("BW_Bogie"), FTransform(FVector(X, Y, 0)));
-	auto More = [&](UInstancedStaticMeshComponent* I, TArray<FTransform>& T, int32 n) { TArray<FTransform> A; A.Init(FTransform::Identity, n); T.Append(A); I->AddInstances(A, false, false, false); }; More(LinkSet, LinkT, 2 * Ship::Links); More(BigSet, BigT, 4); More(SmallSet, SmallT, 4); bTread = false;
+	auto More = [&](UInstancedStaticMeshComponent* I, TArray<FTransform>& T, int32 n) { TArray<FTransform> A; A.Init(FTransform::Identity, n); T.Append(A); I->AddInstances(A, false, false, false); }; if (bThird) { More(LinkSet, LinkT, 2 * Ship::CrawlLinks); More(BigSet, BigT, 4); More(SmallSet, SmallT, 78); } else { More(LinkSet, LinkT, 2 * Ship::Links); More(BigSet, BigT, 4); More(SmallSet, SmallT, 4); } bTread = false;
 	HangLadders();
-	for (auto& D : Downs) D.P = Ship::Moved(D.P); AddDown(190, -1000); AddDown(190, 1000);
+	for (auto& D : Downs) D.P = Ship::Moved(D.P); if (bThird) { AddDown(-650, -1600); AddDown(-650, 1600); } else { AddDown(190, -1000); AddDown(190, 1000); }
 	for (auto& B : Fixed) B.C = Ship::Moved(B.C); for (auto& L : TrunkLine) for (FVector& Q : L) Q.X += Ship::Long;
 	for (int32 k = 0; k < BinSets.Num(); ++k) { for (int32 i = 0; i < 220; ++i) BinSets[k]->UpdateInstanceTransform(i, GNo, false, false, true); BinShown[k] = 0; } Flights.Reset(); FeedKey = -1; HeapIn = 0; WayFrom = FVector2D(1e9, 0);
-	for (int32 i = 0; i < Things.Num(); ++i) Move(i, Ship::Moved(Things[i].P), Things[i].Yaw); ++Version; Mobs->Splice(); if (OnSplice) OnSplice();
+	for (int32 i = 0; i < Things.Num(); ++i) Move(i, Ship::Moved(Things[i].P), Things[i].Yaw); ++Version; Orders.PlaceBox(); if (bHadCrane) Crane.Build(); Mobs->Splice(); if (OnSplice) OnSplice();
+}
+
+void AWCCity::ShowPlots()
+{
+	// A plot is a mark on the deck. It makes way for belts and anything else that is not a shop.
+	const int32 Key = Version * 1000 + Line.Version; if (Key == PlotKey) return; PlotKey = Key;
+	for (auto& Q : Plots) if (Q.Part) { const FCityBlock B{Q.P, FVector2D(205, 205), 0}; bool b = true; for (auto& T : Things) if (!T.Is(ECityThing::Pad) && !(FCityCrane::Liftable(T.Kind) && FVector2D::Distance(T.P, Q.P) < 1) && CityOverlap(B, Foot(T))) b = false; for (int32 y = -2; y <= 2 && b; ++y) for (int32 x = -2; x <= 2; ++x) if (const int32 i = FCityLine::At(Q.P + FVector2D(x, y) * 100); Line.Is(i) && CityOverlap(B, {FCityLine::Mid(i), FVector2D(47, 47), 0})) b = false; Q.Part->SetVisibility(b); }
 }
 
 // ---------------------------------------------------------------- the autopilot's second opinion
@@ -681,7 +694,7 @@ void AWCCity::ReadMark()
 }
 void AWCCity::Guns(float Dt)
 {
-	Under(Dt); TArray<FVector2D> Smith; for (auto& S : Things) if (S.Is(ECityThing::Gunsmith)) Smith.Add(S.P); const float Far = Crane.Aboard(ECityThing::Signal) ? 1.2f : 1.f;
+	Under(Dt); TArray<FVector2D> Smith; for (auto& S : Things) if (S.Is(ECityThing::Gunsmith)) Smith.Add(S.P); const float Far = 1 + .2f * Perk(ECityThing::Signal);
 	for (int32 i = 0; i < Things.Num(); ++i)
 	{
 		FCityThing& T = Things[i]; T.Rig.Advance(Dt); if (!T.Is(ECityThing::Gun)) continue; const GunDef& D = kTurretDefs[int(T.R)]; T.Cool -= Dt; const float Range = D.range * (T.Oddity == ECityOddity::Glass ? 1.7f : 1.f) * Far;
@@ -694,7 +707,7 @@ void AWCCity::Guns(float Dt)
 		T.Aim = Norm(T.Aim + FMath::Clamp(Norm(WantY - T.Aim), -260 * Dt, 260 * Dt)); T.Pitch = FMath::FInterpTo(T.Pitch, WantP, Dt, 9); T.Rig.Aim(T.Aim, T.Pitch);
 		if (!bT || T.Mag <= 0 || T.Cool > 0 || FMath::Abs(Norm(WantY - T.Aim)) > 4) continue;
 		if (T.Trigger == ECityTrigger::LineUp && FVector::Dist(At, Eye) > 1100 && Mobs->CountRay(Eye, (At - Eye).GetSafeNormal(), 24, Range) < 2) continue;
-		double Rate = D.shotsPerSec * (1 + .12 * Level[2]) * (T.Oddity == ECityOddity::Arc ? .6 : T.Oddity == ECityOddity::Glass ? .8 : 1); for (auto& S : Smith) if (FVector2D::Distance(S, T.P) < SmithR) { Rate *= 1.25; break; }
+		double Rate = D.shotsPerSec * (1 + .12 * Level[2]) * (T.Oddity == ECityOddity::Arc ? .6 : T.Oddity == ECityOddity::Glass ? .8 : 1); for (auto& S : Smith) if (FVector2D::Distance(S, T.P) < SmithR) { Rate *= 1 + .25 * (Bolted(S) ? 1.5 : 1); break; }
 		if (T.Trigger == ECityTrigger::TwoBeat) { T.Burst = T.Burst > 0 ? 0 : 1; T.Cool = float((T.Burst > 0 ? .25 : 1.35) / Rate); } else T.Cool = float(1 / Rate);
 		Fire(T, At);
 	}
@@ -749,6 +762,19 @@ void AWCCity::Tracks()
 		for (float x : {-LinkHalf, LinkHalf}) BigT[w++] = FTransform(FRotator(-Spin, 0, 0), FVector(X + x, Y, 150), bCube ? FVector(1.7f, .9f, 1.7f) : FVector::OneVector);
 		for (float z : SmallZ) SmallT[m++] = FTransform(FRotator(-Small, 0, 0), FVector(X, Y, z), bCube ? FVector(.6f, .9f, .6f) : FVector::OneVector);
 	}
+	if (Tier > 1) for (int32 s = 0; s < 2; ++s)
+	{
+		// The long ones. They are further out, so in a turn they cover more ground.
+		const float Y = s ? CrawlY : -CrawlY; double& T = CrawlT[s]; T = FMath::Fmod(T + Fwd + (s ? -1 : 1) * Turned * CrawlY, CrawlLoop * 1000.); constexpr double Str = 2 * CrawlA, Arc = PI * LinkR; constexpr float Zc = 150.3f;
+		for (int32 k = 0; k < CrawlLinks; ++k)
+		{
+			double a = FMath::Fmod(k * CrawlLoop / CrawlLinks + T, CrawlLoop); if (a < 0) a += CrawlLoop; FVector P; float Tilt;
+			if (a < Str) { P = FVector(CrawlA - a, 0, Zc - LinkR); Tilt = 180; } else if ((a -= Str) < Arc) { const double q = a / LinkR; P = FVector(-CrawlA - FMath::Sin(q) * LinkR, 0, Zc - FMath::Cos(q) * LinkR); Tilt = 180 - FMath::RadiansToDegrees(q); } else if ((a -= Arc) < Str) { P = FVector(-CrawlA + a, 0, Zc + LinkR); Tilt = 0; } else { a -= Str; const double q = a / LinkR; P = FVector(CrawlA + FMath::Sin(q) * LinkR, 0, Zc + FMath::Cos(q) * LinkR); Tilt = -FMath::RadiansToDegrees(q); }
+			LinkT[n++] = FTransform(FRotator(Tilt, 0, 0), P + FVector(0, Y, 0));
+		}
+		const float Spin = float(FMath::Fmod(FMath::RadiansToDegrees(T / LinkR), 360.)), Small = float(FMath::Fmod(FMath::RadiansToDegrees(T / SmallR), 360.)); for (double x : {-CrawlA, CrawlA}) BigT[w++] = FTransform(FRotator(-Spin, 0, 0), FVector(x, Y, Zc));
+		for (int32 i = 0; i < 28; ++i) SmallT[m++] = FTransform(FRotator(-Small, 0, 0), FVector((i - 13.5) * 106.4, Y, 72.3)); for (int32 i = 0; i < 11; ++i) SmallT[m++] = FTransform(FRotator(Small, 0, 0), FVector((i - 5) * 266., Y, 228.3));
+	}
 	LinkSet->BatchUpdateInstancesTransforms(0, LinkT, false, true, false); BigSet->BatchUpdateInstancesTransforms(0, BigT, false, true, false); SmallSet->BatchUpdateInstancesTransforms(0, SmallT, false, true, false);
 }
 void AWCCity::Heaps()
@@ -778,7 +804,7 @@ void AWCCity::Advance(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCCity_Advance);
 	Time += Dt; if (Lock > 0) Lock -= Dt; Heat = FMath::Max(0.f, Heat - Dt * (1.1f + Heat * .022f)); if (Lock <= 0) HouseHP = FMath::Min(HouseMax(), HouseHP + Dt * 2.5f); for (auto& T : Things) if (T.Is(ECityThing::Panel)) T.HP = FMath::Min(PanelMax(), T.HP + Dt * 1.5f);
-	Works(Dt); Crane.Advance(Dt); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } Ladder(Dt); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); Draw(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
+	Works(Dt); Crane.Advance(Dt); ShowPlots(); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } Ladder(Dt); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); Draw(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
 }
 
 // ---------------------------------------------------------------- requisitions

@@ -17,17 +17,19 @@ struct FCityChassis { const TCHAR* Name; float HalfL, HalfW, DeckZ, Speed, Turn,
 namespace Ship
 {
 	// Hull 02 is the same ship cut across and pulled apart: each end moves out by Sx, the sides by Sy. Fit() sets every number that follows from that.
-	inline bool bBig = false; inline float Sx = 0, Sy = 0, HalfL = 1200, HalfW = 800, HouseX = 556, DepotX = -117, PadX = -1420, PadHalfX = 220, PadHalfY = 330, RingX = 850, RingY = 500, HatchX = -1040, BayBack = -600, BogieX = 635, BogieY = 575; constexpr float Cut = -400, Long = 600, Wide = 200;
-	inline void Fit(bool b) { bBig = b; Sx = b ? Long : 0; Sy = b ? Wide : 0; HalfL = 1200 + Sx; HalfW = 800 + Sy; HouseX = 556 + Sx; DepotX = -117 + Sx; PadX = -1420 - Sx; PadHalfX = 220; PadHalfY = 330; RingX = 850 + Sx; RingY = 500 + Sy; HatchX = -1040 - Sx; BayBack = -600 - Sx; BogieX = 635 + Sx; BogieY = 575 + Sy; }
-	inline FVector2D Moved(const FVector2D& Q, double Side = 545) { return FVector2D(Q.X + (Q.X > Cut ? Long : -Long), Q.Y + (FMath::Abs(Q.Y) > Side ? FMath::Sign(Q.Y) * Wide : 0)); }      // where a spot on the old deck ended up
+	inline int32 Tier = 0; inline bool bBig = false; inline float Sx = 0, Sy = 0, HalfL = 1200, HalfW = 800, HouseX = 556, DepotX = -117, PadX = -1420, PadHalfX = 220, PadHalfY = 330, RingX = 850, RingY = 500, HatchX = -1040, BayBack = -600, BogieX = 635, BogieY = 575; constexpr float Cut = -400, Long = 600, Wide = 200;
+	inline void Fit(int32 t) { Tier = t; bBig = t > 0; Sx = Long * t; Sy = t > 1 ? 800 : t ? Wide : 0; HalfL = 1200 + Sx; HalfW = 800 + Sy; HouseX = 556 + Sx; DepotX = -117 + Sx; PadX = -1420 - Sx; PadHalfX = 220; PadHalfY = 330; RingX = 850 + Sx; RingY = 500 + Sy; HatchX = -1040 - Sx; BayBack = -600 - Sx; BogieX = 635 + Sx; BogieY = t ? 775 : 575; }
+	// Where a spot on the old deck ended up, once Fit() has set the new size. The third hull is not cut: the ends move out, the middle stays, and whatever stood on the old outer walk goes out with the rail.
+	inline FVector2D Moved(const FVector2D& Q, bool bEdge = false) { const double Side = Tier > 1 ? (bEdge ? 680 : 745) : (bEdge ? 480 : 545), Step = Tier > 1 ? 600 : Wide; return FVector2D(Q.X + (Tier > 1 ? (Q.X > 100 ? Long : Q.X < -1150 ? -Long : 0) : Q.X > Cut ? Long : -Long), Q.Y + (FMath::Abs(Q.Y) > Side ? FMath::Sign(Q.Y) * Step : 0)); }
+	constexpr double CrawlY = 1330, CrawlA = 1642.6964775, CrawlLoop = 4 * CrawlA + 2 * PI * 130; constexpr int32 CrawlLinks = 146;      // the long side tracks
 	constexpr float RimGun = 65, BayHalf = 290, BayZ = 92, StairY = 446, LinkR = 130, LinkHalf = 150, LinkLoop = 4 * LinkHalf + 2 * PI * LinkR; constexpr int32 Links = 28; constexpr float SmallZ[] = {72, 228}, SmallR = 45;
 	inline float RampRun = 260; inline float FootX() { return -1380 - Sx - RampRun; }       // the wide ramp is longer
 	inline bool InBay(const FVector& Q) { return Q.X > -HalfL && Q.X < BayBack && FMath::Abs(Q.Y) < BayHalf && Q.Z < 380; }
 	inline bool OnRamp(const FVector& Q) { return Q.X <= -HalfL && Q.X > -HalfL - RampRun && FMath::Abs(Q.Y) < BayHalf; }
-	inline bool OnPad(const FVector2D& Q, float Grow = 0) { return Q.X <= -HalfL + Grow && Q.X > PadX - PadHalfX - Grow && FMath::Abs(Q.Y) < PadHalfY + Grow && !(PadHalfY > 400 && Q.Y > 322 + Grow && Q.X > -2227); }      // the big one leaves a notch for the ladder
+	inline bool OnPad(const FVector2D& Q, float Grow = 0) { return Q.X <= -HalfL + Grow && Q.X > PadX - PadHalfX - Grow && FMath::Abs(Q.Y) < PadHalfY + Grow && !(PadHalfY > 400 && Q.Y > 322 + Grow && Q.X > -1627 - Sx); }      // the big one leaves a notch for the ladder
 	inline bool OnWalk(const FVector2D& Q) { return FMath::Abs(Q.X) > RingX + 45 || FMath::Abs(Q.Y) > RingY + 45; }     // the outer catwalk
 }
-constexpr FCityChassis kChassis[] = {{TEXT("Breakwater"), 1200, 800, 420, 150, 8, .03f}, {TEXT("Breakwater, Hull 02"), 1800, 1000, 420, 150, 7, .024f}};
+constexpr FCityChassis kChassis[] = {{TEXT("Breakwater"), 1200, 800, 420, 150, 8, .03f}, {TEXT("Breakwater, Hull 02"), 1800, 1000, 420, 150, 7, .024f}, {TEXT("Breakwater, Outriggers"), 2400, 1600, 420, 150, 6, .02f}};
 
 // Where the city is. Local: +X ahead, +Y to the right, Z from the ground.
 struct FCityFrame
@@ -71,7 +73,7 @@ public:
 	AWCCity();
 	void Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Caliber);
 	void Advance(float Dt);
-	const FCityChassis& Body() const { return kChassis[Ship::bBig]; }
+	const FCityChassis& Body() const { return kChassis[Ship::Tier]; }
 	static constexpr float ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 10000, FeedReach = 650;
 
 	// ---- driving
@@ -98,9 +100,9 @@ public:
 
 	// ---- stock
 	FCityLot Tray{InPlace, 0.}, Bins{InPlace, 0.}, Seen{InPlace, 0.}; bool Known[wc::kRounds] = {}; double Sorted = 0, Sold = 0, Overboard = 0; double InTray() const { double n = 0; for (double v : Tray) n += v; return n; }
-	bool bMouth = false; double TrayMax() const { return bMouth ? 4800 : 3000; } bool Mouthful(double Y, double Slack) const { return FMath::Abs(FMath::Abs(Y) - ShoeY) < ShoeHalf + Slack || (bMouth && FMath::Abs(Y) < ShoeHalf + Slack); } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
+	double CrawlT[2] = {}; bool bMouth = false; double TrayMax() const { return bMouth ? 4800 : 3000; } bool Mouthful(double Y, double Slack) const { return FMath::Abs(FMath::Abs(Y) - ShoeY) < ShoeHalf + Slack || (bMouth && FMath::Abs(Y) < ShoeHalf + Slack); } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
 	double Money = 150, Xp = 0, MoneyFlash = -10, XpFlash = -10; int32 Kills = 0; int32 Reserve = 400;
-	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; double Pays(wc::Round R) const { return Price(R) * (bBulk ? 1.15 : 1) * (Crane.Aboard(ECityThing::Kiosk) ? 1.1 : 1); } void Silos(float Dt); void BigPad(); double ForSale() const { double n = 0; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.bSell) n += T.N; return n; }
+	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; double Pays(wc::Round R) const { return Price(R) * (bBulk ? 1.15 : 1) * (1 + .1 * Perk(ECityThing::Kiosk)); } void Silos(float Dt); void BigPad(); double ForSale() const { double n = 0; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.bSell) n += T.N; return n; }
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
 
 	// ---- the line
@@ -127,7 +129,7 @@ public:
 	uint8 Found = 0;                         // salvaged parts brought home at least once
 	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; TFunction<void(int32)> OnCrush; static constexpr float Crushable = 300; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;
 	FVector LinkAt(int32 i) const { return LinkT.IsValidIndex(i) ? Frame().Out(LinkT[i].GetLocation()) : FVector::ZeroVector; }
-	void BeginWorks(); void AddDown(double X, double Y); void Splice(); int32 Pieces(const TCHAR* Name) const; void Works(float Dt); bool RoomToGrow() const; float WorksT = -1; TFunction<void()> OnSplice;      // the refit, and how far along it is
+	void BeginWorks(); void AddDown(double X, double Y); void Splice(); int32 Pieces(const TCHAR* Name) const; void Works(float Dt); bool RoomToGrow() const; float WorksT = -1; bool bWide = false; struct FPlot { FVector2D P; UStaticMeshComponent* Part = nullptr; }; TArray<FPlot> Plots; int32 PlotKey = -1; void ShowPlots(); bool Bolted(const FVector2D& P) const { for (auto& Q : Plots) if (FVector2D::Distance(Q.P, P) < 1) return true; return false; } float Perk(ECityThing K) const { float b = 0; for (auto& T : Things) if (T.Is(K)) b = FMath::Max(b, Bolted(T.P) ? 1.5f : 1.f); return b; } TFunction<void()> OnSplice;      // the refit, and how far along it is
 	TArray<FCityBlock> Fixed;                // parts of the ship itself that stand on deck: intakes. Local
 	const TArray<FCityBlock>& Walls() const { return Blocks; } FCityBlock HullBlock(const FCityFrame& F, float Grow = 0) const { return {F.P, FVector2D(Body().HalfL + Grow, Body().HalfW + Grow), F.Yaw, Body().DeckZ}; }
 	void Toss(wc::Round R, const FVector& LocalFrom, const FVector& LocalTo, float Sec, float Arc); FVector SkiffAt() const;

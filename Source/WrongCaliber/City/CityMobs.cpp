@@ -42,7 +42,7 @@ void AWCMobs::Map()
 	for (int32 y = 0; y < GY; ++y) for (int32 x = 0; x < GX; ++x)
 	{
 		const int32 c = y * GX + x; Far[c] = 65535; Shut[c] = Solid[c] || (Field->Raw(x * 2, y * 2) + Field->Raw(x * 2 + 1, y * 2) + Field->Raw(x * 2, y * 2 + 1) + Field->Raw(x * 2 + 1, y * 2 + 1)) / 4 > AWCField::Tall;
-		const FVector L = F.In(FVector(AWCField::X0 + (x + .5) * Cell, AWCField::Y0 + (y + .5) * Cell, 0)); if (FMath::Abs(L.X) < 1450 && FMath::Abs(L.Y) < 1050) { Shut[c] = 0; Far[c] = 0; Q.Add(c); }
+		const FVector L = F.In(FVector(AWCField::X0 + (x + .5) * Cell, AWCField::Y0 + (y + .5) * Cell, 0)); if (FMath::Abs(L.X) < 1450 && FMath::Abs(L.Y) < FMath::Max(1050.f, Ship::HalfW + 50)) { Shut[c] = 0; Far[c] = 0; Q.Add(c); }
 	}
 	for (int32 h = 0; h < Q.Num(); ++h)
 	{
@@ -60,7 +60,7 @@ void AWCMobs::DeckMap()
 	bDeckOld = false; DeckFar.Init(1e9f, DX * DY); DeckWall.Init(-1, DX * DY); TArray<uint8> Bad; Bad.Init(0, DX * DY); struct FN { float D; int32 C; bool operator<(const FN& O) const { return D < O.D; } }; TArray<FN> Q;
 	for (int32 c = 0; c < DX * DY; ++c)
 	{
-		const FCityBlock Me{FVector2D((c % DX + .5) * 50 - 1800, (c / DX + .5) * 50 - 1000), FVector2D(22, 22), 0}; if (FMath::Abs(Me.C.X) > Ship::HalfL || FMath::Abs(Me.C.Y) > Ship::HalfW) { Bad[c] = 1; continue; }
+		const FCityBlock Me{FVector2D((c % DX + .5) * 50 - 2400, (c / DX + .5) * 50 - 1600), FVector2D(22, 22), 0}; if (FMath::Abs(Me.C.X) > Ship::HalfL || FMath::Abs(Me.C.Y) > Ship::HalfW) { Bad[c] = 1; continue; }
 		for (int32 i = 0; i < City->Things.Num(); ++i) { const FCityThing& T = City->Things[i]; if (T.Is(ECityThing::Pad)) continue; const bool b = CityOverlap(Me, City->Foot(T, 4)); if (T.Is(ECityThing::House)) { if (!b && CityOverlap(Me, City->Foot(T, 55))) { DeckFar[c] = 0; Q.HeapPush({0, c}); } if (b) Bad[c] = 1; } else if (b) { if (T.Is(ECityThing::Panel)) DeckWall[c] = int16(i); else Bad[c] = 1; } }
 		if (const int32 i = FCityLine::At(Me.C); City->Line.Is(i) && City->Line.C[i].bPicker) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 		for (auto& X : City->Fixed) if (CityOverlap(Me, X)) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
@@ -183,12 +183,12 @@ void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)
 	{
 		const FVector2D P(m.L), Pl(F.In(PlayerAt)); const double Dp = FVector2D::Distance(P, Pl); FVector2D D = FVector2D::ZeroVector;
 		if (PlayerWhere == 2 && Dp < 85) { m.S = HitPlayer; m.Next = float(Now) + .4f; return; }
-		const int32 x = FMath::Clamp(int32((P.X + 1800) / 50), 0, DX - 1), y = FMath::Clamp(int32((P.Y + 1000) / 50), 0, DY - 1), c = y * DX + x;
+		const int32 x = FMath::Clamp(int32((P.X + 2400) / 50), 0, DX - 1), y = FMath::Clamp(int32((P.Y + 1600) / 50), 0, DY - 1), c = y * DX + x;
 		if (PlayerWhere == 2 && Dp < 700) { const FVector2D Mid = P + (Pl - P).GetSafeNormal() * 60; bool bOk = true; for (auto& T : City->Things) if (!T.Is(ECityThing::Pad) && CityOverlap({Mid, FVector2D(26, 26), 0}, City->Foot(T))) bOk = false; for (auto& X : City->Fixed) if (CityOverlap({Mid, FVector2D(24, 24), 0}, X)) bOk = false; if (bOk) D = (Pl - P).GetSafeNormal(); }
 		if (D.IsZero())
 		{
 			if (DeckFar[c] <= 0) { m.S = HitHouse; m.Next = float(Now) + .6f; return; } float Bd = DeckFar[c]; int32 B = -1; for (int32 b = -1; b < 2; ++b) for (int32 a = -1; a < 2; ++a) { const int32 X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= DX || Y >= DY) continue; const int32 n = Y * DX + X; if (DeckFar[n] < Bd) { Bd = DeckFar[n]; B = n; } }
-			if (B < 0) D = -P.GetSafeNormal(); else { if (DeckWall[B] >= 0 && City->Things.IsValidIndex(DeckWall[B])) { m.S = HitWall; m.Prey = DeckWall[B]; m.Next = float(Now) + .6f; return; } D = (FVector2D((B % DX + .5) * 50 - 1800, (B / DX + .5) * 50 - 1000) - P).GetSafeNormal(); }
+			if (B < 0) D = -P.GetSafeNormal(); else { if (DeckWall[B] >= 0 && City->Things.IsValidIndex(DeckWall[B])) { m.S = HitWall; m.Prey = DeckWall[B]; m.Next = float(Now) + .6f; return; } D = (FVector2D((B % DX + .5) * 50 - 2400, (B / DX + .5) * 50 - 1600) - P).GetSafeNormal(); }
 		}
 		m.L += FVector(D * m.Speed * .9f * Dt, 0); m.L.X = FMath::Clamp(m.L.X, 10. - Ship::HalfL, Ship::HalfL - 10.); m.L.Y = FMath::Clamp(m.L.Y, 15. - Ship::HalfW, Ship::HalfW - 15.); m.L.Z = FMath::FInterpTo(float(m.L.Z), DZ + City->Line.Top(FVector2D(m.L)), Dt, 11); Turn(D); return;
 	}

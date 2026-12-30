@@ -147,7 +147,7 @@ void AWCCityPlayer::Use(float Dt)
 		const FCityFrame& F = C->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector());
 		for (float t = 10; t < 420; t += 12) if (const FVector Q = E + D * t; FMath::Abs(Q.X - Ship::PadX - 40) < 75 && FMath::Abs(Q.Y) < 100 && Q.Z < C->Body().DeckZ + 125) { Say(TEXT("[E] Open the delivery")); if (bE) C->Orders.OpenBox(); return; }
 	}
-	if (C->Crane.bOn && LookAt < 0) for (float s : {-1.f, 1.f}) if (FVector2D::Distance(Me, FVector2D(-350, s * 825)) < 95) { Say(TEXT("[E] Take the crane")); if (bE && BoxN == 0) TakeCrane(true); return; }
+	if (C->Crane.bOn && LookAt < 0) for (float s : {-1.f, 1.f}) if (FVector2D::Distance(Me, FVector2D(-350, s * FCityCrane::PostY)) < 125 && C->WorksT < 0) { Say(TEXT("[E] Take the crane")); if (bE && BoxN == 0) TakeCrane(true); return; }
 	if (LookAt < 0) for (int32 k = 0; k < C->Ladders.Num(); ++k) if (FVector2D::Distance(Me, FVector2D(C->Ladders[k].Top(0))) < 85) { Say(TEXT("[E] Climb down")); if (bE) Grab(k); return; }
 	if (FVector2D::Distance(Me, FVector2D(GHatchAt())) < 130 && LookAt < 0) { Say(bDocked ? TEXT("[E] Down to the garage. Take the cart out.") : TEXT("The cart is still out there.     Hold [R] to winch it home")); if (bE && bDocked) Board(); return; }
 	if (const int32 q = AimedCell(300); q >= 0 && C->Line.C[q].bPicker && (LookAt < 0 || FVector2D::Distance(FCityLine::Mid(q), Me) < FVector2D::Distance(C->Things[LookAt].P, Me)))
@@ -205,9 +205,9 @@ void AWCCityPlayer::Use(float Dt)
 	case ECityThing::Skip: { double W = 0; const double n = C->Surplus(&W); Say(FString::Printf(TEXT("What lands here is counted and sold. %s spare, about $%.0f     [C] Courier"), *FText::AsNumber(int64(n)).ToString(), W)); break; }
 	case ECityThing::Bench: if (C->Marks > 0) { Say(TEXT("[E] Read the marked round     [T] Requisitions")); if (bE) C->ReadMark(); if (Pressed(EKeys::T)) SetShop(true); break; } Say(TEXT("[E] Requisitions and spare parts")); if (bE) SetShop(true); break;
 	case ECityThing::Pad: { double W = 0; const double n = C->Surplus(&W); if (C->Orders.Flight == FCityOrders::Landed && C->Skiff != ECitySkiff::Loading) { Say(TEXT("[E] Open the delivery")); if (bE) C->Orders.OpenBox(); break; } if (C->Skiff != ECitySkiff::Away) Say(TEXT("Courier skiff. Mind the fans.")); else if (n < 200) Say(TEXT("Nothing spare to sell. It buys anything over 400 of a caliber.")); else { Say(FString::Printf(TEXT("[E] Call the courier     %s spare rounds, about $%.0f"), *FText::AsNumber(int64(n)).ToString(), W)); if (bE) C->CallSkiff(); } break; }
-	case ECityThing::Kiosk: Say(FString::Printf(TEXT("Newsagent's. The courier reads the magazines, so everything sells for 10%% more"))); break;
-	case ECityThing::Gunsmith: { int32 n = 0; for (auto& G : C->Things) n += G.Is(ECityThing::Gun) && FVector2D::Distance(G.P, T.P) < AWCCity::SmithR; Say(FString::Printf(TEXT("Gunsmith's. Turrets within nine metres fire a quarter faster. That is %d of them."), n)); break; }
-	case ECityThing::Signal: Say(FString::Printf(TEXT("Signal cabin. Every turret sees a fifth further"))); break;
+	case ECityThing::Kiosk: Say(FString::Printf(TEXT("Newsagent's. The courier reads the magazines, so everything sells for %d%% more%s"), C->Bolted(T.P) ? 15 : 10, C->Bolted(T.P) ? TEXT(". Bolted to its plot") : TEXT(""))); break;
+	case ECityThing::Gunsmith: { int32 n = 0; for (auto& G : C->Things) n += G.Is(ECityThing::Gun) && FVector2D::Distance(G.P, T.P) < AWCCity::SmithR; Say(FString::Printf(TEXT("Gunsmith's. Turrets within nine metres fire %s faster. That is %d of them."), C->Bolted(T.P) ? TEXT("over a third") : TEXT("a quarter"), n)); break; }
+	case ECityThing::Signal: Say(FString::Printf(TEXT("Signal cabin. Every turret sees %s further"), C->Bolted(T.P) ? TEXT("almost a third") : TEXT("a fifth"))); break;
 	case ECityThing::Wreck: case ECityThing::Bus:
 	{
 		const bool bBus = T.Is(ECityThing::Bus); if (bHold) Break += Dt; else Break = 0; const float Need = bBus ? 5 : 2.5f; Say(Break > 0 ? FString::Printf(TEXT("Breaking it up  %d%%"), int32(Break / Need * 100)) : bBus ? FString(TEXT("[Hold E] Break up the bus: three crates of parts, three armour panels, $280")) : FString(TEXT("[Hold E] Break it up: a crate of parts, an armour panel, $90")));

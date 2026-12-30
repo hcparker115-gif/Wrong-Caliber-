@@ -110,9 +110,9 @@ void FCityLine::SetEdge(int32 Kind)
 void FCityLine::Splice()
 {
 	// The deck has just been cut and pulled apart. Everything keeps its place on its own half; whatever used to run across the gap gets new belt, on the house.
-	static TArray<FLineCell> Was; Was.Reset(); Was.Append(C, Cells); for (auto& Q : C) Q = FLineCell();
+	static TArray<FLineCell> Was; Was.Reset(); Was.Append(C); for (auto& Q : C) Q = FLineCell();
 	auto Push = [&](int32 i, int32 d) { const FLineCell& Q = Was[i]; return Q.K != FLineCell::None && (Q.Out == d || (Q.bPicker && ((Q.Out + (Q.Side > 0 ? 1 : 3)) & 3) == d)); };
-	auto To = [&](int32 i) { return Ship::Moved(Mid(i), Was[i].K == FLineCell::Edge ? 480 : 545); };      // the edge lane goes out with the rail
+	auto To = [&](int32 i) { return Ship::Moved(Mid(i), Was[i].K == FLineCell::Edge); };      // the edge lane goes out with the rail
 	for (int32 i = 0; i < Cells; ++i) if (Was[i].K != FLineCell::None) if (const int32 j = At(To(i)); j >= 0) C[j] = Was[i];
 	// Things have not been moved yet when this runs, so a hopper or the dock across the cut still counts as a neighbour.
 	for (int32 i = 0; i < Cells; ++i) for (int32 d = 0; d < 4; ++d)
@@ -122,6 +122,18 @@ void FCityLine::Splice()
 		for (int32 k = 0; k < Gaps; ++k) { A += Dir(d) * 100; const int32 c = At(A); if (c < 0 || C[c].K != FLineCell::None) break; C[c].K = bEdge ? FLineCell::Edge : FLineCell::Belt; C[c].In = C[c].Out = int8(d); }
 	}
 	Join();
+}
+
+bool FCityLine::Skirt(int32 i)
+{
+	// Something now stands where a straight belt crosses. Lead it past, one metre to the side, if there is room.
+	if (!Is(i) || C[i].K != FLineCell::Belt || C[i].Turns() || C[i].bPicker) return false; const int32 d = C[i].Out, a = Next(i, d + 2 & 3), b = Next(i, d); if (!Is(a) || !Is(b) || C[a].K != FLineCell::Belt || C[b].K != FLineCell::Belt || C[a].bPicker || C[b].bPicker || C[a].Out != d || C[b].In != d) return false;
+	for (int32 q : {d + 1 & 3, d + 3 & 3})
+	{
+		const int32 s0 = Next(a, q), s1 = Next(i, q), s2 = Next(b, q); if (s0 < 0 || s1 < 0 || s2 < 0 || C[a].In == (q + 2 & 3) || C[b].Out == q) continue; if (!Can({s0, s1, s2})) continue;
+		C[i] = FLineCell(); C[a].Out = int8(q); C[b].In = int8(q + 2 & 3); for (int32 s : {s0, s1, s2}) { C[s] = FLineCell(); C[s].K = FLineCell::Belt; C[s].In = C[s].Out = int8(d); } C[s0].In = int8(q); C[s2].Out = int8(q + 2 & 3); for (int32 s : {a, b}) { C[s].Lots.Reset(); C[s].Inner.Reset(); } ++Version; return true;
+	}
+	return false;
 }
 
 // ---------------------------------------------------------------- moving
