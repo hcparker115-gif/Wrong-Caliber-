@@ -46,10 +46,14 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 // The big guns stand on plots, eat from belts, and only bother with what is far away.
 inline bool CityBig(ECityThing K) { return K == ECityThing::Quad || K == ECityThing::Twin; }
+// These stand on plots too, but only make things.
+inline bool CityPlotted(ECityThing K) { return CityBig(K) || K == ECityThing::Press || K == ECityThing::Assembly; }
+struct FCityBarrel { const TCHAR* Name; const TCHAR* Tag; float Range, Damage, Rate; double Cost; }; extern const FCityBarrel kCityBarrels[3];
+struct FCityBuilt { wc::Round R = wc::Round::R556; int32 Barrel = 0; ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None; FString Name() const; };      // a gun put together in the shop
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
 extern const FCityThingDef kCityThings[int(ECityThing::Count)];
 
@@ -61,6 +65,8 @@ struct FCityThing
 	ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; UPROPERTY() FWCGunRig Rig; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Heap; int32 HeapN = 0;
 	bool bFoe = false; float FoeIn = 0; int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1, Shot = 0;
+	// the press hall and the assembly shop. Barrel belongs to any turret
+	double Ore = 0, Out = 0, Rest = 0; wc::Round OutR = wc::Round::Count; float Turn = 0, Pace = 0, Work = -1; int32 Barrel = 0; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Moves;
 	bool Is(ECityThing K) const { return Kind == K; }
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
@@ -125,6 +131,8 @@ public:
 	int32 HeavyThing() const { if (Things.IsValidIndex(Manned) && Things[Manned].Is(ECityThing::Heavy)) return Manned; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Heavy)) return i; return -1; }
 	FVector2D BinAt(int32 k) const { return FVector2D(Ship::DepotX - 195, -180 + 90 * k); } static wc::Round BinRound(int32 k); static wc::Round PickRound(int32 k) { return k > 4 ? wc::Round::R40mm : BinRound(k); }
 	bool ClearShot(const FVector& From, const FVector& To, int32 Skip, int32 SkipWall = -1) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
+	// ---- the manufactory. CityWorks.cpp
+	TArray<FCityBuilt> Rack; double Pressed = 0; bool Paired(const FVector2D& P) const; bool StandsOn(const FCityThing& T, const FVector2D& Plot) const; FVector2D SnapPlot(ECityThing K, const FVector2D& P) const; static bool PressPort(const FCityThing& T, const FVector2D& P); wc::Round Pressing(const FCityThing& T) const; bool Press(FCityThing& T, wc::Round R, double N); static FCityBuilt Built(const FCityThing& T); double BuildCost(const FCityThing& T) const; void Choose(FCityThing& T, int32 What); bool StartBuild(FCityThing& T, FString* Why = nullptr); bool TakeBuilt(FCityThing& T); void Dress(int32 i, const FCityBuilt& B); void PartsOfWorks(FCityThing& T, USceneComponent* N, bool bGhost); void Shopfloor(float Dt);
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
 
 	// ---- upgrades

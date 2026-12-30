@@ -137,3 +137,11 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - The Boulevard checkpoint (R2_Gate_Piers, _Leaf_L, _Leaf_R) opens for a ship with a tower and closes behind it.
 - Walking moves in 18 cm steps, so a slow frame cannot carry anyone through a rail.
 - Tests: `-wctower` with `-wcfrom=14`. Skip-ahead start: `-wcfrom=14`, tower order loaded.
+
+## M14: Some assembly required (phase 14)
+
+- Order `Works` SOME ASSEMBLY REQUIRED, after A ROOM WITH A VIEW: 8,000 7.62, 4,000 .50, 3 parts. Code in CityWorks.cpp, art WK_* (Docs/WORKS14-KIT.md). More of either building from requisitions afterwards ($6,000, $4,500).
+- Press hall: stands lengthways across two neighbouring plots. End a belt one square short of the IN mouth. It takes any caliber and junk, keeps three quarters of the value, and presses it into one caliber. Left alone it makes whatever is shortest, counting what the open order still wants; [E] fixes one caliber, [T] lets it decide again. Rounds that are already right go straight through. Out by belt, or into the bins when there is no belt.
+- Assembly shop: one plot. [1] caliber, [2] barrel, [3] trigger, [4] muzzle, [E] build: one crate of parts and cash, 14 s. Triggers and muzzles have to have been brought home once. Take the gun, then place it with [B] like any other. Short barrel: a quarter less reach, 40% faster. Long barrel: a third more reach, 30% harder, a fifth slower. A gun with a special barrel packs away in one piece. This is the only source of the small 40 mm turret.
+- The third belt lane from the plan is not in.
+- Tests: `-wcworks` with `-wcfrom=15`. Skip-ahead start: `-wcfrom=15`, tower standing, order loaded.

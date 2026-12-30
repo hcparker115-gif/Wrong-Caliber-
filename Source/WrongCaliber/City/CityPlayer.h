@@ -8,7 +8,7 @@
 class UCameraComponent; class AWCCityMode; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UInstancedStaticMeshComponent;
 
 enum class ECityWhere : uint8 { Ground, Aboard, Cart, Gun, Helm, Crane };
-struct FCityPick { ECityThing Kind = ECityThing::Count; wc::Round R = wc::Round::Count; int32 N = 0; };
+struct FCityPick { ECityThing Kind = ECityThing::Count; wc::Round R = wc::Round::Count; int32 N = 0; int32 Built = -1; };      // Built: which one of the guns on the shelf
 
 UCLASS()
 class AWCCityPlayer : public APawn

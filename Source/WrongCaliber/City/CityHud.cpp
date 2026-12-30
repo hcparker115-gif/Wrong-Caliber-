@@ -382,7 +382,7 @@ struct FDials
 			Box(X+37,Y+13,18,4,Active ? Black : Tint);
 			Print(Part.Kind == ECityThing::Belt || Part.Kind == ECityThing::Edge ? FString::Printf(TEXT("%d m"),Part.N) : FString::Printf(TEXT("x %d"),Part.N),
 				X+W-11,Y+15,13,Active ? Black : Mint,W-71,1);
-			Print(Part.R == Round::Count ? FString(kCityThings[int32(Part.Kind)].Name) : Cache.Names[int32(Part.R)],
+			Print(Part.R == Round::Count ? FString(kCityThings[int32(Part.Kind)].Name) : Part.Built >= 0 && City.Rack.IsValidIndex(Part.Built) ? City.Rack[Part.Built].Name()+TEXT(", built") : Cache.Names[int32(Part.R)],
 				X+9,Y+39,13,Active ? Black : Cream,W-18);
 		}
 		const TCHAR* Keys = Chosen == ECityThing::Belt || Chosen == ECityThing::Edge ?

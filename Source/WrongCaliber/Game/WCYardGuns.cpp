@@ -31,6 +31,11 @@ void FWCGunRig::BuildTurret(AActor* Owner, USceneComponent* Parent, const FTrans
 	if (Tier >= 2 && WCA::Mesh(TEXT("Auto_Kit3"))) Mesh(Owner, TEXT("Auto_Kit3"), Pitch, FVector::ZeroVector);
 }
 
+void FWCGunRig::Fit(AActor* Owner, int32 K)
+{
+	if (K < 1 || !WCA::Mesh(TEXT("WK_Barrel_Long"))) return; const float S = K == 2 ? .27f : .2f; Mesh(Owner, K == 2 ? TEXT("WK_Barrel_Long") : TEXT("WK_Barrel_Short"), Barrel, FVector(MuzzleX - (K == 2 ? 12 : 16), 0, 0), S); MuzzleX += K == 2 ? 50 : 15;
+}
+
 void FWCGunRig::BuildStation(AActor* Owner, USceneComponent* Parent, bool bTwin)
 {
 	Destroy(); Nodes(Owner, Parent, FTransform(FVector(0, 0, 200)), 144); Pitch->SetRelativeLocation(FVector(18, 0, 144)); const FString N = bTwin ? TEXT("GS_40") : TEXT("GS_50"); if (!WCA::Mesh(N + TEXT("_Gun"))) { Parts.Add(WCA::AddBox(Owner, Pitch, FVector(60, 0, 0), FRotator::ZeroRotator, FVector(300, 90, 60), TEXT("M_Metal"), true, false)); MuzzleX = 210; return; }

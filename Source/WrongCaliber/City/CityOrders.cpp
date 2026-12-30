@@ -29,6 +29,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("FOUR OF A KIND"), TEXT("Four-barrel .50 station, for a plot"), TEXT("Reaches a hundred metres. Feed it by belt, and never stop."), {{Round::R762, 5000}, {Round::R50, 1500}, {Round::Count, 1, true}}, ECityOrder::WideB},
 		{TEXT("LARGE CHANGE"), TEXT("Twin 40 mm station, for a plot"), TEXT("For crowds, and for things with wheels. It needs a picker of its own."), {{Round::R50, 3000}, {Round::R40mm, 800}, {Round::Count, 2, true}}, ECityOrder::Quad},
 		{TEXT("A ROOM WITH A VIEW"), TEXT("Bridge tower, survey mast, eight beacons"), TEXT("Twice the road, planned from three floors up. The lookout tells you what is coming."), {{Round::R762, 6000}, {Round::R50, 3000}, {Round::Count, 2, true}}, ECityOrder::Twin},
+		{TEXT("SOME ASSEMBLY REQUIRED"), TEXT("Press hall and assembly shop, for plots"), TEXT("One presses what you lack out of what you have. The other builds guns to taste."), {{Round::R762, 8000}, {Round::R50, 4000}, {Round::Count, 3, true}}, ECityOrder::View},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();

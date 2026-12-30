@@ -22,6 +22,7 @@ struct FWCGunRig
 	void BuildTurret(AActor* Owner, USceneComponent* Parent, const FTransform& At, wc::Kind K, int32 Tier);
 	void BuildEmplacement(AActor* Owner, USceneComponent* Parent, const FTransform& At, int32 Stage);
 	void BuildStation(AActor* Owner, USceneComponent* Parent, bool bTwin);      // the big ones that bolt to a plot
+	void Fit(AActor* Owner, int32 BarrelKind);      // 1 short, 2 long: a different barrel on a small turret
 	void Destroy();
 	void Aim(float YawDeg, float PitchDeg);
 	void Kick();
