@@ -1,0 +1,32 @@
+// The salvage crane. It jacks itself up on its own legs, runs along the ship, slides a boom out over either side and lifts what is standing there: wrecks, and whole small buildings.
+#pragma once
+#include "CoreMinimal.h"
+#include "City/CityField.h"
+class AWCCity; class USceneComponent; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UMaterialInstanceDynamic;
+enum class ECityThing : uint8;
+
+// Something heavy that can be picked up. It keeps its place in this list wherever it goes.
+struct FCityFind
+{
+	enum EState : uint8 { Street, Hooked, Aboard, Falling, Gone }; ECityThing Kind; FVector P = FVector::ZeroVector; float Yaw = 0; int32 Block = -1; EState S = Street;
+	USceneComponent* Part = nullptr; USceneComponent* Lens = nullptr; float Up = 0;        // Up: how far the mesh pivot sits above its feet
+};
+
+struct FCityCrane
+{
+	static constexpr float Rail = 700, X0 = -1300, X1 = 100, Reach = 1800, Rise = 400, Run = 877, Seat = 209, Sling = 100, PostY = 757;
+	static bool Liftable(ECityThing K); static float PostX(int32 i) { return -1350 + 500 * i; }
+	TArray<FCityFind> Finds;
+	bool bOn = false, bManned = false; FVector Push = FVector::ZeroVector; float Twist = 0;                 // what the driver wants, in ship directions
+	float Up = 0, X = -600, Y = 0, Drop = 0, LoadYaw = 0; FVector V = FVector::ZeroVector; FVector2D Swing = FVector2D::ZeroVector, SwingV = FVector2D::ZeroVector; int32 Load = -1, Near = -1, Squashed = 0, Lifted = 0; FString Why;
+
+	void Setup(AWCCity* InCity) { City = InCity; } void Build(); void Advance(float Dt); bool Act();                    // hook on, set down or let go
+	bool Out() const { return bOn && (bManned || FMath::Abs(Y) > 560); }                                       // the ship waits for it
+	FVector Tip() const { return FVector(X + Swing.X, Y + Swing.Y, Run + 25 + Rise * Ease() - Drop - Seat); }      // the bottom of the hook, on the ship
+	float Floor(const FCityBlock& B) const; FString Stuck; float StuckT = 0;      // what the load is up against
+	FCityBlock Under() const; float Bottom() const; bool OverDeck() const; bool CanSet(FVector2D* At = nullptr, float* Yaw = nullptr); int32 Aboard(ECityThing K) const; void Scrap(int32 Thing); void Crushed(int32 Block); void Relocate(int32 i, const FVector2D& P, float Yaw);
+private:
+	float Slack = 0; float Ease() const { return FMath::SmoothStep(0.f, 1.f, Up); } bool Blocked(const FCityBlock& B, float Zb) const; bool CanFold(float At) const; void Hook(int32 i); void Fall(float Dt); void Gates(float Dt); void Draw(float Dt); void Stand(int32 i, const FVector& P, float Yaw); void Wall(int32 i); FVector Half(int32 i) const;
+	AWCCity* City = nullptr; float HitIn = 0, FallV = 0, FallFrom = 0, Clank = 0, FoldIn = 0, FoldX = 0; FVector Blend = FVector::ZeroVector; float BlendYaw = 0; int32 Dropping = -1; float Gate[2] = {}; int32 GateI[2] = {-1, -1}; bool bThud = false;
+	USceneComponent* Lift = nullptr; USceneComponent* Bridge = nullptr; USceneComponent* Boom = nullptr; USceneComponent* Head = nullptr; USceneComponent* HookPart = nullptr; UInstancedStaticMeshComponent* Rails = nullptr; UStaticMeshComponent* Rope[2] = {}; UStaticMeshComponent* Chain[4] = {}; UStaticMeshComponent* Mark[4] = {}; UMaterialInstanceDynamic* MarkMat = nullptr;
+};

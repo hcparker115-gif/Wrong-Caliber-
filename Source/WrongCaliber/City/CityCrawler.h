@@ -5,6 +5,7 @@
 #include "City/CityField.h"
 #include "City/CityLine.h"
 #include "City/CityOrders.h"
+#include "City/CityCrane.h"
 #include "Game/WCAssets.h"
 #include "Game/WCYard.h"
 #include "CityCrawler.generated.h"
@@ -42,7 +43,7 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Wreck, Bus, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
 extern const FCityThingDef kCityThings[int(ECityThing::Count)];
@@ -54,12 +55,12 @@ struct FCityThing
 	ECityThing Kind = ECityThing::Panel; FVector2D P = FVector2D::ZeroVector; float Yaw = 0; wc::Round R = wc::Round::Count; double N = 0; float HP = 0;
 	ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; UPROPERTY() FWCGunRig Rig; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Heap; int32 HeapN = 0;
-	int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0;
+	int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1;
 	bool Is(ECityThing K) const { return Kind == K; }
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
 
-enum class ECityHold : uint8 { None, NoOrder, Waiting, LastBite, Corner, NoFuel, Lockdown, Reverse };
+enum class ECityHold : uint8 { None, NoOrder, Waiting, LastBite, Corner, NoFuel, Lockdown, Reverse, Crane };
 enum class ECitySkiff : uint8 { Away, Coming, Loading, Leaving };
 
 UCLASS()
@@ -99,11 +100,14 @@ public:
 	FCityLot Tray{InPlace, 0.}, Bins{InPlace, 0.}, Seen{InPlace, 0.}; bool Known[wc::kRounds] = {}; double Sorted = 0, Sold = 0, Overboard = 0; double InTray() const { double n = 0; for (double v : Tray) n += v; return n; }
 	bool bMouth = false; double TrayMax() const { return bMouth ? 4800 : 3000; } bool Mouthful(double Y, double Slack) const { return FMath::Abs(FMath::Abs(Y) - ShoeY) < ShoeHalf + Slack || (bMouth && FMath::Abs(Y) < ShoeHalf + Slack); } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
 	double Money = 150, Xp = 0, MoneyFlash = -10, XpFlash = -10; int32 Kills = 0; int32 Reserve = 400;
-	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; double Pays(wc::Round R) const { return Price(R) * (bBulk ? 1.15 : 1); } void Silos(float Dt); void BigPad(); double ForSale() const { double n = 0; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.bSell) n += T.N; return n; }
+	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; double Pays(wc::Round R) const { return Price(R) * (bBulk ? 1.15 : 1) * (Crane.Aboard(ECityThing::Kiosk) ? 1.1 : 1); } void Silos(float Dt); void BigPad(); double ForSale() const { double n = 0; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.bSell) n += T.N; return n; }
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
 
 	// ---- the line
 	FCityLine Line; void Stock(int32 r, double n); bool Tip(const FVector2D& At, wc::Round R, float N); bool Wrong(const FVector2D& At, wc::Round R) const; int32 EdgeRoom(wc::Round R) const; float PickerRest() const { return .5f / (1 + Level[6]); }
+
+	// ---- the crane, and what it needs from the ship
+	FCityCrane Crane; void Drop(int32 i); void Forget(); void Pit(const FVector2D& P, float Yaw); void SetWall(int32 i, const FCityBlock& B); float Ground(const FVector2D& P) const; AWCMobs* Mob() const { return Mobs; } void FxPlay(const TCHAR* N, const FVector& At, float V); void FxDust(const FVector& At, float S); static constexpr float SmithR = 900;
 
 	// ---- the deck
 	UPROPERTY() TArray<FCityThing> Things; int32 Spare[int(ECityThing::Count)] = {}, SpareGun[wc::kRounds] = {}; int32 Triggers[int(ECityTrigger::Count)] = {}, Oddities[int(ECityOddity::Count)] = {};

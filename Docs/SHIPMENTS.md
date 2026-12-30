@@ -96,3 +96,11 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - The big pad brings bulk rates, 15% more for everything sold.
 - Fixed: the courier's loading ignored what the order on the board still needed.
 - Checks: -wcsilo (7), -wcfrom=9 -wcskip (6).
+
+## Finders, keepers (milestone 10)
+- Order FINDERS, KEEPERS, after SAVINGS ACCOUNT: 4,000 5.56, 3,000 9mm, 3,000 7.62. Code in CityCrane; art BW2_Crane_* (bw_kit_i, bw_kit_k) and FK_* (Docs/FINDERS-KIT.md).
+- Controls are on the second leg from the stern, both sides. [WASD] travel relative to the view, [Space] up, [Left mouse] or [C] down, [Q R] turn the load, [E] hook on, set down or let go, [X] leave. The ship waits while the crane is manned or out.
+- It jacks up 4 m on its legs, clears a silo, and slides a boom 8 m over either side. A metre of rail folds away to let the ropes past, only with the hook all the way up. Joints sit so a gap opens halfway between two legs, which is where a wide load fits. Long loads have to be turned end on.
+- Unmanned it reels in, comes inboard and folds down, unless a silo stands where it would have to lie. Then it stays up.
+- Dropped or swung loads kill. Three small buildings: newsagent's (everything sells for 10% more), gunsmith's (turrets within 9 m fire 25% faster), signal cabin (turrets see 20% further). Wrecks break up on deck for parts, armour panels and money. They can be lifted again and moved; build mode leaves them alone.
+- Checks: -wccrane, -wcfrom=10 -wcskip. Skip-ahead start: -wcfrom=10, with two shops and a car beside the ship.

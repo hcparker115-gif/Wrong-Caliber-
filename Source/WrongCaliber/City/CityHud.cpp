@@ -260,7 +260,8 @@ struct FDials
 		const Dye Fuel = City.Fuel < 3500 ? Red : Amber;
 		Print(FString::Printf(TEXT("Fuel  %.0f m"),City.Fuel/100),X+12,Y+74,12,City.Fuel < 3500 ? Red : Cream,107);
 		static const TCHAR* const States[] = { TEXT("Rolling"), TEXT("No route"), TEXT("Holding"), TEXT("Waiting for you"),
-			TEXT("Blocked"), TEXT("Out of fuel"), TEXT("Locked down"), TEXT("Reversing") };
+			TEXT("Blocked"), TEXT("Out of fuel"), TEXT("Locked down"), TEXT("Reversing"), TEXT("Crane is out") };
+		static_assert(UE_ARRAY_COUNT(States) == int32(ECityHold::Crane)+1);
 		const bool Moving = City.Hold == ECityHold::None;
 		Print(Moving ? FString::Printf(TEXT("%.1f m/s"),City.Drive.V/100) : FString(States[int32(City.Hold)]),
 			X+262,Y+74,12,Moving ? Cream : Amber,131,1);
@@ -380,7 +381,7 @@ struct FDials
 	}
 	void Station()
 	{
-		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun;
+		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun, Hook = Pawn.Where == ECityWhere::Crane;
 		const float X = Width-Margin-218, Y = Height-Margin-70;
 		Sheet(X,Y,218,70);
 		if (Cart || Helm)
@@ -399,6 +400,14 @@ struct FDials
 			else
 				Print(Beacons ? FString::Printf(TEXT("%d beacon%s"),Beacons,Beacons == 1 ? TEXT("") : TEXT("s")) : FString(TEXT("No beacons")),
 					X+206,Y+50,11,Beacons ? Cream : Soft,80,1);
+		}
+		else if (Hook)
+		{
+			const FCityCrane& Q = City.Crane; const float Clear = FMath::Max(0.f,Q.Bottom()-Q.Floor(Q.Under()))/100;
+			Print(Q.Load >= 0 ? kCityThings[int32(Q.Finds[Q.Load].Kind)].Name : TEXT("Salvage crane"),X+12,Y+15,13,Cream,194);
+			Box(X+12,Y+28,194,1.5f,Rule);
+			Print(FString::Printf(TEXT("%.1f"),Clear),X+12,Y+48,20,Cream,52);
+			Print(TEXT("m clear below"),X+66,Y+50,11,Soft,140);
 		}
 		else
 		{
@@ -438,6 +447,8 @@ struct FDials
 		}
 		const float Room = X-Margin-12;
 		if (Helm) Strip(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"),
+			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (Hook) Strip(TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [Q R] Turn the load     [Scroll] Zoom     [E] Hook on, let go     [X] Leave"),
 			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 		else if (Pawn.Where == ECityWhere::Aboard)
 			Strip(FString::Printf(TEXT("[Q] Route     [F] %s     [V] Reverse     [B] Build     [Tab] Requisitions"),City.bGo ? TEXT("Hold") : TEXT("Roll out")),
@@ -484,8 +495,8 @@ struct FDials
 	{
 		Strip(Mode.Goal,Mid,100,Width-644,Cream,Amber);
 		const bool Warning = Pawn.PromptColor.G < .7f;
-		Strip(Pawn.Prompt,Mid,Horizon+62,1100,Warning ? Red : Cream,Warning ? Red : Mint,14);
-		if (Mode.ToastAge < 3.4f) Strip(Mode.ToastText,Mid,Horizon+100,1060,Amber,Amber);
+		Strip(Pawn.Prompt,Mid,Pawn.Where == ECityWhere::Crane ? Height-Margin-62 : Horizon+62,1100,Warning ? Red : Cream,Warning ? Red : Mint,14);
+		if (Mode.ToastAge < 3.4f) Strip(Mode.ToastText,Mid,Pawn.Where == ECityWhere::Crane ? Height-Margin-100 : Horizon+100,1060,Amber,Amber);
 		if (City.Hold == ECityHold::LastBite) Strip(TEXT("[F] BREAK THROUGH"),Mid,Horizon+138,400,Amber,Red,15);
 		if (Mode.BannerAge < 3.2f && !Mode.Banner.IsEmpty())
 		{

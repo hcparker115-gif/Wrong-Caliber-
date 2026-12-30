@@ -32,6 +32,7 @@ public:
 	void Forget() { bDeckOld = true; for (auto& m : M) if (m.S == HitWall) { m.S = m.L.Z < 415 ? Climb : Deck; m.Prey = -1; } }        // the deck was rearranged
 
 	bool Spawn(const FVector2D& P, bool bRise, bool bSleep = false); bool SpawnFar(const FVector& Eye, const FVector& Look); void Clear();
+	void Rewall(const FVector2D& P);                              // a building came or went
 	bool Reach(const FVector2D& P) const { const int32 c = CellAt(P); return c >= 0 && Far[c] < 60000; }
 
 	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
