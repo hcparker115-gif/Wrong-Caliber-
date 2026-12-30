@@ -2,7 +2,8 @@
 from up15_kit import *
 from wk14_models import nuts,plate
 b=block
-seats=(-337.5,-112.5,112.5,337.5)
+seats=(-337.5,-200,200,337.5)
+bay_centres=tuple((i-1.5)*225 for i in range(4))
 
 def Gallery():
     # Cantilever the inner 45 cm over the marked BW3 walkway. No diagonal knee below the deck.
@@ -50,18 +51,18 @@ def Gallery():
             b('armour',(x,0,310),(8,171,11))
             R('copper',(x-38,53,312),(x+38,53,312),3,8)
             for t in S:b('iron',(x+t*34,53,313),(5,10,13))
-    for x in seats:
+    for x,lamp_x in zip(seats,bay_centres):
         C('iron',(x,-25,330),58,1,n=36)
         ring('yellow',(x,-25,330.34),60,56,1,n=36)
         C('steel',(x,-25,330.4),49,1.2,n=32)
-        nuts('Z',(x,-25,330.72),53,1.95,12,'brass')
+        # Keep the brass heads outside the 57 cm station foot.
+        nuts('Z',(x,-25,330.72),59.25,1.95,12,'brass')
         for u in S:
             b('yellow',(x+u*64,-25,330),(6,7,.6))
         # Recessed lamps in the underside. Kept above 300, even at the lens guard.
-        for y in (39,):
-            b('iron',(x,y,310),(68,19,11),1)
-            b('bulb',(x,y,304),(59,11,3),.65)
-            for u in (-25,0,25):b('rust',(x+u,y,303),(2,16,4))
+        b('iron',(lamp_x,39,310),(68,19,11),1)
+        b('bulb',(lamp_x,39,304),(59,11,3),.65)
+        for u in (-25,0,25):b('rust',(lamp_x+u,39,303),(2,16,4))
     for x in (-216,216):
         plate('upbay',(x,-94.8,316),109,15,-90)
 
@@ -105,7 +106,7 @@ def Trough():
         beam('armour',(x,91,317),(x,130,345),6,6)
         b('teal',(x,95,331),(14,8,34))
         for t in S:bolt((x+t*4,99,323),'Y',1.6)
-    for x in seats:
+    for x in bay_centres:
         for s in S:b('cream',(x+24*s,118,352.6),(3,27,.5))
 
 def ladder(i):

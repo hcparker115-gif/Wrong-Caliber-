@@ -145,3 +145,14 @@ The 0.4 s freezes in the test logs came from saving screenshots (-wcpics), not f
 - Assembly shop: one plot. [1] caliber, [2] barrel, [3] trigger, [4] muzzle, [E] build: one crate of parts and cash, 14 s. Triggers and muzzles have to have been brought home once. Take the gun, then place it with [B] like any other. Short barrel: a quarter less reach, 40% faster. Long barrel: a third more reach, 30% harder, a fifth slower. A gun with a special barrel packs away in one piece. This is the only source of the small 40 mm turret.
 - The third belt lane from the plan is not in.
 - Tests: `-wcworks` with `-wcfrom=15`. Skip-ahead start: `-wcfrom=15`, tower standing, order loaded.
+
+## M15: Upstairs (phase 15)
+
+- Order `Upstairs` UPSTAIRS, after SOME ASSEMBLY REQUIRED: 5,000 .50, 1,500 40mm, 3 parts. Code in CityUpstairs (`Attic`) and CityTrain (`Train`), art UP_* (Docs/UPSTAIRS15-KIT.md). Third hull with the bridge only.
+- Opening the box calls eight skiffs, about 40 s. Guns where the gallery's legs or ladder feet land are packed into the kit. The gallery stands over the edge belt, 3.3 m up, both sides, with 32 gun seats and eight folding ladders.
+- Only small turrets go up there. Go up, [B], aim at a seat. [X] packs one away. They live in `AWCCity::Upper`, not in `Things`.
+- Four bucket lifts dig from the edge belt under them and fill the troughs. Without an edge belt under a lift, that lift carries nothing.
+- Breakwater Row: lamps, bunting, benches, planters, a sign and a post box along the plots. They step aside for anything built there and come back afterwards. A bolted shop pays $0.28 a second into the post box, which holds $400.
+- The 4:15: a small train on the stern shelf. [E] at the lever sends it. It fetches up to three things within 140 m (drums, crates, and wrecks it cuts into a crate of parts), and comes back by itself. The ship must be standing still to send it. The ship may drive on; the train follows and is hoisted once the ship is slow enough. If it gets stuck for 14 s it is winched home.
+- Zombies ignore whoever is upstairs.
+- Tests: `-wcup` with `-wcfrom=16`. Skip-ahead start: `-wcfrom=16`, works built, order loaded.

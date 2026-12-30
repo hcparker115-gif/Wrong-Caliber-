@@ -4,6 +4,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from up15_kit import *
+from up15_models import seats
 import bt13_review as stage
 from bt13_review import put
 from wk14_review import light,placed
@@ -47,7 +48,7 @@ def gallery():
         for k in ('Gallery','Gallery_Rail','Trough'):up(k,(x,-1500,420))
         for k,z in [('Top',0),('Mid',-102),('Low',-204)]:
             up('Ladder_'+k,(x,-1482,420+(z if x in (-450,1350) else 0)),-90)
-        for i,t in enumerate((-337.5,-112.5,112.5,337.5)):
+        for i,t in enumerate(seats):
             if i in ((0,2) if x<0 else (1,3)):
                 station(x+t,-1525,751,'50' if i%3==0 else '762',-7+i*4)
         for t in range(-414,420,18):

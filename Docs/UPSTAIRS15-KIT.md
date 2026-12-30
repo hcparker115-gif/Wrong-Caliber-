@@ -6,7 +6,7 @@ Units UE cm, +X forward, +Y starboard, heights above the DECK unless noted. Wher
 
 | Name | Pivot | What it is | Max tris |
 |---|---|---|---|
-| UP_Gallery | section centre, deck, at Y 1500 (starboard, front is +Y) | One 900 long, 190 wide section of upper gun gallery, floor top at 330, clear height below at least 300. Posts on the inner line and at the rail, nothing between that blocks a man walking along the outer walk, or the guns below from firing outward between -20 and +20 degrees pitch: keep posts at the section ends and wide apart. Open at both ends so sections join. Four round gun seats at X -337.5, -112.5, 112.5, 337.5. Same part is turned 180 for port | 9k |
+| UP_Gallery | section centre, deck, at Y 1500 (starboard, front is +Y) | One 900 long, 190 wide section of upper gun gallery, floor top at 330, clear height below at least 300. Posts on the inner line and at the rail, nothing between that blocks a man walking along the outer walk, or the guns below from firing outward between -20 and +20 degrees pitch: keep posts at the section ends and wide apart. Open at both ends so sections join. Four round gun seats at X -337.5, -200, 200, 337.5. Same part is turned 180 for port | 9k |
 | UP_Gallery_Rail | same | Rails for a section: outer rail low enough (floor + 95) for guns with their eye at floor + 185 to fire over, inner rail with a 100 wide gap for the ladder at X 0 | 4k |
 | UP_Gallery_End | end plane, same Y | End rail that closes a run of sections | 1k |
 | UP_Lift | base on deck, beside the edge belt | Bucket lift from the edge belt up to the gallery, stands on the inner side of a section, ends in a chute that feeds a trough. Match the reach of the existing BW2 lift and tell me where the buckets run | 5k |
@@ -34,7 +34,7 @@ UE cm, +X bow, +Y starboard, +Z up. Bounds below are mesh-local min to max. Soli
 
 Use the section frame at ship **(X,1500,420)**, yaw 0. For port put it at **(X,-1500,420)**, yaw 180. Apply that transform to all section-local positions, including the ladder and lift. Four joined sections in the review use ship X **-1350, -450, 450, 1350**. The rim of the nearest tub is well beyond either run end.
 
-- **UP_Gallery READY** | 8,880 tris | section pivot, bounds (-450,-95,0) to (450,95.655,331.62). Deck top **330**. Floor solids (±250,0,315) / (200,95,15) and (0,44.5,315) / (50,50.5,15). This leaves the ladder recess X -50..50, Y -95..-6 open. Four full-height post boxes (±370,-35,150) and (±370,63,150) / (15,13.5,150). Walkable flat steel, with thin paint and hold-downs. Seat centres **(X,25,331)** at X **-337.5, -112.5, 112.5, 337.5**. Place BW_Station at a seat, yaw +90, then Auto_Base and Auto_Yoke at seat +155 Z and the gun at seat +185 Z. The 1 cm seat is included in that 331.
+- **UP_Gallery READY** | 8,880 tris | section pivot, bounds (-450,-95,0) to (450,95.655,331.62). Deck top **330**. Floor solids (±250,0,315) / (200,95,15) and (0,44.5,315) / (50,50.5,15). This leaves the ladder recess X -50..50, Y -95..-6 open. Four full-height post boxes (±370,-35,150) and (±370,63,150) / (15,13.5,150). Walkable flat steel, with thin paint and hold-downs. Seat centres **(X,25,331)** at X **-337.5, -200, 200, 337.5**. Place BW_Station at a seat, yaw +90, then Auto_Base and Auto_Yoke at seat +155 Z and the gun at seat +185 Z. The 1 cm seat is included in that 331.
 - **UP_Gallery_Rail READY** | 3,040 tris | section pivot, bounds (-450,-94.725,330) to (450,94.725,440). Solid outer rail (0,90,377.5) / (450,5,47.5). Inner pair (±250,-90,385) / (200,5,55). Solid ladder returns (±55,-46,385) / (5,44,55). Opening **100** wide, clear down the middle. Leave the ends open.
 - **UP_Gallery_End READY** | 412 tris | pivot in end plane, bounds (-4.5,-85,330) to (4.725,85,425). Solid (0,0,377.5) / (5,85,47.5). One at each exposed run end (±450,0,0) in the last section's frame. Yellow strip faces +X at yaw 0, turn 180 at the -X end.
 - **UP_Trough READY** | 1,168 tris | section pivot, bounds (-450,-137.5,314) to (450,-89.25,376.5). Channel solid (0,-118,362.25) / (450,19.5,14.25). Brackets at X ±150, ±275, ±400, each (X,-113,331) / (7,24.5,17). Trough runs along X on the inboard **outside** of the rail. Use Y **-118**, bed top **352.5**, open width 28, lip **376.5**. Put the bottom of each loose round just above the bed. Neighbouring troughs meet at ±450. Clear the ladder from below, between the trough and the last rung.
@@ -90,5 +90,7 @@ blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 -P Art/Blender/u
 ```
 
 ### Review stills
+
+`Art/Renders/UP_seats.jpg` shows all four BW_Station bases from above at the revised seat centres.
 
 `Art/Renders/UP_gallery.jpg` shows both gun levels. `UP_walk.jpg` is at ship Z 585 on the marked walk. `UP_up.jpg` is at ship Z 915 on the gallery. `UP_street.jpg` shows the shopfronts before fitting the edge conveyor and gallery. `UP_stern.jpg` shows the shelf and empty wagons. `UP_train.jpg` shows the loaded road train. `UP_far.jpg` is 80 m from ship point (0,0,700). The review uses the exported meshes and maps, with extra scene lights for the lamps. Files ending in `_proof` are earlier work prints.

@@ -63,6 +63,7 @@ void AWCMobs::DeckMap()
 		const FCityBlock Me{FVector2D((c % DX + .5) * 50 - 2400, (c / DX + .5) * 50 - 1600), FVector2D(22, 22), 0}; if (FMath::Abs(Me.C.X) > Ship::HalfL || FMath::Abs(Me.C.Y) > Ship::HalfW) { Bad[c] = 1; continue; }
 		for (int32 i = 0; i < City->Things.Num(); ++i) { const FCityThing& T = City->Things[i]; if (T.Is(ECityThing::Pad)) continue; const bool b = CityOverlap(Me, City->Foot(T, 4)); if (T.Is(ECityThing::House)) { if (!b && CityOverlap(Me, City->Foot(T, 55))) { DeckFar[c] = 0; Q.HeapPush({0, c}); } if (b) Bad[c] = 1; } else if (b) { if (T.Is(ECityThing::Panel)) DeckWall[c] = int16(i); else Bad[c] = 1; } }
 		if (const int32 i = FCityLine::At(Me.C); City->Line.Is(i) && City->Line.C[i].bPicker) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
+		if (City->Attic.Any() && City->Attic.Post(Me.C, 20)) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 		for (auto& X : City->Fixed) if (CityOverlap(Me, X)) { Bad[c] = 1; if (DeckFar[c] == 0) DeckFar[c] = 1e9f; }
 	}
 	while (Q.Num())

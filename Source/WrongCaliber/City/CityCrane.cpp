@@ -86,6 +86,7 @@ void FCityCrane::Stand(int32 i, const FVector& P, float Yaw)
 	FCityFind& F = Finds[i]; F.P = P; F.Yaw = Yaw; for (auto* C : {F.Part, F.Lens}) if (C) C->SetWorldLocationAndRotation(P + FVector(0, 0, F.Up), FRotator(0, Yaw, 0));
 }
 void FCityCrane::Relocate(int32 i, const FVector2D& P, float Yaw) { if (!Finds.IsValidIndex(i) || Finds[i].S != FCityFind::Street) return; Stand(i, FVector(P, 0), Yaw); Wall(i); }
+void FCityCrane::Flatten(int32 i) { FCityFind& F = Finds[i]; F.S = FCityFind::Gone; Wall(i); if (F.Part) { F.Part->SetMobility(EComponentMobility::Movable); F.Part->SetRelativeScale3D(FVector(1.05f, 1.1f, .16f)); F.Part->SetWorldLocation(F.P + FVector(0, 0, F.Up * .16f)); } }
 void FCityCrane::Crushed(int32 b) { for (auto& F : Finds) if (F.Block == b && F.S == FCityFind::Street) F.S = FCityFind::Gone; }
 void FCityCrane::Hook(int32 i)
 {

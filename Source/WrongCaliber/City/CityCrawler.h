@@ -7,6 +7,8 @@
 #include "City/CityOrders.h"
 #include "City/CityCrane.h"
 #include "City/CityTower.h"
+#include "City/CityTrain.h"
+#include "City/CityUpstairs.h"
 #include "Game/WCAssets.h"
 #include "Game/WCYard.h"
 #include "CityCrawler.generated.h"
@@ -64,7 +66,7 @@ struct FCityThing
 	ECityThing Kind = ECityThing::Panel; FVector2D P = FVector2D::ZeroVector; float Yaw = 0; wc::Round R = wc::Round::Count; double N = 0; float HP = 0;
 	ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; UPROPERTY() FWCGunRig Rig; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Heap; int32 HeapN = 0;
-	bool bFoe = false; float FoeIn = 0; int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1, Shot = 0;
+	bool bFoe = false; float FoeIn = 0; int32 Target = -1; float Cool = 0, Aim = 0, Pitch = 0, Think = 0, Seed = 0, Burst = 0, Reload = 0; int32 Mag = 0; bool bDry = false, bBlind = false, bOpen = false, bSell = false; UPROPERTY() TObjectPtr<UTextRenderComponent> Sign2; UPROPERTY() TObjectPtr<UStaticMeshComponent> Fill; int32 Kills = 0, Find = -1, Shot = 0, Spot = -1;      // Spot: which seat upstairs
 	// the press hall and the assembly shop. Barrel belongs to any turret
 	double Ore = 0, Out = 0, Rest = 0; wc::Round OutR = wc::Round::Count; float Turn = 0, Pace = 0, Work = -1; int32 Barrel = 0; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Moves;
 	bool Is(ECityThing K) const { return Kind == K; }
@@ -133,6 +135,8 @@ public:
 	bool ClearShot(const FVector& From, const FVector& To, int32 Skip, int32 SkipWall = -1) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
 	// ---- the manufactory. CityWorks.cpp
 	TArray<FCityBuilt> Rack; double Pressed = 0; bool Paired(const FVector2D& P) const; bool StandsOn(const FCityThing& T, const FVector2D& Plot) const; FVector2D SnapPlot(ECityThing K, const FVector2D& P) const; static bool PressPort(const FCityThing& T, const FVector2D& P); wc::Round Pressing(const FCityThing& T) const; bool Press(FCityThing& T, wc::Round R, double N); static FCityBuilt Built(const FCityThing& T); double BuildCost(const FCityThing& T) const; void Choose(FCityThing& T, int32 What); bool StartBuild(FCityThing& T, FString* Why = nullptr); bool TakeBuilt(FCityThing& T); void Dress(int32 i, const FCityBuilt& B); void PartsOfWorks(FCityThing& T, USceneComponent* N, bool bGhost); void Shopfloor(float Dt);
+	// ---- upstairs, and the train on the stern. Guns up there are a list of their own: nothing on deck can bump into them
+	FCityUpstairs Attic; FCityTrain Train; UPROPERTY() TArray<FCityThing> Upper; void HangGallery(int32 k); int32 PutUp(wc::Round R, int32 Seat); void PackUp(int32 i); void Stow(FCityThing& T); void Fit(FCityThing& T, bool bOddity); void Dress(FCityThing& T, const FCityBuilt& B); void Tend(FCityThing& T, int32 i, float Dt, float Far, const TArray<FVector2D>& Smith);
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
 
 	// ---- upgrades

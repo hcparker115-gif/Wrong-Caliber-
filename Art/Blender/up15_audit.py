@@ -4,6 +4,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from up15_kit import *
+from up15_models import seats
 from mathutils.bvhtree import BVHTree
 from up15_review import bucket
 bt.limits=limits
@@ -76,9 +77,12 @@ def gallery():
                     if abs(yaw)>44:continue # old armoured BW3 rail limits oblique downward fire
                     for cx in (-1350,-450,450,1350):
                         empty(side,p+V((cx,0,0)),q+V((cx,0,0)))
-    for x in (-337.5,-112.5,112.5,337.5):
+    for x in seats:
         station=tree('BW_Station',(x,25,331),90)
         assert not station.overlap(rail),x
+        # Allow contact at the seat plane, but no hardware through the foot.
+        for _,face in station.overlap(gallery):
+            assert pts['Gallery'][faces['Gallery'][face],2].max()<=331.001,(x,face)
         for pitch in range(-20,21):
             empty(rail,(x,25,516),(x,121,516+96*math.tan(rd(pitch))))
     print('PASS gun rays and upper station fit',flush=True)

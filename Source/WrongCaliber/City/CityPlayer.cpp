@@ -76,7 +76,7 @@ float AWCCityPlayer::FloorAt(const FVector& Q) const
 	const AWCCity* C = GM->City; const float DZ = C->Body().DeckZ; if (Q.Z > DZ - 70) { if (Ship::OnPad(FVector2D(Q))) return DZ + 8; if (FMath::Abs(Q.X) <= Ship::HalfL && FMath::Abs(Q.Y) <= Ship::HalfW)
 		{
 			// Whatever stops you walking through it also holds you up when you land on it.
-			float Up = C->Line.Top(FVector2D(Q)); const float At = Q.Z - DZ; if (At > 50) { for (auto& T : C->Things) if (const float Hi = kCityThings[int(T.Kind)].High; !T.Is(ECityThing::Pad) && Hi > Up && At > Hi - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), T.Yaw}, C->Foot(T))) Up = Hi; for (auto& X : C->Fixed) if (X.High > Up && At > X.High - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), X.Yaw}, X)) Up = X.High; if (At > FCityTower::Walk - 28 && C->Tower.OnFloor(FVector2D(Q))) Up = FMath::Max(Up, FCityTower::Walk); }
+			float Up = C->Line.Top(FVector2D(Q)); const float At = Q.Z - DZ; if (At > 50) { for (auto& T : C->Things) if (const float Hi = kCityThings[int(T.Kind)].High; !T.Is(ECityThing::Pad) && Hi > Up && At > Hi - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), T.Yaw}, C->Foot(T))) Up = Hi; for (auto& X : C->Fixed) if (X.High > Up && At > X.High - 28 && CityOverlap({FVector2D(Q), FVector2D(20, 20), X.Yaw}, X)) Up = X.High; if (At > FCityTower::Walk - 28 && C->Tower.OnFloor(FVector2D(Q))) Up = FMath::Max(Up, FCityTower::Walk); if (At > FCityUpstairs::Walk - 28 && C->Attic.OnFloor(FVector2D(Q))) Up = FMath::Max(Up, FCityUpstairs::Walk); }
 			return DZ + Up;
 		} }
 	if (Ship::InBay(Q)) return Ship::BayZ;
@@ -105,7 +105,7 @@ void AWCCityPlayer::Walk(float Dt)
 	const bool bOn = Where == ECityWhere::Aboard; const float YawL = bOn ? Yaw() - F.Yaw : Yaw(); const FVector2D Dir = bShop ? FVector2D::ZeroVector : CityTurn(FVector2D(X, Y).GetSafeNormal(), YawL); FVector Q = bOn ? L : P; const float Sink = bOn ? 1.f : FMath::GetMappedRangeValueClamped(FVector2f(30, 140), FVector2f(1, .72f), GM->Field->HeightAt(P.X, P.Y)), V = (bRun ? 820 : BoxN > 0 ? 430 : 540) * Sink;
 	const FVector2D Mv = Dir * V * Dt; auto Blocked = [&](const FVector2D& N)
 	{
-		const FVector2D l = bOn ? N : FVector2D(F.In(FVector(N, 0))); if (Hits(l, Q.Z) && !Hits(bOn ? FVector2D(Q) : FVector2D(F.In(Q)), Q.Z)) return true; if (bOn && GM->City->Tower.Stops(FVector2D(Q), N, Q.Z - GM->City->Body().DeckZ)) return true; const FVector W = bOn ? F.Out(FVector(N, Q.Z)) : FVector(N, Q.Z); if (!bOn || (Q.Z < 380 && !Ship::InBay(Q))) for (auto& B : GM->City->Walls()) if (CityOverlap({FVector2D(W), FVector2D(28, 28), 0}, B)) return true;
+		const FVector2D l = bOn ? N : FVector2D(F.In(FVector(N, 0))); if (Hits(l, Q.Z) && !Hits(bOn ? FVector2D(Q) : FVector2D(F.In(Q)), Q.Z)) return true; if (bOn && GM->City->Tower.Stops(FVector2D(Q), N, Q.Z - GM->City->Body().DeckZ)) return true; if (bOn && GM->City->Attic.Stops(FVector2D(Q), N, Q.Z - GM->City->Body().DeckZ)) return true; if (!bOn && GM->City->Train.Hits(N, Q.Z) && !GM->City->Train.Hits(FVector2D(Q), Q.Z)) return true; const FVector W = bOn ? F.Out(FVector(N, Q.Z)) : FVector(N, Q.Z); if (!bOn || (Q.Z < 380 && !Ship::InBay(Q))) for (auto& B : GM->City->Walls()) if (CityOverlap({FVector2D(W), FVector2D(28, 28), 0}, B)) return true;
 		if (bOn && Q.Z > 380 && Q.Z < GM->City->Body().DeckZ + 122 && GM->City->Fenced(FVector2D(Q), N)) return true;
 		const FVector lq = bOn ? FVector(N, Q.Z) : F.In(FVector(N, Q.Z)); return FloorAt(lq) > Q.Z + 54 || W.X < AWCField::X0 + 300 || W.X > AWCField::X0 + 39700 || FMath::Abs(W.Y) > 9700;
 	};
@@ -129,6 +129,11 @@ int32 AWCCityPlayer::Aimed(float Range, FVector* Out) const
 	if (Out) *Out = E + D * Range; return -1;
 }
 
+int32 AWCCityPlayer::AimedUp(float Range) const
+{
+	const FCityFrame& F = GM->City->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float Z0 = GM->City->Body().DeckZ + FCityUpstairs::Seat;
+	for (float t = 10; t < Range; t += 9) { const FVector Q = E + D * t; if (Q.Z < Z0) return -1; if (Q.Z < Z0 + 215) for (int32 i = 0; i < GM->City->Upper.Num(); ++i) if (const FVector2D d = (FVector2D(Q) - GM->City->Upper[i].P).GetAbs(); d.X < 48 && d.Y < 48) return i; } return -1;
+}
 int32 AWCCityPlayer::AimedCell(float Range) const
 {
 	const FCityFrame& F = GM->City->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float DZ = GM->City->Body().DeckZ;
@@ -149,10 +154,28 @@ void AWCCityPlayer::Use(float Dt)
 		const FCityFrame& F = C->Frame(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector());
 		for (float t = 10; t < 420; t += 12) if (const FVector Q = E + D * t; FMath::Abs(Q.X - Ship::PadX - 40) < 75 && FMath::Abs(Q.Y) < 100 && Q.Z < C->Body().DeckZ + 125) { Say(TEXT("[E] Open the delivery")); if (bE) C->Orders.OpenBox(); return; }
 	}
+	{
+		const bool bHigh = C->Attic.Up(L), bTop = bHigh || C->Tower.Up(L); for (int32 k = 0; k < C->Ladders.Num(); ++k) if (auto& A = C->Ladders[k]; A.bUp && FVector2D::Distance(Me, FVector2D(bTop ? A.Top(0) : A.Foot(0))) < (bTop ? 62 : 80)) { Say(BoxN > 0 ? TEXT("Not with a bucket in your hands") : bTop ? TEXT("[E] Climb down") : FMath::Abs(A.P.Y) > 1000 ? TEXT("[E] Upstairs") : TEXT("[E] Up to the gallery"), BoxN > 0); if (bE && BoxN == 0) Grab(k); return; }
+		if (bHigh)
+		{
+			LookAt = -1; if (const int32 g = AimedUp(320); g >= 0)
+			{
+				auto& T = C->Upper[g]; const bool bFed = C->Attic.HoistOf(T.Spot) >= 0; int32 Tn = 0, On = 0; for (int32 k = 1; k < int32(ECityTrigger::Count); ++k) Tn += C->Triggers[k]; for (int32 k = 1; k < int32(ECityOddity::Count); ++k) On += C->Oddities[k];
+				FString S = FString::Printf(TEXT("%s turret  %d kills     %s"), *AWCCity::Built(T).Name(), T.Kills, !bFed ? TEXT("Nothing comes up. The lift needs edge belt under it") : T.bDry ? *FString::Printf(TEXT("Empty. Lead %s to the edge belt and the lift does the rest"), *Rn(T.R)) : *FString::Printf(TEXT("%d loaded, %d waiting"), T.Mag, int32(T.N))); if (Tn || int(T.Trigger)) S += TEXT("     [T] Trigger"); if (On || int(T.Oddity)) S += TEXT("     [G] Muzzle"); Say(S, !bFed || T.bDry); if (Pressed(EKeys::T)) C->Fit(T, false); if (Pressed(EKeys::G)) C->Fit(T, true); return;
+			}
+			if (!GM->Rigs || GM->Rigs->Look(Camera->GetComponentLocation(), Camera->GetForwardVector(), 6500) < 0) return;
+		}
+	}
+	if (C->Attic.AtLetters(Me) && (LookAt < 0 || C->Attic.Reads(C->Frame().In(Camera->GetComponentLocation()), C->Frame().DirIn(Camera->GetForwardVector())))) { LookAt = -1; const int32 n = C->Attic.Shops(); Say(C->Attic.Rent >= 1 ? FString::Printf(TEXT("[E] Collect the rent     $%.0f"), C->Attic.Rent) : n ? FString(TEXT("Nothing in the post yet")) : FString(TEXT("Shops on plots put their rent in here. There are no shops on plots."))); if (bE && C->Attic.Rent >= 1) { C->Money += C->Attic.Rent; C->Attic.Rent = 0; C->MoneyFlash = GetWorld()->GetTimeSeconds(); GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .5f); } return; }
+	if (LookAt < 0 && C->Train.bOn && FVector2D::Distance(Me, FCityTrain::Lever()) < 125)
+	{
+		auto& Q = C->Train; if (Q.Out()) { Say(FString::Printf(TEXT("The 4:15: %s%s"), *Q.Says(), Q.S == FCityTrain::Going || Q.S == FCityTrain::Taking ? TEXT("     [E] Call it back") : TEXT(""))); if (bE) { Q.Recall(); GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .4f); } return; }
+		const int32 n = Q.Within(); Say(n ? FString::Printf(TEXT("[E] Send out the 4:15     %d %s within reach"), n, n == 1 ? TEXT("thing") : TEXT("things")) : FString(TEXT("The 4:15. Nothing worth fetching within reach")), !n); if (bE) { FString Why; if (!Q.Send(&Why)) { GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); GM->Toast(Why); } } return;
+	}
 	if (C->Tower.bOn)
 	{
 		// Upstairs there is a way down and a way to the wheel. Downstairs the ladder is behind the house.
-		const bool bTop = C->Tower.Up(L); for (int32 k = 0; k < C->Ladders.Num(); ++k) if (auto& A = C->Ladders[k]; A.bUp && FVector2D::Distance(Me, FVector2D(bTop ? A.Top(0) : A.Foot(0))) < (bTop ? 62 : 80)) { Say(BoxN > 0 ? TEXT("Not with a bucket in your hands") : bTop ? TEXT("[E] Climb down") : TEXT("[E] Up to the gallery"), BoxN > 0); if (bE && BoxN == 0) Grab(k); return; }
+		const bool bTop = C->Tower.Up(L);
 		if (bTop && Camera->GetForwardVector().Z > -.75 && FVector2D::DotProduct(FVector2D(F0(C).DirIn(Camera->GetForwardVector())), FVector2D(Ship::HouseX + 33, 0) - Me) > .5 * FVector2D::Distance(FVector2D(Ship::HouseX + 33, 0), Me)) { Say(C->Lock > 0 ? TEXT("Resetting the breaker") : TEXT("[E] Up to the wheel     [Q] Plan the route")); if (bE && C->Lock <= 0 && BoxN == 0) TakeWheel(true); return; }
 		if (bTop) { LookAt = -1; if (!GM->Rigs || GM->Rigs->Look(Camera->GetComponentLocation(), Camera->GetForwardVector(), 6500) < 0) return; }
 	}
@@ -279,7 +302,7 @@ void AWCCityPlayer::Drive(float Dt)
 	const FVector D = Fwd * CartV * Dt; FVector N = CartP + D; const float Dir = CartV >= 0 ? 1 : -1, Ahead = G->DriveAt(N.X + Fwd.X * Dir * 150, N.Y + Fwd.Y * Dir * 150), Here = G->DriveAt(CartP.X, CartP.Y);
 	if (Ahead - Here > 125) { if (FMath::Abs(CartV) > 500) { GM->Fx->Dust(CartP + Fwd * 160, 90); Kick += 1; } CartV *= -.15f; N = CartP; }       // too steep to climb
 	auto Bump = [&](const FCityBlock& B) { FVector2D q = CityTurn(FVector2D(N) - B.C, -B.Yaw); const FVector2D h = B.Half + FVector2D(118, 118); if (FMath::Abs(q.X) >= h.X || FMath::Abs(q.Y) >= h.Y) return; const double px = h.X - FMath::Abs(q.X), py = h.Y - FMath::Abs(q.Y); if (px < py) q.X += q.X > 0 ? px : -px; else q.Y += q.Y > 0 ? py : -py; const FVector2D w = B.C + CityTurn(q, B.Yaw); if (FMath::Abs(CartV) > 400) { Kick += 1; GM->Fx->Play(TEXT("Wall_Hit"), 3, CartP, .6f, .2f, 3000); } CartV *= .5f; N.X = w.X; N.Y = w.Y; };
-	for (auto& B : GM->City->Walls()) Bump(B); Bump(GM->City->HullBlock(F, 0)); N.X = FMath::Clamp(N.X, AWCField::X0 + 400, AWCField::X0 + 39600); N.Y = FMath::Clamp(N.Y, -9600., 9600.); CartP = N;
+	for (auto& B : GM->City->Walls()) Bump(B); Bump(GM->City->HullBlock(F, 0)); if (GM->City->Train.Hits(FVector2D(N), CartP.Z, 105) && !GM->City->Train.Hits(FVector2D(CartP), CartP.Z, 105)) { if (FMath::Abs(CartV) > 300) { Kick += 1; GM->Fx->Play(TEXT("Wall_Hit"), 3, CartP, .6f, .2f, 3000); } CartV *= -.2f; N = CartP; } N.X = FMath::Clamp(N.X, AWCField::X0 + 400, AWCField::X0 + 39600); N.Y = FMath::Clamp(N.Y, -9600., 9600.); CartP = N;
 	const FVector R = FVector(-Fwd.Y, Fwd.X, 0); auto H = [&](float x, float y) { const FVector Q = CartP + Fwd * x + R * y; return G->DriveAt(Q.X, Q.Y); }; const float Fr = (H(112, -76) + H(112, 76)) / 2, Bk = (H(-112, -76) + H(-112, 76)) / 2, Lf = (H(112, -76) + H(-112, -76)) / 2, Rt = (H(112, 76) + H(-112, 76)) / 2;
 	CartP.Z = FMath::FInterpTo(float(CartP.Z), (Fr + Bk) / 2, Dt, 14); CartPitch = FMath::FInterpTo(CartPitch, float(FMath::RadiansToDegrees(FMath::Atan2(Fr - Bk, 224.f))), Dt, 9); CartRoll = FMath::FInterpTo(CartRoll, float(FMath::RadiansToDegrees(FMath::Atan2(Lf - Rt, 152.f))), Dt, 9);
 	if (FMath::Abs(CartV) > 250) { if (Rng.FRand() < Dt * 12) GM->Fx->Dust(CartP - Fwd * 130 * Dir + R * Rng.FRandRange(-70.f, 70.f), 45); GM->Fx->Play(TEXT("Rounds_Pour"), 4, CartP, .12f, .5f, 2000); }
@@ -391,10 +414,24 @@ void AWCCityPlayer::BuildLine(float Dt, const FVector2D& G)
 	const int32 n = Ln.Cost(Way), Left = C->Spare[int(Kit[Slot].Kind)]; Prompt = !bPutOk ? PutWhy : bDrag ? FString::Printf(TEXT("%d of %d metres     [R] Bend the other way     Let go to lay it"), n, Left) : i == FCityLine::Outlet(0) || i == FCityLine::Outlet(1) ? FString(TEXT("The depot lets mixed rounds out here. Hold and drag.")) : Ln.Is(i) ? FString(TEXT("[X] Take up this metre     [Shift + X] Take up the whole run     Or drag to lead on from it")) : (bEdge ? FString::Printf(TEXT("Hold and drag to lay edge belt past your guns. %d metres left"), Left) : FString::Printf(TEXT("Hold and drag to lay belt. %d metres left"), Left)); if (!bPutOk && (bDrag || !Ln.Is(i))) PromptColor = CWarn;
 	if (bDrag && !Down(EKeys::LeftMouseButton)) { if (bPutOk) { if (Side) Ln.C[DragFrom].Side = int8(Side); if (bJust) Ln.Join(); else Ln.Lay(Way, Lead, bEdge); GM->Mobs->Forget(); GM->Fx->Play(TEXT("Wall_Hit"), 3, C->Frame().Out(FVector(FCityLine::Mid(i), 440)), .5f, .05f, 3000); } else GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); DragFrom = -1; ListKit(); SetGhost(); }
 }
+void AWCCityPlayer::BuildUp()
+{
+	// Upstairs there are seats, and guns go on seats. Nothing else does.
+	AWCCity* C = GM->City; const FCityFrame& F = C->Frame(); Held = -1; LookAt = -1; SetGhost(); const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float Z = C->Body().DeckZ + FCityUpstairs::Seat; const FVector G = E + D * (D.Z < -.02 ? FMath::Min((Z - E.Z) / D.Z, 700.) : 400.);
+	const int32 g = AimedUp(700); const bool bGun = Kit.IsValidIndex(Slot) && Kit[Slot].Kind == ECityThing::Gun; const int32 s = bGun && g < 0 ? C->Attic.SeatNear(FVector2D(G), 170) : -1; bPutOk = s >= 0 && C->Attic.GunOn(s) < 0;
+	if (GhostRoot) { GhostRoot->SetRelativeLocationAndRotation(g >= 0 || !bGun ? FVector(0, 0, -9000) : s >= 0 ? FVector(FCityUpstairs::SeatAt(s), Z + 1) : FVector(G.X, G.Y, Z), FRotator(0, s >= 0 ? FCityUpstairs::SeatYaw(s) : L.Y > 0 ? 90 : -90, 0)); if (GhostMat) GhostMat->SetVectorParameterValue(TEXT("Color"), bPutOk ? FLinearColor(.35f, .9f, .6f, .35f) : FLinearColor(1, .2f, .1f, .4f)); }
+	if (g >= 0) Prompt = TEXT("[X] Pack this turret away"); else if (!bGun) { Prompt = TEXT("Only turrets go up here. Pick one, or look at one to pack it."); PromptColor = CWarn; } else if (!bPutOk) { Prompt = TEXT("Turrets stand on the round seats"); PromptColor = CWarn; } else if (C->Attic.HoistOf(s) < 0) { Prompt = TEXT("There is no edge belt under the lift on this side. Nothing will come up."); PromptColor = CWarn; }
+	if (Pressed(EKeys::X) && g >= 0) { C->PackUp(g); ListKit(); SetGhost(); GM->Fx->PlayUI(TEXT("XP_Tick"), .3f); return; }
+	if (Pressed(EKeys::LeftMouseButton))
+	{
+		if (!bPutOk) { GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); return; } const FCityPick K = Kit[Slot]; const FCityBuilt Own = K.Built >= 0 ? C->Rack[K.Built] : FCityBuilt(); if (K.Built >= 0) C->Rack.RemoveAt(K.Built); else --C->SpareGun[int(K.R)]; const int32 i = C->PutUp(K.R, s); if (K.Built >= 0) C->Dress(C->Upper[i], Own); ListKit(); GM->Fx->Play(TEXT("Wall_Hit"), 3, F.Out(FVector(FCityUpstairs::SeatAt(s), Z)), .5f, .05f, 3000); SetGhost();
+	}
+	if (Pressed(EKeys::RightMouseButton)) SetBuild(false);
+}
 void AWCCityPlayer::Build(float Dt)
 {
 	AWCCity* C = GM->City; const FCityFrame& F = C->Frame(); if (Where != ECityWhere::Aboard) { SetBuild(false); return; } static const FKey Num[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero}; for (int32 i = 0; i < 10; ++i) if (Pressed(Num[i]) && i < Kit.Num()) { Slot = i; Held = -1; }
-	const float Whl = float(Pressed(EKeys::MouseScrollUp)) - float(Pressed(EKeys::MouseScrollDown)); if (Whl != 0) Turn = Norm(Turn + Whl * 15); FVector At; LookAt = Aimed(900, &At); const bool bNone = Held < 0 && !Kit.IsValidIndex(Slot);
+	if (C->Attic.Up(L)) { BuildUp(); return; } const float Whl = float(Pressed(EKeys::MouseScrollUp)) - float(Pressed(EKeys::MouseScrollDown)); if (Whl != 0) Turn = Norm(Turn + Whl * 15); FVector At; LookAt = Aimed(900, &At); const bool bNone = Held < 0 && !Kit.IsValidIndex(Slot);
 	// Free placement, on a quarter-metre rhythm unless you hold Shift. Belts keep to their own grid.
 	const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float DZ = C->Body().DeckZ; FVector G = D.Z < -.02 ? E + D * FMath::Min((DZ - E.Z) / D.Z, 900.) : E + D * 900; PutAt = FVector2D(G); if (!Down(EKeys::LeftShift)) { PutAt.X = FMath::RoundToDouble(PutAt.X / 25) * 25; PutAt.Y = FMath::RoundToDouble(PutAt.Y / 25) * 25; }
 	SetGhost(); if (!bNone && Held < 0 && (Kit[Slot].Kind == ECityThing::Belt || Kit[Slot].Kind == ECityThing::Edge || Kit[Slot].Kind == ECityThing::Picker)) { BuildLine(Dt, FVector2D(G)); return; }
@@ -449,7 +486,7 @@ void AWCCityPlayer::Tick(float Dt)
 		if (Where == ECityWhere::Ground && Rung < 0 && Prompt.IsEmpty()) for (int32 k = 0; k < GM->City->Ladders.Num(); ++k) if (!GM->City->Ladders[k].bUp && FVector2D::Distance(FVector2D(F.In(P)), FVector2D(GM->City->Ladders[k].Foot(0))) < 190) { Prompt = TEXT("[E] Drop the ladder and climb aboard"); if (Pressed(EKeys::E) && Act <= 0) Grab(k); break; }
 		if (Down(EKeys::R) && !bShop && Reload <= 0) { Winch += Dt; if (Winch > .35f) Prompt = TEXT("Winching home..."); if (Winch > 2) Home(false); } else Winch = 0;
 	}
-	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, WantFov, Dt, 14)); GM->Mobs->PlayerAt = Feet(); GM->Mobs->PlayerWhere = Fade > .4f || (Where == ECityWhere::Cart && bDocked) ? 0 : Rides() ? (L.Z > 380 && !GM->City->Tower.Up(L) ? 2 : 0) : 1;
+	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, WantFov, Dt, 14)); GM->Mobs->PlayerAt = Feet(); GM->Mobs->PlayerWhere = Fade > .4f || (Where == ECityWhere::Cart && bDocked) ? 0 : Rides() ? (L.Z > 380 && !GM->City->Tower.Up(L) && !GM->City->Attic.Up(L) ? 2 : 0) : 1;
 	ShowCart(Dt); ShowHands(Dt); GhostTap.Reset();
 }
 
