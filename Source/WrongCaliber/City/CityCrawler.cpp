@@ -535,7 +535,7 @@ void AWCCity::Reward(ECityOrder O)
 	case ECityOrder::Lanes: Line.Double(); FeedKey = -1; Spare[int(ECityThing::Belt)] += 20; ++Spare[int(ECityThing::Picker)]; break;
 	case ECityOrder::Mouth:
 	{
-		if (!Ship::bBig || bMouth) break; bMouth = true; const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (auto* C : All) if (auto* S = Cast<UStaticMeshComponent>(C)) if (S->GetStaticMesh() && S->GetStaticMesh()->GetName() == TEXT("BW2_BlankingPlate")) S->DestroyComponent();
+		if (!Ship::bBig || bMouth) break; bMouth = true; const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (auto* C : All) if (auto* S = Cast<UStaticMeshComponent>(C)) if (S->GetStaticMesh() && S->GetStaticMesh()->GetName() == TEXT("SM_BW2_BlankingPlate")) S->DestroyComponent();
 		for (auto* N : {TEXT("BW2_Nose"), TEXT("BW2_SidePlough_L"), TEXT("BW2_SidePlough_R"), TEXT("BW2_Intake_M"), TEXT("BW2_Intake_M_Surface")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity);
 		auto* Pin = NewObject<USceneComponent>(this); Pin->SetMobility(EComponentMobility::Movable); Pin->SetupAttachment(RootComponent); Pin->SetRelativeLocation(FVector(Ship::HalfL, 0, 160)); Pin->RegisterComponent(); Shoes.Add(Pin); WCA::AddMesh(this, Pin, TEXT("City_Shoe"), FTransform::Identity);
 		// Down the middle, under the control house, up through the deck and over the lip of the tray. From the art.
@@ -586,6 +586,7 @@ void AWCCity::Works(float Dt)
 	if (On(CutAt)) { Splice(); for (auto& S : Slabs) S->SetVisibility(false); Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(0, 0, DZ)), 1.f, .1f, 12000); for (int32 i = 0; i < 9; ++i) Fx->Dust(Drive.F.Out(FVector(Rng.FRandRange(-600.f, 600.f), (i & 1 ? 1 : -1) * Ship::HalfW, 90)), 260); }
 	if (On(Gone)) { for (float s : {-1.f, 1.f}) Fx->Dust(Drive.F.Out(FVector(Ship::Cut, s * 1230, 60)), 300); TArray<USceneComponent*> All; WorksRoot->GetChildrenComponents(true, All); for (auto* C : All) C->DestroyComponent(); WorksRoot->DestroyComponent(); WorksRoot = nullptr; Lifters.Reset(); Slabs.Reset(); LifterFans.Reset(); WorksT = -1; Heat = 100; if (Announce) Announce(TEXT("HULL 02"), TEXT("Thirty-six metres by twenty. The new part says TEMPORARY.")); Sound(TEXT("Unlock_Chime")); }
 }
+int32 AWCCity::Pieces(const TCHAR* Name) const { int32 n = 0; for (USceneComponent* C : RootComponent->GetAttachChildren()) if (auto* S = Cast<UStaticMeshComponent>(C)) n += S->GetStaticMesh() && S->GetStaticMesh()->GetName() == FString(TEXT("SM_")) + Name; return n; }
 void AWCCity::Splice()
 {
 	if (Ship::bBig) return; TSet<USceneComponent*> Mine; for (auto& T : Things) if (T.Parts.Num()) Mine.Add(T.Parts[0]);
@@ -593,7 +594,7 @@ void AWCCity::Splice()
 	// Every part keeps its shape and goes with its own end of the ship. Parts drawn from the ship's middle are told apart by name.
 	const TArray<USceneComponent*> All = RootComponent->GetAttachChildren(); for (USceneComponent* C : All)
 	{
-		if (!C || Mine.Contains(C) || C == SkiffRoot || C == WorksRoot || C->IsA<UInstancedStaticMeshComponent>()) continue; auto* S = Cast<UStaticMeshComponent>(C); const FString N = S && S->GetStaticMesh() ? S->GetStaticMesh()->GetName() : FString();
+		if (!C || Mine.Contains(C) || C == SkiffRoot || C == WorksRoot || C->IsA<UInstancedStaticMeshComponent>()) continue; auto* S = Cast<UStaticMeshComponent>(C); FString N = S && S->GetStaticMesh() ? S->GetStaticMesh()->GetName() : FString(); N.RemoveFromStart(TEXT("SM_"));
 		if (N == TEXT("BW_Hull") || N == TEXT("BW_Bogie") || N.StartsWith(TEXT("BW_Rails"))) { C->DestroyComponent(); continue; } const FVector At = C->GetRelativeLocation(); if (At.Size2D() < 1) C->SetRelativeLocation(At + FVector(N.Contains(TEXT("Intake")) ? Ship::Long : -Ship::Long, 0, 0)); else C->SetRelativeLocation(FVector(Ship::Moved(FVector2D(At)), At.Z));
 	}
 	for (auto* N : {TEXT("BW2_Hull"), TEXT("BW2_BlankingPlate")}) WCA::AddMesh(this, RootComponent, N, FTransform::Identity); RailPart = WCA::AddMesh(this, RootComponent, TEXT("BW2_Rails"), FTransform::Identity);
