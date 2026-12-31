@@ -3,20 +3,23 @@ B='head'
 def hood():
  begin()
  def draft(p,j,a):
+  # Cut on the bias. Keep each ring on the crest or valley of one roll,
+  # instead of stepping across a ridge on constant-height horizontal slices.
   z=p.z
-  h=gauss(z-1545,68);amp=1.24*sin(7*a+.029*z)+.8*sin(11*a-.015*z)
-  for k,f in enumerate([1498,1517,1538,1558,1584,1604]):
-   v=z-f-13*sin(2*a+k*.49)-7*sin(a-.57*k)
-   amp+=(6.8*gauss(v,6.1)-3.1*gauss(v-8,7.2))*(.73+.26*cos(3*a-k))
-  amp+=h*7.4*sin(5*a+z*.083)+6.5*sin(8*a+.03*z)*gauss(z-1635,49)+4.2*sin(5*a-.065*z)*gauss(z-1609,46)
-  amp+=gauss(z-1600,57)*gauss(abs(a)-1.24,.55)*(4.1*sin(17*a+.06*z)+3.7*sin(11*a+.088*z))
-  return p+V((cos(a),sin(a),0))*amp+Z*(3*sin(2*a+z*.021)*h)
+  weight=gauss(z-1533,83)
+  wrap=(13*sin(a+.51)+8.3*sin(2*a-.025*z)+3.9*cos(3*a+z*.016))*weight
+  r=.66*sin(5*a+z*.022)+.57*sin(7*a-z*.013)
+  for i,c in enumerate((1487,1515,1544,1571,1596)):
+   t=z-c
+   r+=(10.6*gauss(t,9.4)-5.4*gauss(t+10.9,6.7))*(.85+.17*sin(2*a+.74*i))
+  r+=3.6*weight+2.3*gauss(z-1618,48)*sin(5*a+.023*z)
+  return p+V((cos(a),sin(a),0))*r+Z*wrap
  spec=[(1443,-6,76,83),(1463,-3,79,82),(1481,-4,78,78),(1501,-1,74,73),(1516,-3,73,71),(1534,-2,76,74),(1555,4,85,78),(1577,6,92,81),(1600,3,99,84),(1626,0,103,85),(1656,-1,104,86),(1681,-3,103,85),(1706,-3,99,82),(1732,-4,83,69),(1750,-4,54,41),(1758,-4,23,21)]
  def row(z):
   x,r,y=[np.interp(z,[q[0] for q in spec],[q[k] for q in spec]) for k in (1,2,3)]
   return (z,x,0,r,y)
- rows=loft([row(z) for z in list(range(1443,1615,5))+[1623,1636,1650,1663,1678,1692,1706,1720,1732,1743,1750,1758]],0,trunk,52,.97,draft)
- for i in (8,44):tube([q[i]*1.0005 for q in rows],1.3,0,trunk,4)
+ rows=loft([row(z) for z in [1443,1454,1465,1472]+list(range(1475,1615,4))+[1623,1636,1650,1663,1678,1692,1706,1720,1732,1743,1750,1758]],0,trunk,62,.99,draft)
+ # Knitted liner has no projecting side cord.
  close('Hood','neck_01',(0,0,1532))
 def hat():
  begin()
@@ -108,9 +111,17 @@ def mask():
   # Pressed peripheral return on the face cup.
   edge=[rows[j][24+s*k]+X*1.65+Y*s*1 for j,k in [(11,2),(10,3),(9,4),(8,6),(7,7),(6,7),(5,7),(4,7),(3,7),(2,6),(1,5),(0,1)]]
   tube(edge,2.1,4,B,7)
-  p=[(86,64,1588),(49,80,1592),(10,88,1600),(-29,84,1606),(-70,67,1613),(-96,39,1618),(-105,0,1621)]
+  # Sample the actual hood for the elastic under the ear and across the nape.
+  from mathutils.bvhtree import BVHTree
+  hood=parts['Hood'].data;tree=BVHTree.FromPolygons([v.co*1000 for v in hood.vertices],[f.vertices[:] for f in hood.polygons])
+  p=[(86,64,1588)]
+  for a in np.linspace(.87,pi,19):
+   d=V((cos(a),sin(a)*s,0));z=1588+32*(a-.87)/(pi-.87)
+   loc=tree.ray_cast(d*157+Z*z,-d)[0]+d*4
+   p.append((loc.x,abs(loc.y),z))
   stripe([(x,y*s,z) for x,y,z in p],13,3,B,Z,4)
-  frame((30,s*86,1598),X,Z,23,17,2,5,B,5)
+  # Continuous cloth-covered mask web. No detached metal tabs at the filter.
+  tube([(x,(y+.65)*s,z-4) for x,y,z in p],.88,3,B,4)
  c=V((145,0,1567));n=V((1,0,-.1)).normalized()
  for s in signs:
   tube([(101,16*s,1640),(121,18*s,1624),(125,37*s,1609),(122,55*s,1596),(122,59*s,1582),(117,57*s,1551),(109,38*s,1539),(93,23*s,1533)],2.22,4,B,7)

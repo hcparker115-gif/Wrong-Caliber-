@@ -28,11 +28,19 @@ import inspect,linecache
 src=inspect.getsource(motion.pose)
 src=src.replace("  if name in ('Wave','Point') and s<0:", "  if name in ('Idle','Wave','Point') and s<0:target.y-=77;target.x-=16\n  if name in ('Wave','Point') and s<0:")
 src=src.replace('140+180*pulse','140+180*pulse+(62*max(0,1-3*t)**2 if s<0 else 0)')
+src=src.replace('  if name in (\'Idle\',\'Wave\',\'Point\') and s<0:',"  if lateral and s<0:target.y-=32\n  if name in ('Idle','Wave','Point') and s<0:")
+import sway
+motion.sway=sway
+src+='\n sway.animate(rig,name,t)\n'
 key='<01 hand clearance>';linecache.cache[key]=(len(src),None,src.splitlines(True),key)
 exec(compile(src,key,'exec'),vars(motion))
+src2=inspect.getsource(motion.animate).replace('  pose(o,name,(frame-1)/(sc.frame_end-1))','  pose(o,name,(frame-1)/(sc.frame_end-1))\n  sway.animate(o,name,(frame-1)/(sc.frame_end-1),True)')
+exec(src2,vars(motion))
 arm=motion.create();fab.rig=arm
 def count():print('total',sum(tris(o) for o in parts.values() if not o.name.startswith('FP_')),flush=True)
-if job.startswith('head'):
+if job.startswith(('kit','mixkit')):exec(compile((h/'kiln.py').read_text(encoding='utf8'),'kiln.py','exec'))
+elif job in ('elbowtest','armplates'):exec(compile((h/'armproof.py').read_text(),'armproof.py','exec'))
+elif job.startswith('head'):
  respirator.build();count();light(1.58)
  shot(job,(32,0,1628),-36,-14,735,920,391,7)
  shot(job+'Front',(27,0,1620),0,0,522,640,420,4)

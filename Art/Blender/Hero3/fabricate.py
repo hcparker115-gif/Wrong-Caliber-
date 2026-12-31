@@ -21,8 +21,10 @@ def mat(group,slot='Surface'):
   if k==3:
    nn=n.new('ShaderNodeNormalMap');nn.location=(-340,-160);nn.inputs[0].default_value=.84;link(node.outputs[0],nn.inputs[1]);link(nn.outputs[0],sh.inputs['Normal'])
  if slot=='Surface':fibre.nodes(m,sh,nn,out)
+ if group=='Yard':sh.inputs['Specular IOR Level'].default_value=.146
  if group=='Drill':sh.inputs['Specular IOR Level'].default_value=.145
- if group=='Leather':sh.inputs['Specular IOR Level'].default_value=.31
+ if group=='Leather':sh.inputs['Specular IOR Level'].default_value=.213
+ if group=='Head' and slot=='Surface':sh.inputs['Specular IOR Level'].default_value=.24
  if slot in ('LampGlass','SmokeGlass'):
   sh.inputs['Transmission Weight'].default_value=.80 if slot=='LampGlass' else .045;sh.inputs['IOR'].default_value=1.46
   sh.inputs['Coat Weight'].default_value=.022
@@ -76,23 +78,37 @@ def close(name,bone,socket,group='Head'):
  for j,k in indexes.items():me.polygons[j].material_index=mslots.index(k)
  lay=me.uv_layers.new(name='UVMap');lay.data.foreach_set('uv',[x for pair in mesh.coords for x in pair])
  if name in ('Belt','Cup','Pouch','Glove_r','Glove_l','Boot_l','Boot_r','Sling','FP_Hide','Boiler'):
+  bounds=[(min(v.co[i] for v in me.vertices),max(v.co[i] for v in me.vertices)) for i in range(3)]
   # Orthogonal hide and tin cuts, measured in metres, so long thin parts keep uniform grain.
   for f in me.polygons:
    idx=f.loop_start;u,v=lay.data[idx].uv;tile=int(u*4)+4*(3-int(v*4))
    if name=='Boiler':
-    if tile!=15:continue
+    if tile not in (15,2):continue
    elif tile not in (0,1,2,3,4,5,8,10,12,13):continue
    axis=max(range(3),key=lambda k:abs(f.normal[k]));a,b=[k for k in range(3) if k!=axis]
    span=.188 if name in ('Pouch','Cup') else .142 if tile else .109
-   def wrap(x):return .04+.92*abs((x/span+1.31)%2-1)
+   # A mirrored repeat can flatten a whole triangle across the fold line.
+   # Select one chart per face and keep the two local slopes nonzero.
+   if tile==2 and group=='Drill':span=.207
+   def chart(axis):
+    if name in ('Pouch','Glove_r','Glove_l'):
+     lo,hi=bounds[axis]
+     return lambda x:.04+.92*(x-lo)/(hi-lo)
+    points=[me.vertices[me.loops[i].vertex_index].co[axis] for i in f.loop_indices]
+    lo,hi=min(points),max(points);mid=(lo+hi)*.5
+    scale=min(.90/span,.93/max(hi-lo,1e-7))
+    anchor=.50+.78*((mid/span+.173)%1-.5)
+    offset=max(.032-lo*scale,min(.968-hi*scale,anchor-mid*scale))
+    return lambda x:offset+scale*x
+   ua=chart(a);vb=chart(b)
    for i in f.loop_indices:
-    p=me.vertices[me.loops[i].vertex_index].co;lay.data[i].uv=uv(tile,wrap(p[a]),wrap(p[b]))
+    p=me.vertices[me.loops[i].vertex_index].co;lay.data[i].uv=uv(tile,ua(p[a]),vb(p[b]))
  if group=='Head':
   # Stamp the return lips at a constant scale. Meridional UVs elongate
   # tiny enamel chips along long, narrow turned edges.
   for f in me.polygons:
    u,v=lay.data[f.loop_start].uv;tile=int(4*u)+4*(3-int(4*v))
-   if tile not in (1,2,5,6,8,10,13,15) or (name=='HardHat' and f.center.z>1.714 and tile==1):continue
+   if tile not in (1,2,5,6,8,10,13,15) or (name=='HardHat' and f.center.z>1.694 and tile==1) or (name.startswith('Filter') and tile==10 and len(f.vertices)==3):continue
    a=max(range(3),key=lambda k:abs(f.normal[k]));j0,j1=[k for k in range(3) if k!=a]
    span=.105 if tile in (1,2,8,15) else .089
    def tap(t):return .06+.88*abs((t/span+1.48)%2-1)
@@ -112,6 +128,16 @@ def close(name,bone,socket,group='Head'):
     for i in f.loop_indices:
      p=me.vertices[me.loops[i].vertex_index].co*1000
      lay.data[i].uv=uv(10,sat((p.x+100)/307),sat(p.z/184))
+ # Brass on routed rods and rings uses a constant physical scratch length.
+ for f in me.polygons:
+  u,v=lay.data[f.loop_start].uv
+  if int(4*u)+4*(3-int(4*v))!=6:continue
+  axis=max(range(3),key=lambda k:abs(f.normal[k]))
+  x,y=[k for k in range(3) if k!=axis]
+  for li in f.loop_indices:
+   t=me.vertices[me.loops[li].vertex_index].co
+   def mirror(x):return .02+.96*abs((x/.048+1.17)%2-1)
+   lay.data[li].uv=uv(6,mirror(t[x]),mirror(t[y]))
  fibre.assign(me,name,group)
  ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob)
  gs={b:ob.vertex_groups.new(name=b) for b in set(k for w in mesh.ws for k in w)}
@@ -125,7 +151,8 @@ def close(name,bone,socket,group='Head'):
   if name=='Lamp' and f.material_index==0 and .111<f.calc_center_median().x<.135 and abs(f.normal.x)>.23:f.smooth=False
   if name.startswith('Filter') and len(f.verts)==3:f.smooth=False
  for e in bm.edges:
-  if e.is_manifold and e.calc_face_angle()>1.06:e.smooth=False
+  if name=='Boiler' and e.verts[0].co.y<-.202 and 1.076<e.verts[0].co.z<1.241:continue
+  if name!='Hood' and e.is_manifold and e.calc_face_angle()>1.06:e.smooth=False
  bmesh.ops.triangulate(bm,faces=list(bm.faces));signed(bm,True)
  bm.to_mesh(me);bm.free();me.update()
  ob.parent=rig;ob.modifiers.new('Working Party','ARMATURE').object=rig

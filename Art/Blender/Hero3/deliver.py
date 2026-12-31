@@ -1,5 +1,6 @@
 import viewmodel
-if job in ('joint','fit'):
+if job=='folds':exec(compile((h/'foldproof.py').read_text(),'foldproof.py','exec'))
+elif job in ('joint','fit'):
  exec(compile((h/'fitproof.py').read_text(encoding='utf8'),'fitproof.py','exec'))
 elif job in ('detail','trim','gear','inspect'):
  light(1.25)
@@ -27,7 +28,7 @@ else:
    obj.parent=arm;obj.parent_type='BONE';obj.parent_bone=data['bone'];obj.empty_display_type='ARROWS';obj.empty_display_size=.025
    bone=arm.data.bones[data['bone']];obj.matrix_basis=(bone.matrix_local@Matrix.Translation(Y*bone.length)).inverted()@Matrix.Translation(V(data['position_mm'])*.001)
    obj.hide_set(True)
-  light(1.28);floorplane();portrait();shot(None,(0,8,902),-39,1.8,770,1650,1870,14)
+  light(1.28);floorplane();portrait();shot(None,(0,8,902),-44,1.8,770,1650,1870,14)
   bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get()
   trees={k:BVHTree.FromObject(parts[k],dg) for k in ('Glove_l','Glove_r','Drill','Belt','Pouch','Clip','Chain','Rag','Cup','Sling')}
   overlap={a+' vs '+b:len(trees[a].overlap(trees[b])) for a in ('Glove_r','Glove_l') for b in list(trees)[2:]}
@@ -42,6 +43,7 @@ else:
   bpy.ops.wm.save_as_mainfile(filepath=str(dest),relative_remap=True,compress=True)
   bpy.ops.wm.open_mainfile(filepath=str(dest))
   print('scene verify',len(bpy.data.actions),len(bpy.data.objects['Armature'].data.bones),[im.name for im in bpy.data.images if im.source=='FILE' and not os.path.isfile(bpy.path.abspath(im.filepath))],flush=True)
+  exec(compile((h/'swingcheck.py').read_text(),'swingcheck.py','exec'))
  elif job in ('fp','refresh'):
   if job=='refresh':exec(compile((h/'export.py').read_text(encoding='utf8'),'export.py','exec'))
   for k,o in parts.items():o.hide_render=not k.startswith('FP_');o.hide_set(False)

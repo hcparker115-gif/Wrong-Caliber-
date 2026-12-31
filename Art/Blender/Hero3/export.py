@@ -63,10 +63,17 @@ for name,ob in parts.items():
    bpy.data.objects.remove(clone,do_unlink=True);clone=simplify(ob,min(.96,factor*1.28));row=audit(clone,True);row['lod']=i
   report[name].append(row)
   if any(row[k] for k in ['boundary','nonmanifold','badverts','flipped','inconsistent','unnormalized','zero']) or row['weights']>4 or not row['tris']:print('ISSUE',name,row,flush=True)
+  sway.morph(clone,name,arm,False)
   send(clone,out/name/('SK_'+name+('_LOD'+str(i) if i else '')+'.fbx'))
   if i:bpy.data.objects.remove(clone,do_unlink=True)
+  elif clone.data.shape_keys:clone.shape_key_clear()
  print('RESULT',name,[q['tris'] for q in report[name]],flush=True)
  (out/'Geometry.json').write_text(json.dumps(report,indent=1))
 for name in (['Fall'] if job=='fall' else [] if refresh else CLIPS):
  act=motion.animate(arm,name);send(None,out/'Anim'/('A_'+name+'.fbx'));arm.animation_data_clear()
+sway.curves()
 (out/'Clips.json').write_text(json.dumps(CLIPS,indent=1))
+
+if not refresh:
+ import morphnames
+ morphnames.preserve(out)

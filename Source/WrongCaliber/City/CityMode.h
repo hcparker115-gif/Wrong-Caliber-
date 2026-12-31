@@ -13,6 +13,8 @@ enum class ECityPage : uint8 { None, Title, Pick, Pause, Settings, Report };
 USTRUCT()
 struct FCityLoot { GENERATED_BODY() FVector P = FVector::ZeroVector; int32 Kind = 0; bool bGone = false; UPROPERTY() TArray<TObjectPtr<USceneComponent>> Parts; };
 
+void CityNote(const FString& S);      // a line in the log and, in unattended runs, in the check file
+
 UCLASS()
 class AWCCityWorld : public AActor
 {
@@ -43,7 +45,7 @@ public:
 	bool bTold = false; FCityMap Map; float SurveyIn = 2; void Survey(float Dt); void Mapped(float Real);
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
-	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Road(float Real); void Haul(float Real); void Flown(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
+	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Road(float Real); void Haul(float Real); void Flown(float Real); void Elder(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
 	void Guide(); void DrawWay(float Dt); void Lookout(float Dt); void Bridge(float Real); void Factory(float Real); void Overhead(float Real); float SightIn = 0, DeepIn = 0, CryIn = 25; bool bCried = false; TArray<FVector> Deep; void Shots(float Real); void Clicks(float Real); void Wheel(float Real); void Legs(float Real); void Belts(float Real); void Freight(float Real); void Corners(float Real); void Spliced(float Real); void Skipped(float Real); void Lanes(float Real); void Fences(float Real); void Twins(float Real); void Savings(float Real); void Salvage(float Real); void Widened(float Real); void Towns(float Real); void Stations(float Real); void Neighbours(float Real); void Tour(float Dt); void Snap(const FString& N);
 	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;

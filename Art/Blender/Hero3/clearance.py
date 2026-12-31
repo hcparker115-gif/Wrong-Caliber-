@@ -31,7 +31,7 @@ results=[]
 for j,e in enumerate(json.loads((out/'Contacts.json').read_text())):
  pos=np.fromfile(tmp/f'p{j}.dat','f').reshape(-1,3).astype('d')
  tests={}
- for a,b in [('Glove_r','Pouch'),('Glove_r','Cup'),('Glove_r','Chain'),('Glove_r','Rag'),('Glove_l','Belt'),('Glove_r','Belt'),('Glove_r','Drill'),('Glove_l','Drill'),('Chain','Drill'),('Rag','Cup'),('Rag','Pouch'),('Cup','Drill'),('Pouch','Drill'),('Rag','Drill'),('Boot_l','Boot_r'),('Glove_l','Glove_r')]:
+ for a,b in [('Glove_r','Pouch'),('Glove_r','Cup'),('Glove_r','Chain'),('Glove_r','Rag'),('Glove_l','Belt'),('Glove_r','Belt'),('Glove_r','Drill'),('Glove_l','Drill'),('Chain','Drill'),('Rag','Cup'),('Rag','Pouch'),('Cup','Drill'),('Pouch','Drill'),('Drill','Pouch'),('Rag','Drill'),('Boot_l','Boot_r'),('Glove_l','Glove_r')]:
   hit=test(pos[items[a][1]],pos[items[b][0]])
   if hit:tests[a+' in '+b]=hit
  results.append([e['clip'],e['frame'],tests])

@@ -10,8 +10,8 @@
 
 void AWCCityMode::Country(float Real)
 {
-	static float At = 0, Worst = 0, Sum = 0, Slow = 0; static int32 K = -1, n = 0, Late = 0; static float T0 = 0; static FVector2D P0, P1; At += Real; City->bGo = false; auto Note = [](const FString& S) { UE_LOG(LogTemp, Display, TEXT("%s"), *S); };
-	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("LAND %s %s | tiles %d dug %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, Field->Loaded(), Field->Kept(), *More)); };
+	static float At = 0, Worst = 0, Sum = 0, Slow = 0; static int32 K = -1, n = 0, Late = 0; static float T0 = 0; static FVector2D P0, P1; At += Real; City->bGo = false;
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { CityNote(FString::Printf(TEXT("LAND %s %s | tiles %d dug %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, Field->Loaded(), Field->Kept(), *More)); };
 	auto Look = [&](const FVector2D& P, float Up, float Yaw, float Pitch) { bCam = true; CineAt = FVector(P, FMath::Max(0.f, CityLand::Height(P.X, P.Y)) + Up); CineLook = FRotator(Pitch, Yaw, 0); CineFov = 75; };
 	if (K < 0 && At > 3)
 	{
@@ -26,7 +26,7 @@ void AWCCityMode::Country(float Real)
 	{
 		// Six postcards. The world has to catch up by itself, the way it would for a player who fell asleep on a train.
 		const auto& Pl = CityLand::Places(); static const int32 Who[] = {1, 2, 4, 5, 7, 12}; const FLandPlace& Q = Pl[Who[K]]; const FVector2D D = CityTurn(FVector2D(1, 0), Q.Yaw); if (K == 0 && At - T0 < 1) { Look(FVector2D(26000, 0), 900, 0, -8); } else Look(Q.P - D * (K & 1 ? 14000 : 9000), K & 1 ? 2600 : 500, Q.Yaw, K & 1 ? -12 : -2);
-		if (At - T0 > 5 && n == 0) { Snap(FString::Printf(TEXT("l_%d"), K)); n = 1; Note(FString::Printf(TEXT("LAND ok   postcard %d of %s, %d buildings, ring %d, walls up %d"), K, *Q.Name, Scene->In(Q), CityLand::Ring(Q.P), Scene->Walls())); } if (At - T0 > 6) { ++K; T0 = At; n = 0; }
+		if (At - T0 > 5 && n == 0) { Snap(FString::Printf(TEXT("l_%d"), K)); n = 1; CityNote(FString::Printf(TEXT("LAND ok   postcard %d of %s, %d buildings, ring %d, walls up %d"), K, *Q.Name, Scene->In(Q), CityLand::Ring(Q.P), Scene->Walls())); } if (At - T0 > 6) { ++K; T0 = At; n = 0; }
 	}
 	else if (K == 6)
 	{
@@ -39,7 +39,7 @@ void AWCCityMode::Country(float Real)
 	{
 		// Dig, leave, come back.
 		static FVector2D Hole(420000, 60000); static float Was = 0; const int32 x = AWCField::IX(Hole.X), y = AWCField::IY(Hole.Y); if (n == 0) { Was = Field->Raw(x, y); FCityLot L{InPlace, 0.}; Field->Take(x, y, 30, &L); n = 1; } Look(Hole + FVector2D(600000, 0), 900, 0, -8);
-		if (At - T0 > 11) { Is(TEXT("a hole stays a hole"), FMath::Abs(Field->Raw(x, y) - (Was - FMath::Min(Was, 30.f))) < .1f && Field->Loaded() < 1500, FString::Printf(TEXT("was %.0f now %.0f"), Was, Field->Raw(x, y))); Note(TEXT("LAND done")); ++K; }
+		if (At - T0 > 11) { Is(TEXT("a hole stays a hole"), FMath::Abs(Field->Raw(x, y) - (Was - FMath::Min(Was, 30.f))) < .1f && Field->Loaded() < 1500, FString::Printf(TEXT("was %.0f now %.0f"), Was, Field->Raw(x, y))); CityNote(TEXT("LAND done")); ++K; }
 	}
 }
 
@@ -47,7 +47,7 @@ void AWCCityMode::Country(float Real)
 void AWCCityMode::Road(float Real)
 {
 	static float At = 0, Worst = 0, T0 = 0; static int32 K = 0, i = 0, Late = 0, n = 0; static double Far = 0; static FVector2D P0, Was; At += Real; AWCCity* C = City; auto* P = Player(); if (!P || At < 4) return; auto Note = [](const FString& S) { UE_LOG(LogTemp, Display, TEXT("%s"), *S); }; const auto& W = CityLand::Roads()[1].P;
-	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { Note(FString::Printf(TEXT("ROAD %s %s | x %.0f y %.0f, %.0f m so far, tray %.0f fuel %.0f m, alive %d, walls %d, tiles %d dug %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, C->Frame().P.X, C->Frame().P.Y, Far / 100, C->InTray(), C->Fuel / 100, Mobs->Alive(), Scene->Walls(), Field->Loaded(), Field->Kept(), *More)); };
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { CityNote(FString::Printf(TEXT("ROAD %s %s | x %.0f y %.0f, %.0f m so far, tray %.0f fuel %.0f m, alive %d, walls %d, tiles %d dug %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, C->Frame().P.X, C->Frame().P.Y, Far / 100, C->InTray(), C->Fuel / 100, Mobs->Alive(), Scene->Walls(), Field->Loaded(), Field->Kept(), *More)); };
 	auto Cam = [&](const FVector& A, const FVector& B) { bCam = true; CineAt = C->Frame().Out(A); CineLook = (C->Frame().Out(B) - CineAt).Rotation(); CineFov = 70; }; P->HP = 100; C->HouseHP = C->HouseMax();
 	if (K == 0) { i = 6; const FVector2D D = W[i + 1] - W[i]; C->Settle(W[i], float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)))); C->Fuel = C->FuelMax; P0 = Was = W[i]; ++i; K = 1; T0 = At; return; }
 	if (K == 1)
@@ -60,6 +60,6 @@ void AWCCityMode::Road(float Real)
 	{
 		// Three hundred metres off, on foot, and alone. For now.
 		const FVector2D Q = C->Frame().P + FVector2D(0, 30000); P->Where = ECityWhere::Ground; P->P = FVector(Q, Field->DriveAt(Q.X, Q.Y)); C->Heat = 60; if (At - T0 < 22) return; int32 Me = 0, Ship_ = 0; for (int32 m = 0; m < AWCMobs::Max; ++m) if (Mobs->Live(m)) { const FVector2D X(Mobs->At(m)); Me += FVector2D::Distance(X, Q) < 13000; Ship_ += FVector2D::Distance(X, C->Frame().P) < 13000; }
-		Snap(TEXT("r_alone")); Is(TEXT("trouble follows the player"), Mobs->Out() && Me > 5 && Ship_ < Me, FString::Printf(TEXT("%d round the player, %d round the ship"), Me, Ship_)); Note(TEXT("ROAD done")); K = 3;
+		Snap(TEXT("r_alone")); Is(TEXT("trouble follows the player"), Mobs->Out() && Me > 5 && Ship_ < Me, FString::Printf(TEXT("%d round the player, %d round the ship"), Me, Ship_)); CityNote(TEXT("ROAD done")); K = 3;
 	}
 }

@@ -72,7 +72,7 @@ namespace
 void AWCField::Keep(FArchive& A)
 {
 	// A thirty-second of a centimetre is a thirty-second of a round. Only tiles somebody has dug are written down.
-	TArray<uint16> Q; if (!A.IsLoading()) Q.Add(2); A << Q; auto In = [](uint16 v) { return v / 32.f; }; auto Out = [](float v) { return uint16(FMath::Clamp(FMath::RoundToInt32(v * 32), 0, 65535)); }; constexpr int32 N = Chunk * Chunk;
+	TArray<uint16> Q; if (!A.IsLoading()) Q.Add(2); A << Q; if (A.IsLoading()) { const double n = Net; Stop(); Forget(); Net = n; } /* holes made behind the title are not part of the saved city */ auto In = [](uint16 v) { return v / 32.f; }; auto Out = [](float v) { return uint16(FMath::Clamp(FMath::RoundToInt32(v * 32), 0, 65535)); }; constexpr int32 N = Chunk * Chunk;
 	if (A.IsLoading() && Q.Num() == 80000)
 	{
 		// From when the world was one street, 400 by 200.
@@ -231,4 +231,16 @@ FString AWCCityMode::SaveDiff()
 	FHead H; if (!Read(Path(), H, true)) return TEXT("no file"); TMap<FName, TArray<uint8>> A, B; { FMemoryReader R(H.Data); R << A; } TArray<uint8> D; { FMemoryWriter W(D); Pack(W); } { FMemoryReader R(D); R << B; } FString Out;
 	for (auto& K : A) { const auto* Q = B.Find(K.Key); if (!Q) { Out += K.Key.ToString() + TEXT(" missing; "); continue; } if (*Q == K.Value) continue; int32 i = 0, n = 0; while (i < Q->Num() && i < K.Value.Num() && (*Q)[i] == K.Value[i]) ++i; for (int32 k = i; k < Q->Num() && k < K.Value.Num(); ++k) n += (*Q)[k] != K.Value[k]; Out += FString::Printf(TEXT("%s differs from byte %d of %d (now %d), %d bytes; "), *K.Key.ToString(), i, K.Value.Num(), Q->Num(), n); }
 	return Out;
+}
+
+// Opens a copy of somebody's older save, then plays on for a while: is everything still there, standing up, and working?
+void AWCCityMode::Elder(float Real)
+{
+	static float At = 0; const float W = At; At += Real; auto* P = Player(); if (!P) return; auto On = [&](float a) { return W < a && At >= a; }; static double Sorted = 0; static int32 Things = 0; static FVector2D From0;
+	auto Is = [&](const TCHAR* N, bool bOk, const FString& More = FString()) { const FVector2D S = City->Frame().P; CityNote(FString::Printf(TEXT("OLD %s %s | things %d belts %d money %.0f sorted %.0f shipped %d fuel %.0f of %.0f town %d ship %.0f %.0f feet %.0f drone %d %s"), bOk ? TEXT("ok  ") : TEXT("FAIL"), N, City->Things.Num(), City->Line.Belts(), City->Money, City->Sorted, City->Orders.Shipped, City->Fuel, City->FuelMax, AWCField::Town, S.X, S.Y, P->L.Z, int32(City->Drone.S), *More)); };
+	if (On(3)) { FString Old; FParse::Value(FCommandLine::Get(), TEXT("wcold="), Old); const bool bCopy = IFileManager::Get().Copy(*Path(), *Old, true) == COPY_OK; Is(TEXT("opens"), bCopy && Continue(), Old); Sorted = City->Sorted; Things = City->Things.Num(); From0 = City->Frame().P; }
+	if (On(6)) { Is(TEXT("everything is aboard"), City->Things.Num() == Things && Things > 5 && City->Line.Belts() > 0 && City->FuelMax >= AWCCity::TankAt(City->Level[5])); Is(TEXT("standing on the deck"), P->Where == ECityWhere::Aboard && P->L.Z > 50); Snap(TEXT("old_1")); }
+	if (On(8)) P->Look(City->Frame().Yaw, -12); if (On(9)) Snap(TEXT("old_2")); if (On(10) && City->Orders.Shipped < 2) City->Orders.Shipped = 2;
+	if (On(16)) Is(TEXT("the drone has come"), City->Drone.S != FCityDrone::None); if (On(17)) { City->bGo = true; }
+	if (On(45)) { Is(TEXT("still working"), City->HouseHP > 0 && City->Things.Num() >= Things - 2 && City->Sorted >= Sorted, FString::Printf(TEXT("sorted %+.0f, moved %.0f cm"), City->Sorted - Sorted, (City->Frame().P - From0).Size())); Snap(TEXT("old_3")); CityNote(TEXT("OLD done")); }
 }

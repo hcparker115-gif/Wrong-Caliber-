@@ -15,6 +15,9 @@ for k,lods in expected.items():
   ob=next(o for o in bpy.context.scene.objects if o.type=='MESH')
   bm=bmesh.new();bm.from_mesh(ob.data);islands,negative=signed(bm)
   j=dict(triangles=tris(ob),bones=len(arm.data.bones),flipped=negative,nonmanifold=sum(not e.is_manifold for e in bm.edges),inconsistent=sum(not e.is_contiguous for e in bm.edges),weights=max(len(v.groups) for v in ob.data.vertices),materials=[m.name for m in ob.data.materials],uv=len(ob.data.uv_layers))
+  if k in ('Chain','Cup','Rag','Pouch'):
+   j['morphs']=[q.name for q in ob.data.shape_keys.key_blocks][1:] if ob.data.shape_keys else []
+   if len(j['morphs'])!={'Pouch':1,'Cup':3,'Chain':2,'Rag':5}[k]:print('MISSING MORPH',file.stem,j,flush=True)
   check[file.stem]=j
   if j['triangles']!=r['tris'] or j['bones']!=53 or j['weights']>4 or j['flipped'] or j['nonmanifold'] or j['inconsistent']:print('CHECK',file.stem,j,flush=True)
   bm.free()

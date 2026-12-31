@@ -13,9 +13,9 @@ def detail():
  h=np.zeros((m*2,m*2,3),'uint8')
  for k in range(4):
   if k==0:
-   a=pi*2*x*124;b=pi*2*y*124
+   a=pi*2*x*161;b=pi*2*y*161
    twill=.5+.49*cos((a-b)/4)
-   z=.38*(twill*cos(a)+(1-twill)*cos(b))+.097*cos((a-b)/4)
+   z=.65*(twill*cos(a)+(1-twill)*cos(b))+.097*cos((a-b)/4)
   if k==1:
    a=2*pi*x*74;b=2*pi*y*146
    z=.66*cos(a+.51*sin(b))*(.70+.3*cos(b*.5))+.26*cos(b)+.13*cos(a*.25)
@@ -56,13 +56,13 @@ def atlas(name):
     src=mix(mix(ba,fr,sat(cos(angle)*3+.5)),sample(ref,sy+dep*cos(angle),z),g(cos(angle),.48)*.77)
     c+=np.clip((src-blur(src,2.1))*.39,-9,10)
     with np.load(tmp/f'sculpt{j}.npz') as high:
-     clay=read(high['height'][::-1]);nm=read(high['normal'][::-1])
+     clay=read(high['height']);nm=read(high['normal'])
     spot=(g(v-.51,.14)*(.68+.31*cos(angle))+g(v-.878,.105)*sat(-cos(angle))*1.24+g(v-.133,.164)*1.24) if j>=12 else g(v-.12,.15)
     stain=sat(.33*a+.19*b+.104*d+.06*e+.62*spot-.30)
     oil=sat(.48*a+.21*b+.081*d-.13)*(g(v-.716,.139) if j>=12 else g(v-.225,.17))
     c=mix(c,rgb('342B22'),stain*.84);c=mix(c,rgb('211F1B'),oil*.78)
     c+=(np.clip(clay,-3,3)*3.15+2.4*a+1.7*b)[...,None]
-    c+=sat(spot*.42+.14*e+.18*b+.19*d-.47)[...,None]*rgb('261E14')
+    c+=sat(spot*.42+.14*e+.18*b+.19*d-.47)[...,None]*rgb('1A160F')
     rough-=.17*oil;rough+=.06*stain
     mask[:,:,0]=255*(1-.84*stain)*(1-.78*oil)
    if j==2:mask[:,:,0]=255*(1-.68*dirt)
@@ -86,9 +86,12 @@ def atlas(name):
    if hide and j==10:
     mud=sat((.56-v)*2.35+.21*b+.14*d+.1*e)
     c=mix(c,rgb('574333')+(6*d+4*e+5*f)[...,None],mud);rough+=.24*mud;relief+=mud*(.21*d+.26*f)
+  if hide and j==15:
+   c=rgb('33342B')+(4*a+4*b+4*d+3*e+5*f)[...,None]+trim[...,None]*rgb('28241A')
+   c+=sat(.5*e+.32*d+.55*f-.98)[...,None]*rgb('473C26');relief+=.071*e+.04*f
   if hide and j==11:
-   stripe=g(v-.173,.013)+.79*g(v-.21,.004)+.64*g(v-.283,.006)
-   c=mix(c,rgb('844537'),stripe*.86);c*=1-(.18*dirt+.055*b+.034*d)[...,None]
+   stripe=g(v-.69,.026)+.86*g(v-.73,.005)+.86*g(v-.642,.005)
+   c=mix(c,rgb('803628'),stripe*.95);c*=1-(.28*dirt+.065*b+.056*d+.15)[...,None]
    relief+=.12*stripe
   if hide and j==0:c+=((5*a+4*b+2.3*d)+7*cos(2*pi*u*25))[...,None];rough+=.05
   if (head and j in (5,6,10,13)) or (not head and j in (5,6)):
@@ -126,8 +129,11 @@ def atlas(name):
   if suit and j in (0,2,9,10,12,13,15):
    c*=rgb('B3A19A')/255
    # Irregular faded stress spots, with sparse chalk transfers on raised fibres.
-   fade=sat(.49*a+.34*b+.49*d+.32*e+.26*f-1.04)
-   c+=fade[...,None]*rgb('382E20')
+   fade=sat(.25*a+.30*b+.47*d+.49*e+.39*f-1.16)
+   stress=sat(1.04*g(edge,.054)+.7*trim)
+   if j in (0,9,10,12,13):stress=sat(stress+.72*spot+.23*g(cos(angle),.12)+.22*sat(clay-1.5))
+   weather=.37+.66*stress
+   c+=(weather*fade)[...,None]*rgb('221E12')
   if suit and j in (1,11,8):c*=.83
   if head and j==13:c=rgb('CFBFA3')+(.9*e+1.1*d)[...,None];rough=.131+.015*d;metal[:]=.975
   if head and j in (1,8,15,2):
@@ -141,12 +147,106 @@ def atlas(name):
    c*=.73;c+=((3*b+2.3*d+2.7*e)+3*cos(2*pi*u*93))[...,None]
    relief+=.23*cos(2*pi*u*93)*sin(2*pi*v*80)
   if hide and j in (1,2,3,8,10,12,13):
-   c*=.82;c+=sat(.65*g(edge,.045)+.26*b+.39*d+.25*e+.14*f-.76)[...,None]*rgb('483424')
+   ruboff=.37+.65*sat(.72*trim+g(edge,.062)+.61*creases+(.74*g(v-.12,.17) if j==10 else 0))
+   c*=.82;c+=(ruboff*sat(.65*g(edge,.045)+.26*b+.39*d+.25*e+.14*f-.76))[...,None]*rgb('33251B')
+  if head and j in (1,8,15):
+   # Spalled enamel. A shared rounded fracture field controls the metal exposure,
+   # rusty primer line, chalk lip and the depth of the step, including paint masks.
+   broad=field(13 if j==1 else 9);fracture=field(39)
+   knocks=.75*broad+.48*fracture+.31*d+.204*e+.111*f+.175*a
+   if j==1:
+    strap=g(v-.565,.066)+.68*g(v-.432,.047)
+    ridge=g(abs(sin(angle))-.145,.048)*sat((v-.55)*6)
+   else:strap=.23*g(edge,.055);ridge=.09*trim
+   knocks+=.54*ridge+.32*g(edge,.052)
+   cutoff=np.quantile(knocks[edge>0],.597 if j==8 else .669)
+   h=knocks-cutoff
+   if j==1:
+    # Missing flakes along the outboard crown bead and the corner below the lamp.
+    flake=np.zeros_like(u)
+    for x,y,w,r in ((.316,.698,.033,.068),(.343,.733,.016,.034),(.401,.793,.019,.056),(.43,.686,.031,.027),(.357,.843,.029,.062),(.256,.637,.015,.04),(.365,.631,.012,.025)):
+     flake=np.maximum(flake,1.25*g(u-x,w)*g(v-y,r))
+    h=np.maximum(h,flake-.61+.14*fracture+.094*d+.077*e+.045*f)
+   steel=sat(15*h+.5);primer=sat(15*(h+.114)+.5)-steel
+   lip=sat(17*(h+.21)+.5)-primer-steel
+   rust=sat(.47*a+.43*d+.61*e+.14*f-.12)
+   dry=rgb('A77C1A')+(6*a+4*b+5*d+5*e+5*f)[...,None]
+   grey=rgb('686462')+(10*a+8*b+6*d+7*e+8*f)[...,None]
+   c=mix(dry,grey,steel);c=mix(c,mix(rgb('38312C'),rgb('8E502B'),rust),primer)
+   c+=lip[...,None]*rgb('463C26')
+   grime=sat(.34*strap+.30*ridge+.24*dirt+.05*b)
+   c*=1-grime[...,None];metal=.018+.78*steel
+   rough=.719+.044*b+.05*e-.166*steel+.11*primer
+   relief=.061*f+.045*e-2.15*steel-.72*primer+.31*lip
+   mask[:]=0;mask[:,:,1]=255*(1-steel-primer)*(1-grime)
+   print('enamel',j,float((steel[edge>0]>.5).mean()),flush=True)
+  if head and j==10:
+   rim=sat((np.hypot(u-.5,v-.5)-.38)*8+.15*b+.05*e)
+   c=rgb('8E8A80')+(7*a+5*b+5*d+6*e+6*f)[...,None]
+   c=mix(c,rgb('3E332A'),rim*.72+.13*dirt)
+   rough=.48+.11*rim+.037*d+.035*f;metal=.78-.35*rim;relief=.067*f+.029*e
+  if head and j==0:
+   # Dyed charcoal wool. Fibre normals carry the stitches, without clouding.
+   c=rgb('211F1E')+(.56*a+.36*b+.8*e+1.8*f+1.9*sin(346*u+1.4*cos(560*v)))[...,None]
+   rough=.86+.017*e;relief=.023*f+.018*e+.085*cos(2*pi*u*93)*sin(2*pi*v*80)
+  if j==6:
+   # Cold yellow brass, oxide in folds of the shank and short buffing marks.
+   ox=sat(.49*b+.43*d+.24*e+.15*f+.37*a-.14+.56*g(edge,.067))
+   polish=sat(.5+.3*a-.34*b+.22*e-ox)
+   scratch=np.zeros_like(u)
+   alloy=np.random.default_rng(912)
+   for x,y,w,ang in alloy.random((106,4)):
+    along=(u-x)*cos(ang*6.28)+(v-y)*sin(ang*6.28)
+    across=(u-x)*sin(ang*6.28)-(v-y)*cos(ang*6.28)
+    scratch+=g(across+.00068*d,.00083+.001*w)*g(along,.013+.065*w)
+   scratch*=.36+.84*polish
+   c=mix(rgb('91804B')+(3*a+4*e+3*f)[...,None],rgb('3F3B26'),ox*.84)
+   c+=(scratch*.77+.56*polish)[...,None]*rgb('554629')
+   metal=.88-.41*ox;rough=.431+.225*ox-.084*polish+.022*f-.12*scratch
+   relief=.028*f+.022*e-.15*ox-.53*scratch
+  if suit and j in (0,2,9,10,12,13,15,8):
+   # Short dusty fibres and granular chalk transfer in place of directional smears.
+   c=mix(c,rgb('36372D') if j!=8 else rgb('433D34'),.22+u*0)
+   t=field(414);speck=sat(.65*t+.44*e+.32*d+.33*f+.18*b-1.21)
+   c+=(2.7*t+3.4*f+1.95*e+1.9*cos(2*pi*(u*337+v*83)))[...,None]
+   c+=(weather*speck)[...,None]*rgb('2F281A');relief+=.061*f+.04*t
+   if j in (0,9,10,12,13):c+=np.maximum(-3,np.minimum(clay,3))[...,None]*2.8
+   rough+=.083
+  if suit and j in (1,11):
+   # Coloured film and silver tape share dirt, lifting edges and stress cracks.
+   crack=np.zeros_like(u)
+   r=np.random.default_rng(78)
+   for i in range(42):
+    x,y,z=r.random(3);crack+=g(u-x+(v-y)*(.31-z*.64)+.005*b+.002*d,.0017+.001*z)*g(v-y,.16+.28*z)
+   scab=sat(.51*d+.42*e+.44*f+.42*b-.72+.41*trim)
+   c=mix(c,rgb('382F22'),sat(.19*dirt+.29*scab+.065*a+.51*crack+.19*trim+.13))
+   c+=((6*e+4*d+5*f+2.5*b))[...,None];c+=sat(.59*f+.39*d+.42*b-.94)[...,None]*rgb('534938')
+   rough+=.085+.15*scab;relief+=.09*f-.62*crack-.35*scab
+  if hide and j in (1,2,3,8,10,12,13):
+   # Hairline creases branch across the leather. Highlight one edge of each cut.
+   worn=sat(.44*a+.28*b+.47*d+.33*e+.31*f-.78)
+   cracks=np.zeros_like(u)
+   for i in range(51):
+    x,y,w=rng.random(3);ang=2*pi*w
+    r=(u-x)*cos(ang)+(v-y)*sin(ang)
+    side=(u-x)*sin(ang)-(v-y)*cos(ang)
+    cracks+=g(r+.008*a+.0025*b+.0012*d,.0016+.0011*w)*g(side,.028+.103*w)
+   cross=sat(.63*e+.43*f+.34*b+.28*d-.83)
+   c+=(3.5*d+2.7*e+3.5*f-18*cracks)[...,None]
+   c+=(ruboff*(worn*.24+cross*.16)+trim*.26)[...,None]*rgb('59422F')
+   c*=1-(.12*dirt+.04*a)[...,None]
+   rough+=.086+.097*worn+.08*cracks;relief+=.07*f+.06*e-.75*cracks+.21*cross
+   if j==10:
+    ground=sat(1.18-2.64*v+.29*b+.175*d+.17*e)
+    c=mix(c,rgb('514031')+(9*d+9*e+7*f)[...,None],ground*.85)
   normal=tex(relief)
   if suit and j in (0,9,10,12,13):
-   normal=unit(np.dstack([normal[:,:,:2]+nm[:,:,:2]*.8,np.maximum(.26,nm[:,:,2])]))
+   normal=unit(np.dstack([normal[:,:,:2]+nm[:,:,:2]*1.22,np.maximum(.26,nm[:,:,2])]))
   for arr,img in zip(arrays,(c,127.5+127.5*normal,rough*255,metal*255,mask)):
    arr[j//4*m:(j//4+1)*m,j%4*m:(j%4+1)*m]=np.uint8(np.clip(img,0,255))
+ if suit:
+  import elbow
+  elbow.finish(arrays)
  save(name,arrays);print(name,size,flush=True)
 if __name__=='__main__':
  detail()

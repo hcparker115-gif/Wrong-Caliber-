@@ -150,7 +150,35 @@ def chest(rows):
  for z in (13,16,19,22,24):stud(path[z]+X*3,5,6,b,X,10)
 def trouser(rows,s):
  from mathutils.bvhtree import BVHTree
- b=leg(s);outer=[smooth(r) for r in rows];skin(outer,12+int(s>0),b)
+ b=leg(s)
+ for _ in range(2):
+  rows=rows[:2]+[[p.lerp((a+c)*.5,.35) for p,a,c in zip(rows[j],rows[j-1],rows[j+1])] for j in range(2,11)]+rows[11:]
+ outer=[smooth(r) for r in rows]
+ if s<0:
+  # Slash and turn a slant pocket into the front panel. The two returns
+  # close into a recessed pocket bag within the same trouser shell.
+  slit=[];vv=[]
+  for j in list(range(42))+[42,42.16,42.32,42.6,42.78,43,44,45]:
+   row=[]
+   for i in range(64):
+    u=i/2;f=sat((u-7.85)/5.48)
+    w=sin(pi*f)**.68
+    n=radial(tau*u/32-pi)
+    target=41.22+2.07*f
+    d={42:-.22,42.16:-.085,42.32:-.01,42.6:.14,42.78:.22,43:.39}.get(j)
+    if d is not None:
+     h=j+sat(w*2.8)*(target+d-j)
+    elif j<42:h=j+sat(w*2.8)*sat((j-37)/5)*(target-.22-42)
+    else:h=j+sat(w*2.8)*sat((45-j)/2)*(target+.39-43)
+    extra={42:7,42.16:10.6,42.32:6.7,42.6:-19,42.78:-5,43:.2}.get(j,6.2*gauss(j-41,1.88))
+    p=lookup(outer,h,i)+w*extra*n
+    row.append(p)
+   vv.append(j/45);slit.append(row)
+  skin(slit,12,b,vv=vv)
+  lip=slit[43][16:27]
+  tube(lip,2.75,2,b,6)
+  sewing([p+radial(tau*(i+16)/64-pi)*1.6-Z*4.8 for i,p in enumerate(lip)],.73,7,b,8.8)
+ else:skin(outer,13,b)
  def surface(grid,wrap):
   m=len(grid[0]);return BVHTree.FromPolygons([p for r in grid for p in r],[(j*m+i,j*m+(i+1)%m,(j+1)*m+(i+1)%m,(j+1)*m+i) for j in range(len(grid)-1) for i in range(m-1+int(wrap))])
  twill=surface(outer,True)
@@ -178,14 +206,14 @@ def trouser(rows,s):
   sewing([p+X*2.8 for p in grid[6]],.7,7,b,9)
   tube([r[16]+X*1.4 for r in rows[38:]],2,2,'pelvis',6)
  # Gusseted cargo and rear wallet pockets are sewn directly onto the pressed leg.
- for k,j,width,height,fill in [(16+s*8,28.5,3.5,5.1,17 if s>0 else 9),(0,39.2,3.1,4.4,6)]:
+ for k,j,width,height,fill in [(16+s*8,28.5,3.5,5.1,6 if s>0 else 7),(0,39.2,3.1,4.4,6)]:
   def pt(a,t,h):
    u=k+a*width
    if not k:u=s*(2.9+a*2.63)
-   return lookup(rows,j+height*t+.17*sin(3*a+s),u,h+fill*(.47+.53*cos(a*pi*.5))*sin(2.02*t))
+   return lookup(rows,j+height*t+.17*sin(3*a+s),u,h-1.4+fill*cos(a*pi*.5)*sin(2.88*t))
   r=[[pt(i/4-1,l/6,2.8) for i in range(9)] for l in range(7)]
   n=Y*s if k else -X
-  line=sheet(r,-n*5.2,2,b);wire(line,1.67,2,b,4)
+  line=sheet(r,-n*6,2,b);wire(line,1.67,2,b,4)
   lid=[[pt(i/4-1,l,6.8) for i in range(9)] for l in (.80,.89,1.04,1.13)]
   line=sheet(lid,-n*4,2,b);wire(line,1.4,2,b,4)
   for p in [lid[1][1],lid[1][-2]]:stud(p+n*1.55,4,6,b,n,8)
@@ -195,17 +223,17 @@ def sleeve(rows,s):
  # while the outer cloth interpolates into the yoke above it.
  aft='upperarm'+side(s)
  # Mobile internal gusset lives inside the continuous armscye.
- oval((0,s*196,1413),(36,34,30),9+int(s>0),aft,18,10)
+ oval((0,s*196,1413),(33,31,26),9+int(s>0),aft,13,8)
  if s<0:
   # Concealed elbow return, attached to the upper sleeve at the armature hinge.
   def elbow_return(q):
    groups=b(q)
    return {key:.87*w+(.13 if key==aft else 0) for key,w in groups.items()}
-  oval((0,-294,1167),(29,29,40),9,elbow_return,18,10)
+  oval((0,-294,1167),(29,29,40),9,elbow_return,13,8)
  # Armscye sewn into the torso in seams.sew_yoke.
- hem(rows,17.25,20.68,b)
+ # The safety band is bonded to the sleeve loops in sew_yoke.
  # A stitched set-in seam replaces the circumferential shoulder band.
- tube([r[16+8*s] for r in rows[:29]],1.51,2,b,5)
+ # The continuous set-in cord follows the yoke vertices in sew_yoke.
  # Rolled hem has a turned inner wall. The fold winds slightly towards the outside.
  cuff=[]
  for j,(z,r) in enumerate([(1009,48),(1010,55),(1015,61),(1026,66),(1041,68),(1052,65),(1059,69),(1068,68),(1076,63),(1076,56),(1061,51),(1023,44)]):
@@ -213,13 +241,13 @@ def sleeve(rows,s):
   for a in sampleloop(36):
    rr=r+4*sin(3*a+s+.4*j)+1.81*cos(6*a+.7*j)+1.35*sin(a*8)
    p=V((36-.232*(z-1020)+rr*cos(a),s*(326-.204*(z-1020))+rr*.965*sin(a),z+7.7*sin(a)*s+4.3*cos(2*a+s)+3*sin(a*3+.2*j)))
+   if s<0:
+    p.x-=rr*.081*cos(a);p.y-=rr*.08*sin(a)
    row.append(p)
   cuff.append(row)
- connect([smooth(r) for r in cuff],8,b)
+ connect(cuff,8,b)
  for k in (2,6):wire(cuff[k],1.9,2,b,5)
  sewing(cuff[3]+[cuff[3][0]],.8,7,b,9)
- for k in range(8,25,3):
-  p=cuff[2][k];tube([p,p+Z*(-3.6-k%4)+X*1.65,p+Z*(-5-k%6)-Y*.8],.72,7,b,3)
  fore=[(877,74,354,31,28),(899,71,350,34,31),(916,67,348,34,31),(935,64,344,35,32),(961,57,338,37,34),(985,48,333,39,36),(1006,41,329,42,38),(1030,34,323,43,39),(1064,24,316,39,35),(1083,18,311,30,28)]
  loft([(z,x,y*s,r,w) for z,x,y,r,w in fore],14,b,28,.94,lambda p,j,a:p+radial(a)*(1.06*cos(3*a+.021*p.z)+1.2*gauss(a-1*s,.22)))
 def build():
