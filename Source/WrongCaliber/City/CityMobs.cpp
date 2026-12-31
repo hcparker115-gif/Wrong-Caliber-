@@ -5,21 +5,23 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
-namespace { constexpr float FallSec = 1.85f, Stays = 6, LodSwap = 2600, FarCull = 40000; const FTransform GHid(FQuat::Identity, FVector(0, 0, -5000), FVector::ZeroVector); }
+namespace { constexpr float FallSec = 1.85f, Stays = 6, LodSwap = 2600, FaceSwap = 750, FarCull = 40000; const FTransform GHid(FQuat::Identity, FVector(0, 0, -5000), FVector::ZeroVector); }
+// The last shift. Ring: 0 anywhere, 1 industry, 2 military, 3 the glow. Works: the one place where there are mostly these.
+namespace { struct FWho { const TCHAR* Name; int32 Ring; float Pace; EPlace Works; }; const FWho GWho[AWCMobs::Looks] = {{TEXT("Rail"), 1, 95, EPlace::RailYard}, {TEXT("Docker"), 1, 70, EPlace::Port}, {TEXT("Postman"), 0, 150, EPlace::Street}, {TEXT("Baker"), 0, 95, EPlace::Street}, {TEXT("Gown"), 0, 70, EPlace::Street}, {TEXT("Shop"), 1, 150, EPlace::Mall}, {TEXT("Guard"), 1, 95, EPlace::Mall}, {TEXT("Ground"), 2, 150, EPlace::Airfield}, {TEXT("Clerk"), 2, 70, EPlace::Depot}, {TEXT("Soldier"), 2, 150, EPlace::Depot}, {TEXT("Hazmat"), 3, 95, EPlace::Source}, {TEXT("Bloom"), 3, 70, EPlace::Source}}; }
 static float Heading(const FVector2D& D) { return float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))); }
 
 AWCMobs::AWCMobs() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
 void AWCMobs::BeginPlay()
 {
-	Super::BeginPlay(); Rng.Initialize(5021); M.SetNum(Max); for (int32 i = Max - 1; i >= 0; --i) Idle.Add(i); for (auto& R : Rail) for (int32 i = Each - 1; i >= 0; --i) R.Add(i);
+	Super::BeginPlay(); Rng.Initialize(5021); M.SetNum(Max); for (int32 i = Max - 1; i >= 0; --i) Idle.Add(i); for (int32 r = 0; r < Kits_ + Looks; ++r) for (int32 i = Room(Variants + r) - 1; i >= 0; --i) Rail[r].Add(i);
 	for (int32 v = 0; v < Sorts; ++v)
 	{
-		Xf[v].Init(GHid, Each); Last[v] = Xf[v]; Custom[v].SetNumZeroed(Each * 4);
-		for (int32 L = 1; L <= 2; ++L)
+		const bool bNew = v >= Variants + Kits_; Xf[v].Init(GHid, Room(v)); Last[v] = Xf[v]; Custom[v].SetNumZeroed(Room(v) * 4); bWas[v] = true;
+		for (int32 L = bNew ? 0 : 1; L <= 2; ++L)
 		{
-			auto* Me = WCA::Mesh(FString::Printf(TEXT("Crowd_%c_LOD%d"), TCHAR('A' + v), L)); if (!Me) Me = WCA::Mesh(FString::Printf(TEXT("Crowd_A_LOD%d"), L)); auto* C = WCA::AddInstanced(this, RootComponent, Me, false, true); C->SetNumCustomDataFloats(4); C->bDisableCollision = true;
-			if (L == 1) C->SetCullDistances(LodSwap, LodSwap); else { C->InstanceMinDrawDistance = int32(LodSwap); C->SetCullDistances(FarCull, FarCull); } C->AddInstances(Xf[v], false, true, false); (L == 1 ? Near : Away).Add(C);
-		}
+			auto* Me = WCA::Mesh(bNew ? FString::Printf(TEXT("Z2_%s_LOD%d"), GWho[v - Variants - Kits_].Name, L) : FString::Printf(TEXT("Crowd_%c_LOD%d"), TCHAR('A' + v), L)); if (!Me) Me = WCA::Mesh(FString::Printf(TEXT("Crowd_A_LOD%d"), L)); auto* C = WCA::AddInstanced(this, RootComponent, Me, false, true); C->SetNumCustomDataFloats(4); C->bDisableCollision = true;
+			if (L == 0) C->SetCullDistances(FaceSwap, FaceSwap); else if (L == 1) { if (bNew) C->InstanceMinDrawDistance = int32(FaceSwap); C->SetCullDistances(LodSwap, LodSwap); } else { C->InstanceMinDrawDistance = int32(LodSwap); C->SetCullDistances(FarCull, FarCull); } C->AddInstances(Xf[v], false, true, false); (L == 0 ? Face : L == 1 ? Near : Away).Add(C);
+		} if (!bNew) Face.Add(nullptr);
 	}
 }
 void AWCMobs::Setup(AWCCity* InCity, AWCField* InField)
@@ -91,12 +93,20 @@ void AWCMobs::DeckMap()
 bool AWCMobs::Spawn(const FVector2D& P, bool bRise, bool bSleep)
 {
 	if (Idle.IsEmpty()) return false; FMob& m = M[Idle.Pop(EAllowShrinking::No)]; m = FMob(); m.S = Walk; m.P = FVector(P, Gnd(P, 40)); const bool bRun = Rng.FRand() < .22f; m.Speed = bRun ? Rng.FRandRange(235.f, 285.f) : Rng.FRandRange(110.f, 170.f);
-	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); Rng.FRand(); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; if (Kits > 0 && !bSleep) if (const float u = Rng.FRand(); u < Kits) Wear(int32(&m - M.GetData()), u < Kits * .7f ? 1 : 2); return true;
+	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); Rng.FRand(); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; if (Kits > 0 && !bSleep) if (const float u = Rng.FRand(); u < Kits) Wear(int32(&m - M.GetData()), u < Kits * .7f ? 1 : 2); if (m.Rack < 0) Hire(m, bRun); return true;
 }
+void AWCMobs::Hire(FMob& m, bool bRun)
+{
+	// What they were wearing depends on where they were when it happened. In a place with a trade, mostly that trade.
+	const FVector2D P(m.P); const double D = FVector2D::Distance(P, CityLand::Source()); int32 W = D > 600000 ? 0 : D > 400000 ? 1 : D > 200000 ? 2 : 3; uint32 Trade = 0; if (const auto* T = CityPlaces::At(P, 6000)) for (int32 k = 0; k < Looks; ++k) if (GWho[k].Works == T->Kind) Trade |= 1u << k;
+	if (Rng.FRand() < .12f) return; if (W > 0 && Rng.FRand() < .3f) W = 0; TArray<int32, TInlineAllocator<Looks>> L; const bool bTrade = Trade && Rng.FRand() < .7f; for (int32 Pass = 0; Pass < 3 && !L.Num(); ++Pass) for (int32 k = 0; k < Looks; ++k) if (Rail[Kits_ + k].Num() && (Pass == 0 ? bTrade && (Trade >> k & 1) : GWho[k].Ring == W) && (Pass == 2 || !bRun || GWho[k].Pace > 120)) L.Add(k);
+	if (!L.Num()) return; const int32 k = L[Rng.RandRange(0, L.Num() - 1)]; m.Rack = int8(Kits_ + k); m.Slot = int16(Rail[m.Rack].Pop(EAllowShrinking::No)); m.Stride = GWho[k].Pace; if (m.Stride < 80) m.Speed = FMath::Min(m.Speed, 128.f); else if (m.Stride < 120) m.Speed = FMath::Min(m.Speed, 190.f);
+}
+void AWCMobs::Pose(int32 k, const FVector2D& P) { const int32 i = Idle.Num() ? Idle.Last() : -1; if (i < 0 || !Spawn(P, false, true)) return; FMob& m = M[i]; Undress(m); m.Kit = 0; if (!Rail[Kits_ + k].Num()) return; m.Rack = int8(Kits_ + k); m.Slot = int16(Rail[m.Rack].Pop(EAllowShrinking::No)); m.Stride = GWho[k].Pace; m.Yaw = 180; }
 bool AWCMobs::Wear(int32 i, int32 k)
 {
 	// Some of them were on duty. Some of them were at lunch.
-	FMob& m = M[i]; Undress(m); m.Kit = 0; if (!Rail[k - 1].Num()) return false; m.Kit = uint8(k); m.Slot = int16(Rail[k - 1].Pop(EAllowShrinking::No)); if (k == 1) { m.Plate = 150 * Tough; m.Speed = FMath::Min(m.Speed, 165.f); } else { m.HP *= 3.4f; m.Speed = 85; m.Scale *= 1.04f; } return true;
+	FMob& m = M[i]; Undress(m); m.Kit = 0; if (!Rail[k - 1].Num()) return false; m.Kit = uint8(k); m.Rack = int8(k - 1); m.Slot = int16(Rail[k - 1].Pop(EAllowShrinking::No)); if (k == 1) { m.Plate = 150 * Tough; m.Speed = FMath::Min(m.Speed, 165.f); } else { m.HP *= 3.4f; m.Speed = 85; m.Scale *= 1.04f; } return true;
 }
 bool AWCMobs::SpawnFar(const FVector& Eye, const FVector& Look)
 {
@@ -123,7 +133,7 @@ void AWCMobs::Splice()
 	}
 	bDeckOld = true;
 }
-void AWCMobs::Clear() { Idle.Reset(); for (int32 i = Max - 1; i >= 0; --i) { M[i] = FMob(); Idle.Add(i); } NumAlive = 0; for (auto& R : Rail) { R.Reset(); for (int32 i = Each - 1; i >= 0; --i) R.Add(i); } }
+void AWCMobs::Clear() { Idle.Reset(); for (int32 i = Max - 1; i >= 0; --i) { M[i] = FMob(); Idle.Add(i); } NumAlive = 0; for (int32 r = 0; r < Kits_ + Looks; ++r) { Rail[r].Reset(); for (int32 i = Room(Variants + r) - 1; i >= 0; --i) Rail[r].Add(i); } }
 void AWCMobs::Fall(int32 i, bool bPay) { FMob& m = M[i]; m.S = Dying; m.Since = float(Now); --NumAlive; if (bPay && OnKill) OnKill(m.P); }
 bool AWCMobs::Damage(int32 i, float Dmg, const FVector& From) { if (!Live(i)) return false; FMob& m = M[i]; m.bSleep = false; if (m.Plate > 0) { if (m.Open > 0 && m.TagT > Now) --m.Open; else { m.Plate -= Dmg; Dmg *= .35f; } } m.HP -= Dmg; if (m.HP > 0) return false; Fall(i, true); return true; }
 bool AWCMobs::Punch(int32 i, float Dmg, const FVector& From) { if (Live(i)) M[i].Plate = 0; return Damage(i, Dmg, From); }
@@ -273,19 +283,19 @@ void AWCMobs::Advance(float Dt, double WorldTime)
 	Crowd(Dt);
 }
 
-void AWCMobs::Draw()
+void AWCMobs::Draw(const FVector& Eye)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCMobs_Draw);
-	bool bAny[Sorts] = {}; for (int32 v = Variants; v < Sorts; ++v) for (auto& X : Xf[v]) X = GHid;
+	bool bAny[Sorts] = {}, bClose[Sorts] = {}; for (int32 v = Variants; v < Sorts; ++v) for (auto& X : Xf[v]) X = GHid;
 	for (int32 i = 0; i < Max; ++i)
 	{
-		const FMob& m = M[i]; const bool bApart = m.S != Free && m.Slot >= 0; const int32 v = bApart ? Variants - 1 + m.Kit : i % Variants, k = bApart ? m.Slot : i / Variants; if (m.S == Free || bApart) Xf[i % Variants][i / Variants] = GHid; if (m.S == Free) continue; bAny[v] = true; float* D = &Custom[v][k * 4]; const float Sink = m.S == Dying ? FMath::Max(0.f, float(Now) - m.Since - FallSec - Stays + 2) * 25 : 0;
+		const FMob& m = M[i]; const bool bApart = m.S != Free && m.Slot >= 0; const int32 v = bApart ? Variants + m.Rack : i % Variants, k = bApart ? m.Slot : i / Variants; if (m.S == Free || bApart) Xf[i % Variants][i / Variants] = GHid; if (m.S == Free) continue; bAny[v] = true; bClose[v] |= FVector::DistSquared(Eye, m.P) < FMath::Square(FaceSwap + 250); float* D = &Custom[v][k * 4]; const float Sink = m.S == Dying ? FMath::Max(0.f, float(Now) - m.Since - FallSec - Stays + 2) * 25 : 0;
 		Xf[v][k] = FTransform(FRotator(0, m.Yaw, 0), m.P - FVector(0, 0, Sink), FVector(m.Scale)); const bool bFall = m.S == Dying || m.S == Thrown, bWalk = m.S == Walk || m.S == Deck || (m.S == Climb && m.L.X < -1240);
-		D[0] = bFall ? m.Since : -m.Phase * 10; D[1] = bFall ? 2 : bWalk && m.Rise <= 0 ? 0 : 1; D[2] = bWalk && m.Rise <= 0 ? (m.bSleep ? .12f : m.Speed / (65.2f * m.Scale)) : 1; D[3] = m.Phase;
+		D[0] = bFall ? m.Since : -m.Phase * 10; D[1] = bFall ? 2 : bWalk && m.Rise <= 0 ? 0 : 1; D[2] = bWalk && m.Rise <= 0 ? (m.bSleep ? .12f : m.Speed / (m.Stride * m.Scale)) : 1; D[3] = m.Phase;
 	}
 	for (int32 v = 0; v < Sorts; ++v)
 	{
-		if (!bAny[v] && !bWas[v]) continue; bWas[v] = bAny[v]; for (int32 k = 0; k < Each; ++k) if (FVector::DistSquared(Last[v][k].GetLocation(), Xf[v][k].GetLocation()) > 40000) Last[v][k] = Xf[v][k];
-		for (auto* Set : {&Near, &Away}) { auto* C = (*Set)[v].Get(); C->BatchUpdateInstancesTransforms(0, Xf[v], Last[v], true, false, false); for (int32 k = 0; k < Each; ++k) C->SetCustomData(k, MakeArrayView(&Custom[v][k * 4], 4), false); C->MarkRenderInstancesDirty(); } Last[v] = Xf[v];
+		if (!bAny[v] && !bWas[v]) continue; bWas[v] = bAny[v]; for (int32 k = 0; k < Room(v); ++k) if (FVector::DistSquared(Last[v][k].GetLocation(), Xf[v][k].GetLocation()) > 40000) Last[v][k] = Xf[v][k];
+		for (auto* Set : {&Face, &Near, &Away}) { auto* C = (*Set)[v].Get(); if (!C || (Set == &Face && !bClose[v] && !bFace[v])) continue; if (Set == &Face) bFace[v] = bClose[v]; C->BatchUpdateInstancesTransforms(0, Xf[v], Last[v], true, false, false); for (int32 k = 0; k < Room(v); ++k) C->SetCustomData(k, MakeArrayView(&Custom[v][k * 4], 4), false); C->MarkRenderInstancesDirty(); } Last[v] = Xf[v];
 	}
 }

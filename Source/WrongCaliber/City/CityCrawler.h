@@ -101,7 +101,7 @@ public:
 	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return FMath::Abs(Drive.V) > 5; } float LaneHigh() const;
 	void Preview(const FCityStake* Extra, FCityPreview& Out) const;
 	FVector2D Tail() const { return Route.Num() ? Route.Last().P : Drive.F.P; }
-	double Range() const { return Fuel; } static double TankAt(int32 Lv) { static constexpr double Add[] = {50000, 75000, 100000, 100000, 125000}; double n = 3 * FuelLeg; for (int32 i = 0; i < FMath::Min(Lv, 5); ++i) n += Add[i]; return n; } /* six kilometres when everything is fitted */ float BackSpeed() const { return bRear ? 250 : 130; }
+	double Range() const { return Fuel; } static double TankAt(int32 Lv) { static constexpr double Add[] = {50000, 75000, 100000, 100000, 125000}; double n = 3 * FuelLeg; for (int32 i = 0; i < FMath::Min(Lv, 5); ++i) n += Add[i]; return n; } /* six kilometres when everything is fitted */ float BackSpeed() const { return (bRear ? 250 : 130) * (Rare(6) ? 1.5f : 1.f); }
 	int32 Beacons() const { int32 n = 0; for (int32 i = Drive.Leg; i < Route.Num(); ++i) n += !Route[i].bAuto; return n; }
 	// ---- the corners, and the guns that hang under the rim and look down
 	struct FDown { FVector2D P; float Yaw = 0, Aim = 0, Tilt = 0, Cool = 0, Think = 0; int32 Mag = 0, Target = -1, Kills = 0; USceneComponent* Yoke = nullptr; USceneComponent* Gun = nullptr; }; TArray<FDown> Downs; bool bCorner = false; int32 Manned = -1;
@@ -142,7 +142,7 @@ public:
 	int32 HopperFor(int32 Gun) const; int32 DryGuns() const; void Fit(int32 Gun, bool bOddity); const TCHAR* TriggerName(ECityTrigger T) const; const TCHAR* OddityName(ECityOddity T) const;
 	int32 HeavyThing() const { if (Things.IsValidIndex(Manned) && Things[Manned].Is(ECityThing::Heavy)) return Manned; for (int32 i = 0; i < Things.Num(); ++i) if (Things[i].Is(ECityThing::Heavy)) return i; return -1; }
 	FVector2D BinAt(int32 k) const { return FVector2D(Ship::DepotX - 195, -180 + 90 * k); } static wc::Round BinRound(int32 k); static wc::Round PickRound(int32 k) { return k > 4 ? wc::Round::R40mm : BinRound(k); }
-	bool ClearShot(const FVector& From, const FVector& To, int32 Skip, int32 SkipWall = -1) const; float HouseHP = 1000; float HouseMax() const { return 1000.f + 500 * Level[3]; } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]); }
+	bool ClearShot(const FVector& From, const FVector& To, int32 Skip, int32 SkipWall = -1) const; float HouseHP = 1000; float HouseMax() const { return (1000.f + 500 * Level[3]) * (Rare(8) ? 1.4f : 1.f); } void HurtHouse(float D); void HurtPanel(int32 i, float D); float PanelMax() const { return 260.f * (1 + .6f * Level[3]) * (Rare(8) ? 1.4f : 1.f); }
 	// ---- the manufactory. CityWorks.cpp
 	TArray<FCityBuilt> Rack; double Pressed = 0; bool Paired(const FVector2D& P) const; bool StandsOn(const FCityThing& T, const FVector2D& Plot) const; FVector2D SnapPlot(ECityThing K, const FVector2D& P) const; static bool PressPort(const FCityThing& T, const FVector2D& P); wc::Round Pressing(const FCityThing& T) const; bool Press(FCityThing& T, wc::Round R, double N); static FCityBuilt Built(const FCityThing& T); double BuildCost(const FCityThing& T) const; void Choose(FCityThing& T, int32 What); bool StartBuild(FCityThing& T, FString* Why = nullptr); bool TakeBuilt(FCityThing& T); void Dress(int32 i, const FCityBuilt& B); void PartsOfWorks(FCityThing& T, USceneComponent* N, bool bGhost); void Shopfloor(float Dt);
 	// ---- salvage and the hand press. CitySalvage.cpp
@@ -151,7 +151,7 @@ public:
 	int32 Frames = 0, Loose[FCityMake::Socks][6] = {}; FCityThing* MadeGun(int32 Id); void IssueFrame(); bool CanMake(int32 Sock, int32 k, FString* Why = nullptr) const; void MakeCost(const FCityMake& Was, const FCityMake& Want, double& S, double& D) const; bool Refit(FCityThing& T, const FCityMake& Want, FString* Why = nullptr); void Rebuild(FCityThing& T, const FCityMake* Show = nullptr); bool MakeReady(FCityThing& T, float Dt); void MakeShot(FCityThing& T, float& Dm, int32& Pierce, float& Noisy); int32 MakePick(const FCityThing& T, const FVector& Eye, float Range, TFunctionRef<bool(const FVector&)> Clear) const;
 	// ---- upstairs, and the train on the stern. Guns up there are a list of their own: nothing on deck can bump into them
 	FCityUpstairs Attic; FCityTrain Train; UPROPERTY() TArray<FCityThing> Upper; void HangGallery(int32 k); int32 PutUp(wc::Round R, int32 Seat); void PackUp(int32 i); void Stow(FCityThing& T); void Fit(FCityThing& T, bool bOddity); void Dress(FCityThing& T, const FCityBuilt& B); void Tend(FCityThing& T, int32 i, float Dt, float Far, const TArray<FVector2D>& Smith);
-	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (1 - Heat / 130)); }
+	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (Rare(11) ? .67f : 1.f) * (1 - Heat / 130)); }
 
 	// ---- upgrades
 	int32 Level[8] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank, picker heads, crane bucket

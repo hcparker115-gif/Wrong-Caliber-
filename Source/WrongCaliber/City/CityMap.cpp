@@ -49,7 +49,7 @@ bool FCityMap::Ready()
 	Paper = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8); Paper->AddToRoot(); Paper->SRGB = true; Paper->Filter = TF_Bilinear; Paper->AddressX = Paper->AddressY = TA_Clamp; Paper->NeverStream = true; auto& M = Paper->GetPlatformData()->Mips[0]; FMemory::Memcpy(M.BulkData.Lock(LOCK_READ_WRITE), C.GetData(), C.Num() * sizeof(FColor)); M.BulkData.Unlock(); Paper->UpdateResource();
 	Brush.SetResourceObject(Paper); Brush.ImageSize = FVector2f(N, N); Brush.DrawAs = ESlateBrushDrawType::Image; return true;
 }
-bool FCityMap::Knows(int32 i) const { return CityLand::Places().IsValidIndex(i) && ((Known.IsValidIndex(i) && Known[i]) || CityLand::Places()[i].Kind > EPlace::Outpost); }      // the big places were on every road sign
+bool FCityMap::Knows(int32 i) const { return CityLand::Places().IsValidIndex(i) && (bAll || (Known.IsValidIndex(i) && Known[i]) || CityLand::Places()[i].Kind > EPlace::Outpost); }      // the big places were on every road sign
 int32 FCityMap::See(const FVector2D& P, double Far)
 {
 	const auto& L = CityLand::Places(); if (Known.Num() != L.Num()) Known.Init(false, L.Num()); int32 New = -1; for (int32 i = 0; i < L.Num(); ++i) if (!Known[i] && FVector2D::Distance(P, L[i].P) < Far + L[i].R) { if (!Knows(i)) New = i; Known[i] = true; } return New;
@@ -81,7 +81,7 @@ void AWCCityPlayer::ReadMap(float Dt)
 // Whoever has eyes adds to the sheet: from the deck, from the bridge a good deal further, and on foot.
 void AWCCityMode::Survey(float Dt)
 {
-	Map.Begin(); if (Page != ECityPage::None || (SurveyIn -= Dt) > 0) return; SurveyIn = 1; int32 New = Map.See(City->Frame().P, City->Tower.Any() ? 90000 : 35000); if (auto* P = Player()) New = FMath::Max(New, Map.See(FVector2D(P->Feet()), 30000)); if (const auto& Dr = City->Drone; Dr.Out()) New = FMath::Max(New, Map.See(FVector2D(Dr.P), Dr.Head == EDroneHead::Survey ? 130000 : 40000));
+	Map.Begin(); if (Page != ECityPage::None || (SurveyIn -= Dt) > 0) return; SurveyIn = 1; Map.bAll = City->Rare(7); int32 New = Map.See(City->Frame().P, City->Tower.Any() ? 90000 : 35000); if (auto* P = Player()) New = FMath::Max(New, Map.See(FVector2D(P->Feet()), 30000)); if (const auto& Dr = City->Drone; Dr.Out()) New = FMath::Max(New, Map.See(FVector2D(Dr.P), Dr.Head == EDroneHead::Survey ? 130000 : 40000));
 	if (New >= 0) { Toast(FString::Printf(TEXT("On the map: %s. %s."), *CityLand::Places()[New].Name, FCityMap::Kind(CityLand::Places()[New].Kind))); Fx->PlayUI(TEXT("XP_Tick"), .35f); }
 	if (Map.bPin && Player() && FVector2D::Distance(FVector2D(Player()->Feet()), Map.Pin) < 4000) { Map.bPin = false; Toast(TEXT("You are standing on the pin")); }
 }

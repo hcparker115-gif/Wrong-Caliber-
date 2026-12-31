@@ -17,9 +17,9 @@ public:
 	virtual void BeginPlay() override;
 	void Setup(AWCCity* InCity, AWCField* InField);
 	void Advance(float Dt, double WorldTime);
-	void Draw();
+	void Draw(const FVector& Eye = FVector(0, 0, -1e6));
 
-	static constexpr int32 Max = 720, Variants = 4, Sorts = 6, Each = Max / Variants, GX = 180, GY = 180; static constexpr float Cell = 200, Body = 30;
+	static constexpr int32 Max = 720, Variants = 4, Kits_ = 2, Looks = 12, Sorts = Variants + Kits_ + Looks, Each = Max / Variants, Few = 72, GX = 180, GY = 180; static constexpr float Cell = 200, Body = 30;
 	enum EState : uint8 { Free, Walk, Climb, Deck, HitWall, HitHouse, HitPlayer, Thrown, Dying };
 
 	bool Live(int32 i) const { return i >= 0 && i < Max && M[i].S >= Walk && M[i].S <= HitPlayer; } int32 Alive() const { return NumAlive; } int32 Aboard() const { return NumAboard; }
@@ -35,6 +35,7 @@ public:
 	void Forget() { bDeckOld = true; for (auto& m : M) if (m.S == HitWall) { m.S = m.L.Z < 415 ? Climb : Deck; m.Prey = -1; } }        // the deck was rearranged
 
 	bool Spawn(const FVector2D& P, bool bRise, bool bSleep = false); void Sleepers(TArray<FVector2D>& Out) const; bool SpawnFar(const FVector& Eye, const FVector& Look); bool SpawnBy(const FVector2D& P);      // SpawnBy: a small thing for a ship whose crew is out
+	void Pose(int32 Look, const FVector2D& P);                      // one of a kind, half asleep, facing the camera
 	bool Out() const; FVector2D Focus() const;                     // the danger follows the player once they are well away from the ship
 	 void Clear();
 	void Wake(const FVector2D& P, float R); bool Open(const FVector2D& P) const { const int32 c = CellAt(P); return c < 0 || !Shut.IsValidIndex(c) || !Shut[c]; }
@@ -44,10 +45,10 @@ public:
 	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
 	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1, Hush = 1; bool bPressure = true; int32 Crushed = 0;
 private:
-	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; uint8 Kit = 0; int8 Open = 0; int16 Slot = -1; float Plate = 0, SlowT = 0, SlowTo = 1, TagT = 0, LureT = 0; };      // Kit: 1 riot gear, 2 swollen. Slot: its place among the ones drawn apart
+	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; uint8 Kit = 0; int8 Open = 0, Rack = -1; int16 Slot = -1; float Stride = 65.2f; float Plate = 0, SlowT = 0, SlowTo = 1, TagT = 0, LureT = 0; };      // Kit: 1 riot gear, 2 swollen. Rack, Slot: which body it has and its place among those, if it is not one of the four everybody has. Stride: how fast that body walks at rate 1
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;
 	int32 CellAt(const FVector2D& P) const { const int32 x = FMath::FloorToInt32((P.X - O.X) / Cell), y = FMath::FloorToInt32((P.Y - O.Y) / Cell); return x < 0 || y < 0 || x >= GX || y >= GY ? -1 : y * GX + x; } FVector2D CellMid(int32 x, int32 y) const { return O + FVector2D((x + .5) * Cell, (y + .5) * Cell); } FVector2D O = FVector2D(1e9, 0); void Aim(bool bNow); void Walls(); void Vanish(int32 i); void Map(); void DeckMap(); void OnGround(FMob& m, int32 i, float Dt); void OnDeck(FMob& m, int32 i, float Dt); void Fall(int32 i, bool bPay); void Crowd(float Dt); FVector2D Route(const FVector2D& From, const FVector2D& To) const;
 	TArray<uint8> Solid, Shut; TArray<float> Lift; float Gnd(const FVector2D& P, double Z) const; TArray<uint16> Far; float MapIn = 0; TArray<float> DeckFar; TArray<int16> DeckWall; bool bDeckOld = true; static constexpr int32 DX = 96, DY = 64;
-	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away;
-	TArray<FTransform> Xf[Sorts], Last[Sorts]; TArray<float> Custom[Sorts]; bool bWas[Sorts] = {true, true, true, true, true, true}; TArray<int32> Rail[2]; FVector LureAt = FVector::ZeroVector; float Pace(const FMob& m) const { return Now < m.SlowT ? m.SlowTo : 1; } void Undress(FMob& m) { if (m.Slot >= 0) Rail[m.Kit - 1].Add(m.Slot); m.Slot = -1; }
+	UPROPERTY() TObjectPtr<AWCCity> City; UPROPERTY() TObjectPtr<AWCField> Field; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Near; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Away; UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Face; bool bFace[32] = {};
+	TArray<FTransform> Xf[Sorts], Last[Sorts]; TArray<float> Custom[Sorts]; bool bWas[Sorts] = {}; TArray<int32> Rail[Kits_ + Looks]; static constexpr int32 Room(int32 v) { return v < Variants + Kits_ ? Each : Few; } void Hire(FMob& m, bool bRun); FVector LureAt = FVector::ZeroVector; float Pace(const FMob& m) const { return Now < m.SlowT ? m.SlowTo : 1; } void Undress(FMob& m) { if (m.Slot >= 0) Rail[m.Rack].Add(m.Slot); m.Slot = -1; m.Rack = -1; m.Stride = 65.2f; }
 };

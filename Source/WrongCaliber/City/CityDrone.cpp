@@ -59,13 +59,13 @@ void FCityDrone::Advance(float Dt)
 	else if (S == Starting) { P = Pad(); if (Rpm >= .6f) { S = Flying; T = 0; V = FVector(0, 0, 260); City->FxDust(P, 160); } }
 	else if (S == Flying)
 	{
-		Yaw += FMath::Clamp(FRotator::NormalizeAxis(Want - Yaw) * FMath::Min(1.f, Dt * 5), -140 * Dt, 140 * Dt); FVector Go = FRotator(0, Yaw, 0).RotateVector(Push); if (T < 1.3f) Go = FVector(0, 0, .8f); Move(Dt, Go, Loaded() ? 1150 : 1800); Charge -= Dt / Endure * (Loaded() ? 1.45f : 1) * (.55f + .45f * FMath::Min(1.f, float(V.Size()) / 900)); if (Charge < .1f) { S = Homing; Charge = FMath::Max(Charge, 0.f); }
+		Yaw += FMath::Clamp(FRotator::NormalizeAxis(Want - Yaw) * FMath::Min(1.f, Dt * 5), -140 * Dt, 140 * Dt); FVector Go = FRotator(0, Yaw, 0).RotateVector(Push); if (T < 1.3f) Go = FVector(0, 0, .8f); Move(Dt, Go, Loaded() ? 1150 : 1800); Charge -= Dt / Endure * (City->Rare(10) ? .5f : 1.f) * (Loaded() ? 1.45f : 1) * (.55f + .45f * FMath::Min(1.f, float(V.Size()) / 900)); if (Charge < .1f) { S = Homing; Charge = FMath::Max(Charge, 0.f); }
 	}
 	else if (S == Homing)
 	{
 		// Up, across, and down. It always gets there.
 		const FVector H = Pad(); const double D = FVector::Dist2D(P, H); const float Clear = float(FMath::Max(H.Z + 450, double(Under) + 700)); FVector Go(0, 0, FMath::Clamp((Clear - P.Z) / 250, -1., 1.)); if (P.Z > FMath::Min(double(Clear), H.Z + 450) - 200 || D < 200) { const FVector2D X = FVector2D(H - P) / FMath::Max(D, 1.) * FMath::Min(1., D / 700); Go.X = X.X; Go.Y = X.Y; if (D > 300) Want = float(FMath::RadiansToDegrees(FMath::Atan2(X.Y, X.X))); }
-		if (D < 260) { Go.Z = FMath::Clamp((H.Z + 330 - P.Z) / 250, -1., 1.); Want = PadYaw(); } Yaw += FMath::Clamp(FRotator::NormalizeAxis(Want - Yaw), -110 * Dt, 110 * Dt); Move(Dt, Go, D > 1500 ? 2400 : 1500); if (D < 25 && P.Z < H.Z + 400 && FMath::Abs(FRotator::NormalizeAxis(PadYaw() - Yaw)) < 4) { S = Landing; T = 0; } if (!bHas) { S = Packed; Rounds = 0; } Charge = FMath::Max(0.f, Charge - Dt / Endure * .3f);
+		if (D < 260) { Go.Z = FMath::Clamp((H.Z + 330 - P.Z) / 250, -1., 1.); Want = PadYaw(); } Yaw += FMath::Clamp(FRotator::NormalizeAxis(Want - Yaw), -110 * Dt, 110 * Dt); Move(Dt, Go, D > 1500 ? 2400 : 1500); if (D < 25 && P.Z < H.Z + 400 && FMath::Abs(FRotator::NormalizeAxis(PadYaw() - Yaw)) < 4) { S = Landing; T = 0; } if (!bHas) { S = Packed; Rounds = 0; } Charge = FMath::Max(0.f, Charge - Dt / Endure * (City->Rare(10) ? .15f : .3f));
 	}
 	else if (S == Landing)
 	{

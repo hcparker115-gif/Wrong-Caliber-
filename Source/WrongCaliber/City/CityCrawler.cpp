@@ -223,7 +223,7 @@ void AWCCity::Roll(float Dt)
 	{
 		// By hand: two levers and a great deal of weight. It turns on the spot, slowly, and leans on what it touches without losing the plan.
 		FCityDrive D = Drive; const float Want = Gas > 0 ? Cap * Drive1 : Gas < 0 ? -BackSpeed() : 0.f; D.V = D.V < Want ? FMath::Min(Want, D.V + (D.V < 0 ? 200 : 70) * Dt) : FMath::Max(Want, D.V - (Want < 0 && D.V <= 0 ? 110 : 160) * Dt); Swing = FMath::FInterpTo(Swing, Wheel, Dt, 2.2f); if (Wheel == 0 && FMath::Abs(Swing) < .02f) Swing = 0;
-		D.F.Yaw += Swing * Body().Turn * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = !CityLand::Open(D.F.P, 5000);
+		D.F.Yaw += Swing * Body().Turn * (Rare(6) ? 1.5f : 1.f) * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = !CityLand::Open(D.F.P, 5000);
 		Flatten(HullBlock(D.F)); for (auto& B : Blocks) if (CityOverlap(HullBlock(D.F), B) && !CityOverlap(HullBlock(Drive.F), B)) bHit = true;
 		if (bHit) { if (FMath::Abs(Drive.V) > 60) Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(Ship::HalfL, 0, 200)), .9f, .1f, 9000); if (Hold != ECityHold::Corner && Toast) Toast(TEXT("Up against something. Back off, or turn away from it.")); Hold = ECityHold::Corner; Drive.V = 0; Swing = 0; return; }
 		Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone) * (Rare(1) ? .75 : 1)); Drive = D; if (Gas != 0 || Swing != 0 || Hold != ECityHold::Corner) Hold = ECityHold::None; if (Moving() || Drive.bFacing) Noise(Dt * 2.3f); return;
@@ -765,7 +765,7 @@ TArray<FCityStake> AWCCity::WayTo(const FCityStake& S) const
 void AWCCity::Fire(FCityThing& T, const FVector& To, bool bFoe)
 {
 	float Mk = 1, Ny = 1; int32 Pc = 0; const int32 K0 = T.Kills; if (T.Make.On()) MakeShot(T, Mk, Pc, Ny);
-	const GunDef& D = DefOf(T); const bool bBig = CityBig(T.Kind); if (bBig) { ++T.Shot; T.Rig.MuzzleY = T.Is(ECityThing::Twin) ? (T.Shot & 1 ? 27 : -27) : (T.Shot & 1 ? 24 : -24); T.Rig.MuzzleZ = T.Is(ECityThing::Twin) ? 0 : (T.Shot & 2 ? 19 : -19); } const FVector From = T.Rig.Muzzle(), Dir = (To - From + FMath::VRand() * 9).GetSafeNormal(); const bool bLine = T.Trigger == ECityTrigger::LineUp; const float Dm = float(D.damage) * (1 + .4f * Level[2]) * (bLine ? 1.6f : 1) * kCityBarrels[T.Barrel].Damage * Mk;
+	const GunDef& D = DefOf(T); const bool bBig = CityBig(T.Kind); if (bBig) { ++T.Shot; T.Rig.MuzzleY = T.Is(ECityThing::Twin) ? (T.Shot & 1 ? 27 : -27) : (T.Shot & 1 ? 24 : -24); T.Rig.MuzzleZ = T.Is(ECityThing::Twin) ? 0 : (T.Shot & 2 ? 19 : -19); } const FVector From = T.Rig.Muzzle(), Dir = (To - From + FMath::VRand() * 9).GetSafeNormal(); const bool bLine = T.Trigger == ECityTrigger::LineUp; const float Dm = float(D.damage) * (Rare(9) ? 1.25f : 1.f) * (1 + .4f * Level[2]) * (bLine ? 1.6f : 1) * kCityBarrels[T.Barrel].Damage * Mk;
 	const int32 V = T.Pref && T.Fine >= 1 ? T.Pref : 0; if (V) --T.Fine; else --T.Mag; ++ShotsFired; T.Rig.Kick(); Noise(Ny * kRoundDefs[int(T.R)].noise * (bBig ? .035f : .10f) * (V == FCitySalvage::Signal && T.R == Round::R9mm ? .25f : 1));
 	if (bFoe) { Fx->Tracer(From, To, WCA::RoundColor(T.R) * .4f + FLinearColor(1, .6f, .3f) * .6f, bBig ? 4.f : 2.4f); if (T.R == Round::R40mm) Fx->Explosion(To, bBig ? 200 : 130); else Fx->Casing(T.R, T.Rig.Pitch->GetComponentLocation(), FVector(Dir.Y, -Dir.X, .4) * 150, Body().DeckZ + (T.Spot >= 0 ? FCityUpstairs::Walk : 0)); Rigs->Shot(AWCRigs::Pirate, Dm * (bBig ? .6f : .8f) * FineOnRig(T.R, V), To); }
 	else if (V)
@@ -957,7 +957,7 @@ void AWCCity::BuildShop()
 		FCityShopItem I; I.Column = 0; I.Shown = Yes; I.Name = [] { return FString(TEXT("Fuel drum, delivered")); }; I.Note = [] { return FString(TEXT("One leg. The courier charges for carriage")); }; I.Price = [this] { return Fuel > FuelMax - 100 ? FString(TEXT("Tank full")) : Fuel <= 0 && Money < 260 ? FString(TEXT("On account")) : Cash(260); };
 		I.Can = [this] { return Fuel <= FuelMax - 100 && (Money >= 260 || Fuel <= 0); }; I.Buy = [this] { Money = FMath::Max(0., Money - 260); GiveFuel(FuelLeg); }; Shop.Add(I);
 	}
-	for (int32 k = 0; k < 6; ++k)
+	for (int32 k = 0; k < 12; ++k)
 	{
 		// Nobody sells these. They are only on the list once they are on the ship.
 		FCityShopItem I; I.Column = 0; I.Shown = [this, k] { return Rare(k); }; I.Name = [k] { return FString(FCityTruck::Find(128 + k).Name); }; I.Note = [k] { return FString(FCityTruck::Find(128 + k).Does); }; I.Price = [] { return FString(TEXT("Found, fitted")); }; I.Can = [] { return false; }; I.Buy = [] {}; Shop.Add(I);
