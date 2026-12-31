@@ -8,7 +8,7 @@ namespace CityPlaces
 {
 	struct FPiece { FString Mesh; FVector P; float Yaw = 0; int32 Plot = 0; bool bOff = false, bKnown = false; };       // bOff: not there at the moment. bKnown: its maker measured what is solid
 	struct FRect { FVector2D C, H; float V = 0; };        // V: how deep, how high or how many
-	struct FPlot { EPlace Kind = EPlace::RailYard; int32 Place = -1; FVector2D P, H; float Yaw = 0, Gate = 0, Road = 0; TArray<FRect> Clear, Heap, Sleep; bool bPut = false; FVector2D In(const FVector2D& W) const; FVector2D Out(const FVector2D& L) const; };
+	struct FPlot { EPlace Kind = EPlace::RailYard; int32 Place = -1; FVector2D P, H; float Yaw = 0, Gate = 0, Road = 0; TArray<FRect> Clear, Heap, Sleep; struct FSoul { TCHAR Who; FVector2D P; float Yaw; FString Does; }; TArray<FSoul> Souls; bool bPut = false; FVector2D In(const FVector2D& W) const; FVector2D Out(const FVector2D& L) const; };
 	struct FStore { int32 Plot = 0, Find = 0, Shut = -1, Open = -1, Crate = -1; FVector2D P; float Yaw = 0; FVector Door(double Off = 330) const; FVector Inside() const; };
 	constexpr int32 Rares = 12;                            // what only these places have. A find numbered 128 and up
 

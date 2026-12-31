@@ -34,7 +34,7 @@ bool CityPlaces::Taken(const FVector2D& P, double Grow) { if (At(P, Grow)) retur
 void CityPlaces::Make()
 {
 	if (GDone) return; GDone = true; TArray<FString> Lines; if (!FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / TEXT("Data/cities.txt")))) return;
-	TArray<TArray<double>>* M = nullptr; static const TPair<const TCHAR*, EPlace> Ks[] = {{TEXT("RailYard"), EPlace::RailYard}, {TEXT("Port"), EPlace::Port}, {TEXT("Mall"), EPlace::Mall}, {TEXT("Airfield"), EPlace::Airfield}, {TEXT("Depot"), EPlace::Depot}, {TEXT("Dam"), EPlace::Dam}};
+	TArray<TArray<double>>* M = nullptr; static const TPair<const TCHAR*, EPlace> Ks[] = {{TEXT("RailYard"), EPlace::RailYard}, {TEXT("Port"), EPlace::Port}, {TEXT("Mall"), EPlace::Mall}, {TEXT("Airfield"), EPlace::Airfield}, {TEXT("Depot"), EPlace::Depot}, {TEXT("Dam"), EPlace::Dam}, {TEXT("Outpost"), EPlace::Outpost}};
 	for (auto& S : Lines)
 	{
 		TArray<FString> W; S.ParseIntoArrayWS(W); if (W.Num() < 2) continue; const TCHAR k = W[0][0]; auto V = [&](int32 i) { return W.IsValidIndex(i) ? FCString::Atod(*W[i]) : 0.; }; const int32 t = GPlots.Num() - 1;
@@ -46,13 +46,20 @@ void CityPlaces::Make()
 		{
 			FStore& Q = GStores.AddDefaulted_GetRef(); Q.Plot = t; Q.P = FVector2D(V(2), V(3)); Q.Yaw = float(V(4)); Q.Find = int32(V(5)); auto Add = [&](const TCHAR* N, const FVector2D& P, bool bOff) { FPiece& X = GPieces.AddDefaulted_GetRef(); X.Mesh = W[1] + N; X.P = FVector(P, 0); X.Yaw = Q.Yaw; X.Plot = t; X.bOff = bOff; return GPieces.Num() - 1; }; Q.Shut = Add(TEXT("_StoreClosed"), Q.P, false); Q.Open = Add(TEXT("_StoreOpen"), Q.P, true); Q.Crate = Add(TEXT("_UpgradeCrate"), FVector2D(Q.Inside()), false);
 		}
+		else if (k == 'N') GPlots[t].Souls.Add({W[1][0], FVector2D(V(2), V(3)), float(V(4)), W.IsValidIndex(5) ? W[5] : FString(TEXT("Waiting"))});
 		else { FPlot& T = GPlots[t]; auto& L = k == 'R' ? T.Clear : k == 'H' ? T.Heap : T.Sleep; L.Add({FVector2D(V(1), V(2)), FVector2D(V(3), V(4)), float(V(5))}); }
+	}
+	// There are two ways to lay out an outpost and a good many outposts. They take turns.
+	TArray<int32> Kinds; for (int32 i = 0; i < GPlots.Num(); ++i) if (GPlots[i].Kind == EPlace::Outpost) Kinds.Add(i); const int32 nPieces = GPieces.Num(); int32 nPost = 0;
+	if (Kinds.Num()) for (int32 i = 0; i < CityLand::Places().Num(); ++i) if (CityLand::Places()[i].Kind == EPlace::Outpost)
+	{
+		const int32 a = Kinds[nPost % Kinds.Num()]; int32 b = a; if (nPost >= Kinds.Num()) { FPlot X = GPlots[a]; b = GPlots.Add(X); for (int32 p = 0; p < nPieces; ++p) if (GPieces[p].Plot == a) { FPiece Q = GPieces[p]; Q.Plot = b; GPieces.Add(Q); } } GPlots[b].Place = i; ++nPost;
 	}
 	// Each beside the road that runs through its place, gate to the road, clear of every road there is.
 	for (FPlot& T : GPlots)
 	{
-		const FLandPlace* Q = nullptr; for (int32 i = 0; i < CityLand::Places().Num(); ++i) if (CityLand::Places()[i].Kind == T.Kind) { Q = &CityLand::Places()[i]; T.Place = i; break; } if (!Q) continue; double Best = 1e18;
-		for (double d = 6000; d <= 34000; d += 1000) for (int32 a = 0; a < 36; ++a)
+		const FLandPlace* Q = T.Place >= 0 ? &CityLand::Places()[T.Place] : nullptr; if (T.Kind == EPlace::Outpost && !Q) continue; if (!Q) for (int32 i = 0; i < CityLand::Places().Num(); ++i) if (CityLand::Places()[i].Kind == T.Kind) { Q = &CityLand::Places()[i]; T.Place = i; break; } if (!Q) continue; double Best = 1e18;
+		for (double d = T.Kind == EPlace::Outpost ? 3000 : 6000; d <= 34000 && (T.Kind != EPlace::Outpost || !T.bPut || d < 9000); d += 1000) for (int32 a = 0; a < 36; ++a)
 		{
 			FPlot X = T; X.P = Q->P + CityTurn(FVector2D(d, 0), a * 10.f); double Bd = 1e18; FVector2D To(0, 0);
 			for (auto& W : CityLand::Roads()) for (int32 i = 1; i < W.P.Num(); ++i) { const FVector2D A = W.P[i - 1], D = W.P[i] - A; const double t = FMath::Clamp(((X.P - A) | D) / FMath::Max(1., D.SizeSquared()), 0., 1.); const FVector2D q = A + D * t; if (const double e = FVector2D::DistSquared(q, X.P); e < Bd) { Bd = e; To = q; } }

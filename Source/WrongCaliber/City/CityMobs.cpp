@@ -102,6 +102,10 @@ void AWCMobs::Hire(FMob& m, bool bRun)
 	if (Rng.FRand() < .12f) return; if (W > 0 && Rng.FRand() < .3f) W = 0; TArray<int32, TInlineAllocator<Looks>> L; const bool bTrade = Trade && Rng.FRand() < .7f; for (int32 Pass = 0; Pass < 3 && !L.Num(); ++Pass) for (int32 k = 0; k < Looks; ++k) if (Rail[Kits_ + k].Num() && (Pass == 0 ? bTrade && (Trade >> k & 1) : GWho[k].Ring == W) && (Pass == 2 || !bRun || GWho[k].Pace > 120)) L.Add(k);
 	if (!L.Num()) return; const int32 k = L[Rng.RandRange(0, L.Num() - 1)]; m.Rack = int8(Kits_ + k); m.Slot = int16(Rail[m.Rack].Pop(EAllowShrinking::No)); m.Stride = GWho[k].Pace; if (m.Stride < 80) m.Speed = FMath::Min(m.Speed, 128.f); else if (m.Stride < 120) m.Speed = FMath::Min(m.Speed, 190.f);
 }
+bool AWCMobs::Herd(const FVector2D& P, const FVector2D& Way, float Speed)
+{
+	const int32 i = Idle.Num() ? Idle.Last() : -1; if (i < 0 || !Spawn(P, false, true)) return false; FMob& m = M[i]; m.Drift = CityTurn(Way, Rng.FRandRange(-6.f, 6.f)); m.Speed = FMath::Min(Speed, m.Stride < 80 ? 128.f : 170.f) * Rng.FRandRange(.9f, 1.1f); m.Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(m.Drift.Y, m.Drift.X))); return true;
+}
 void AWCMobs::Pose(int32 k, const FVector2D& P) { const int32 i = Idle.Num() ? Idle.Last() : -1; if (i < 0 || !Spawn(P, false, true)) return; FMob& m = M[i]; Undress(m); m.Kit = 0; if (!Rail[Kits_ + k].Num()) return; m.Rack = int8(Kits_ + k); m.Slot = int16(Rail[m.Rack].Pop(EAllowShrinking::No)); m.Stride = GWho[k].Pace; m.Yaw = 180; }
 bool AWCMobs::Wear(int32 i, int32 k)
 {
@@ -189,7 +193,14 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	if (L.X < 1640 + Ship::Sx && L.X > 1140 + Ship::Sx && FMath::Abs(L.Y) < Ship::HalfW && V > 20 && (L.X < 1260 + Ship::Sx || City->Mouthful(L.Y, 30))) { ++Crushed; Fall(i, true); return; }
 	if (m.Rise > 0) { m.Rise -= Dt; m.P.Z = Gnd(FVector2D(m.P), 40) - FMath::Max(0.f, m.Rise) * 105; return; }
 	const FVector2D P(m.P); const int32 c = CellAt(P); const double Dp = FVector2D::Distance(P, FVector2D(PlayerAt)); FVector2D Want = FVector2D::ZeroVector; bool bChase = PlayerWhere == 1 && Dp < (m.bSleep ? 1500 * Hush : 2500);
-	if (m.bSleep) { if (bChase || (c >= 0 && Far[c] < 34)) { m.bSleep = false; m.Since = float(Now) + m.Phase * 2; } else return; } if (Now < m.Since) return;
+	if (m.bSleep) { if (bChase || (c >= 0 && Far[c] < 34)) { m.bSleep = false; m.Since = float(Now) + m.Phase * 2; }
+		else
+		{
+			// Going somewhere together. Nobody has told them that it is a long way.
+			if (!m.Drift.IsNearlyZero()) for (float a : {0.f, 40.f, -40.f, 85.f, -85.f}) { const FVector2D D = CityTurn(m.Drift, m.bSide ? a : -a), Q = P + D * FMath::Max(70.f, m.Speed * Dt); const int32 q = CellAt(Q); if (q >= 0 && Solid[q] && !(c >= 0 && Solid[c])) continue; const FVector2D To = P + D * m.Speed * Dt; m.P = FVector(To, Gnd(To, m.P.Z)); m.Yaw += FMath::Clamp(FRotator::NormalizeAxis(float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))) - m.Yaw), -120 * Dt, 120 * Dt); break; }
+			return;
+		}
+	} if (Now < m.Since) return;
 	if (m.LureT > Now && !bChase) { if (FVector2D::Distance(P, FVector2D(LureAt)) > 90) Want = (FVector2D(LureAt) - P).GetSafeNormal(); }
 	else if (bChase)
 	{
@@ -291,7 +302,7 @@ void AWCMobs::Draw(const FVector& Eye)
 	{
 		const FMob& m = M[i]; const bool bApart = m.S != Free && m.Slot >= 0; const int32 v = bApart ? Variants + m.Rack : i % Variants, k = bApart ? m.Slot : i / Variants; if (m.S == Free || bApart) Xf[i % Variants][i / Variants] = GHid; if (m.S == Free) continue; bAny[v] = true; bClose[v] |= FVector::DistSquared(Eye, m.P) < FMath::Square(FaceSwap + 250); float* D = &Custom[v][k * 4]; const float Sink = m.S == Dying ? FMath::Max(0.f, float(Now) - m.Since - FallSec - Stays + 2) * 25 : 0;
 		Xf[v][k] = FTransform(FRotator(0, m.Yaw, 0), m.P - FVector(0, 0, Sink), FVector(m.Scale)); const bool bFall = m.S == Dying || m.S == Thrown, bWalk = m.S == Walk || m.S == Deck || (m.S == Climb && m.L.X < -1240);
-		D[0] = bFall ? m.Since : -m.Phase * 10; D[1] = bFall ? 2 : bWalk && m.Rise <= 0 ? 0 : 1; D[2] = bWalk && m.Rise <= 0 ? (m.bSleep ? .12f : m.Speed / (m.Stride * m.Scale)) : 1; D[3] = m.Phase;
+		D[0] = bFall ? m.Since : -m.Phase * 10; D[1] = bFall ? 2 : bWalk && m.Rise <= 0 ? 0 : 1; D[2] = bWalk && m.Rise <= 0 ? (m.bSleep && m.Drift.IsNearlyZero() ? .12f : m.Speed / (m.Stride * m.Scale)) : 1; D[3] = m.Phase;
 	}
 	for (int32 v = 0; v < Sorts; ++v)
 	{

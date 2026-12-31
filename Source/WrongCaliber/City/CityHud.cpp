@@ -503,7 +503,7 @@ struct FDials
 			const auto& Q = L[i]; const bool Big = Q.Kind > EPlace::Outpost; if (Big == (Pass == 1)) continue; const V p = To(Q.P); if (!Inside(p,8)) continue; const bool bKnown = M.Knows(i);
 			if (Q.Kind == EPlace::Source) { for (int32 k = 0; k < 3; ++k) Dashes(Q.P,(26+k*2.2)*Z,1.8f,Rust,60,2); Print(TEXT("?"),p.X,p.Y,26,Rust,40,.5f); Name(TEXT("not surveyed"),p+V(24,16),12,Rust,true); continue; }
 			if (Big) { Box(p.X-6,p.Y-6,12,12,Pen); Box(p.X-3.5f,p.Y-3.5f,7,7,Q.Kind == EPlace::Street ? Dye(226,178,92) : Dye(214,96,52)); Name(Q.Name,p,Z > 1500 ? 12 : 14,Pen,true); if (const int32 n = Mode.Shut(i); n >= 0 && Z < 1500) Name(n ? FString::Printf(TEXT("%d locked up"),n) : FString(TEXT("emptied")),p,11,n ? Rust : Pen,false); }
-			else { const float s = bKnown ? 4 : 3; Box(p.X-s,p.Y-s,s*2,s*2,bKnown ? Pen : Pale); if (!bKnown) Box(p.X-1.5f,p.Y-1.5f,3,3,Dye(214,200,164)); if (bKnown && Z < 1500) Name(Q.Name,p,11,Pen,false); }
+			else { const float s = bKnown ? 4 : 3; Box(p.X-s,p.Y-s,s*2,s*2,bKnown ? Pen : Pale); if (!bKnown) Box(p.X-1.5f,p.Y-1.5f,3,3,Dye(214,200,164)); if (bKnown && Z < 1500) Name(Q.Name,p,11,Pen,false); if (bKnown && Q.Kind == EPlace::Outpost) { Box(p.X-2,p.Y-2,4,4,Dye(30,96,58)); if (Z < 1500) if (const FString S = Mode.Posts.Note(i); S.Len()) Name(S,p,11,Dye(30,96,58),false); } }
 		}
 		// Bearings, for whoever has read the warm rounds.
 		for (const auto& Q : City.Bearings) { const FVector2D D = CityTurn(FVector2D(1,0),Q.Yaw); for (double s = 0; s < 1500000; s += Z*17) Line(To(Q.From+D*s),To(Q.From+D*(s+Z*10)),2,Dye(20,110,92)); }

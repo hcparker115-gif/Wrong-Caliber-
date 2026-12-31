@@ -23,7 +23,7 @@ bool AWCScene::Stand(const TCHAR* N, const FVector2D& P, float Yaw, float Size, 
 	if (FMath::Abs(P.X - 14000) < 24000 && FMath::Abs(P.Y) < 14000) return false;        // the first street has its own
 	if (!bRoad) for (double a : {-1., -.5, 0., .5, 1.}) for (double b : {-1., -.5, 0., .5, 1.}) { bool bMain = false; const double d = CityLand::ToRoad(Mid + CityTurn(FVector2D(H.X * a, H.Y * b), Yaw), &bMain); if (d < (bMain ? 2350 : 1500)) return false; }
 	const FCityBlock Q{B.C, B.Half + FVector2D(Clear, Clear), B.Yaw, B.High}; const FIntPoint S = Sq(Mid); for (int32 y = -1; y <= 1; ++y) for (int32 x = -1; x <= 1; ++x) if (auto* L = Grid.Find(S + FIntPoint(x, y))) for (int32 i : *L) if (CityOverlap(Q, Solid[i].B)) return false;
-	const int32 i = Solid.Num(); FSolid& T = Solid.AddDefaulted_GetRef(); T.B = B; T.Set = K; T.Size = Size; Grid.FindOrAdd(S).Add(i); if (CityPlaces::Taken(Mid, H.Size2D() + 200)) { T.At = -1; T.bFlat = true; return true; }        // keeps its number and gives up its place: a drawn town goes here
+	const int32 i = Solid.Num(); FSolid& T = Solid.AddDefaulted_GetRef(); T.B = B; T.Set = K; T.Size = Size; Grid.FindOrAdd(S).Add(i); if (bBlank || CityPlaces::Taken(Mid, H.Size2D() + 200)) { T.At = -1; T.bFlat = true; return true; }        // keeps its number and gives up its place: a drawn town goes here
 	T.At = Xf[K].Add(FTransform(FRotator(0, Yaw, 0), FVector(P, B.High < 400 ? FMath::Max(0.f, CityLand::Height(P.X, P.Y) - 45) : 0.f), FVector(Size))); return true;
 }
 void AWCScene::Bit(const TCHAR* N, const FVector2D& P, const FRotator& R, float Size, float Sink) { const int32 K = Kind(N, 90000, false); if (K < 0 || !CityLand::Open(P, 4000)) return; if (CityPlaces::Taken(P, 200)) { ++Small; return; } Xf[K].Add(FTransform(R, FVector(P, CityLand::Height(P.X, P.Y) - Sink * Size), FVector(Size))); ++Small; }
@@ -33,9 +33,10 @@ void AWCScene::Town(const FLandPlace& Q)
 	if (Q.Kind == EPlace::Street) return; FRandomStream R(Q.Seed); const bool bBig = Q.Kind != EPlace::Village && Q.Kind != EPlace::Works && Q.Kind != EPlace::Outpost;
 	if (Q.Kind == EPlace::Outpost)
 	{
-		// Somebody drew a square round a light and called it safe.
+		// Somebody drew a square round a light and called it safe. Where there is room for the real thing, this only keeps its numbers.
+		const int32 Me = int32(&Q - CityLand::Places().GetData()); bBlank = CityPlaces::Plots().ContainsByPredicate([&](const CityPlaces::FPlot& T) { return T.bPut && T.Place == Me; });
 		const FVector2D C = Q.P + CityTurn(FVector2D(0, 4600), Q.Yaw); for (int32 i = 0; i < 14; ++i) { const float a = i * 360.f / 14; if (i % 7 == 0) continue; Stand(TEXT("Container"), C + CityTurn(FVector2D(1900, 0), a + Q.Yaw), a + Q.Yaw + (R.FRand() < .2f ? 74 : 90), 1, 5, false); }
-		Stand(TEXT("LightMast"), C, Q.Yaw, 1, 50, false); Stand(TEXT("Shed"), C + CityTurn(FVector2D(700, 500), Q.Yaw), Q.Yaw + 180, 1, 80, false); Stand(TEXT("Water_Tower"), C + CityTurn(FVector2D(-700, 600), Q.Yaw), R.FRandRange(0.f, 360.f), 1, 80, false); return;
+		Stand(TEXT("LightMast"), C, Q.Yaw, 1, 50, false); Stand(TEXT("Shed"), C + CityTurn(FVector2D(700, 500), Q.Yaw), Q.Yaw + 180, 1, 80, false); Stand(TEXT("Water_Tower"), C + CityTurn(FVector2D(-700, 600), Q.Yaw), R.FRandRange(0.f, 360.f), 1, 80, false); bBlank = false; return;
 	}
 	// Along every road that runs through it, both sides, fronts to the road.
 	static const TCHAR* Vill[] = {TEXT("Ruin_A"), TEXT("Ruin_B"), TEXT("Ruin_C"), TEXT("Ruin_B"), TEXT("R2_Store")}; static const TCHAR* Work[] = {TEXT("Ruin_B"), TEXT("Baths"), TEXT("Container"), TEXT("Container"), TEXT("Ruin_C"), TEXT("Water_Tower")}; static const TCHAR* City[] = {TEXT("R2_Hotel"), TEXT("R2_Store"), TEXT("Ruin_A"), TEXT("R2_Bank"), TEXT("Ruin_C"), TEXT("R2_Cinema"), TEXT("Ruin_B"), TEXT("Baths")};

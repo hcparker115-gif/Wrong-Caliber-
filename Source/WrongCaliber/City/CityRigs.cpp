@@ -41,7 +41,21 @@ void AWCRigs::Arrive(bool bEarly)
 		Build(i); FCityRig& Q = R[i]; Q.Mood = ERigMood::Parked; Q.HP = i ? MaxHP : 1; Q.V = 0; Q.T = 0; Q.Root->SetVisibility(true, true); if (Q.Hulk) { Q.Hulk->SetVisibility(false); Q.Hulk->SetWorldScale3D(FVector::OneVector); } Q.Aim[0] = 0; Q.Aim[1] = 180;
 		Q.P = i == Guild ? FVector2D(RigKit::Bx + 10900, 2950) : bEarly ? FVector2D(RigKit::Bx + 10800, -3250) : FVector2D(RigKit::Bx + 31700, -2300); Q.Home = Q.P; Q.Goal = i == Guild ? RigKit::Stall : Q.P; Q.Yaw = 180; Q.Wall = City->AddWall(Q.Box()); Chew(Q, -800, 800); Sink(Q, -1); Wallop(Q); Draw(Q);
 	}
-	Zone = bEarly ? FBox2D(FVector2D(RigKit::Bx + 3300, -3200), FVector2D(RigKit::Bx + 10900, 3200)) : FBox2D(FVector2D(RigKit::Bx + 23700, -3200), FVector2D(RigKit::Bx + 32300, 3200)); bZone = bEarly; Offer = 0; Deals = 0; bPaper = bMet = false; const int32 N[Offers] = {3, 2, 1, 3, 1}; for (int32 k = 0; k < Offers; ++k) { Left[k] = N[k]; Paid[k] = 0; } Shells.Reset();
+	bRoam[0] = bRoam[1] = false; Berth = RigKit::Stall; Zone = bEarly ? FBox2D(FVector2D(RigKit::Bx + 3300, -3200), FVector2D(RigKit::Bx + 10900, 3200)) : FBox2D(FVector2D(RigKit::Bx + 23700, -3200), FVector2D(RigKit::Bx + 32300, 3200)); bZone = bEarly; Offer = 0; Deals = 0; bPaper = bMet = false; const int32 N[Offers] = {3, 2, 1, 3, 1}; for (int32 k = 0; k < Offers; ++k) { Left[k] = N[k]; Paid[k] = 0; } Shells.Reset();
+}
+bool AWCRigs::Roam(int32 i)
+{
+	// Only if the one we know is not busy with somebody, and only where it can get to you in a straight line. Rare, and it should stay that way.
+	const FVector2D C = City->Frame().P; Build(i); FCityRig& Q = R[i]; if (Q.Here() && FVector2D::Distance(Q.P, C) < 70000) return false; if (Q.Wall < 0) Q.Wall = City->AddWall({FVector2D(-1e6, -1e6), FVector2D(1, 1), 0, 0}); const FCityRig Was = Q; const bool bWas = bRoam[i]; bRoam[i] = true;
+	for (int32 k = 0; k < 60; ++k)
+	{
+		const FVector2D P = C + CityTurn(FVector2D(Rng.FRandRange(26000.f, 36000.f), 0), Rng.FRandRange(0.f, 360.f)); if (!CityLand::Open(P, 6000) || CityLand::ToRoad(P) > 1200 || Field->HeightAt(P.X, P.Y) > 200) continue; Q.P = P; Q.Yaw = RigBearing(C - P);
+		FVector2D To = P; for (int32 j = 0; j < 24 && To == P; ++j) { const FVector2D T = FVector2D(City->Frame().Out(FVector(Rng.FRandRange(-900.f, i ? 3500.f : 900.f), (Rng.FRand() < .5f ? -1 : 1) * (Ship::HalfW + Rng.FRandRange(i ? 1900.f : 750.f, i ? 3800.f : 1700.f)), 0))); if (Clear(Q, T)) To = T; } if (To == P) continue;
+		bRoam[i] = true; Q.Mood = ERigMood::Coming; Q.HP = i ? MaxHP : 1; Q.V = 0; Q.T = 0; Q.Goal = To; Q.GoalIn = 14; Q.Home = P; Q.Root->SetVisibility(true, true); if (Q.Hulk) { Q.Hulk->SetVisibility(false); Q.Hulk->SetWorldScale3D(FVector::OneVector); } Q.Aim[0] = 0; Q.Aim[1] = 180; Chew(Q, -800, 800); Sink(Q, -1); Wallop(Q); Draw(Q);
+		if (i == Guild) { Berth = To; Offer = 0; const int32 N[Offers] = {2, 1, 1, 2, 1}; for (int32 o = 0; o < Offers; ++o) { Left[o] = N[o]; Paid[o] = 0; } bMet = false; } else Shells.Reset();
+		Fx->PlayUI(i ? TEXT("Error_Buzz") : TEXT("Unlock_Chime"), .35f); Say(i ? TEXT("A RIG ON THE ROAD") : TEXT("SOMEBODY ON THE ROAD"), i ? TEXT("It says FREE DELIVERY. It is painted over somebody else's name.") : TEXT("Green lamps, straight course, no hurry. That will be the guild.")); return true;
+	}
+	Q = Was; bRoam[i] = bWas; return false;
 }
 void AWCRigs::Summon()
 {
@@ -128,18 +142,18 @@ void AWCRigs::Sink(FCityRig& Q, float Dt)
 bool AWCRigs::Clear(const FCityRig& Q, const FVector2D& To) const
 {
 	const FVector2D D = To - Q.P; const double L = D.Size(); const float Y = RigBearing(D); const FCityBlock Hull = City->HullBlock(City->Frame(), FMath::Clamp(Gap(Pirate) - 80, 0.f, 550.f)); const auto& W = City->Walls();
-	for (double s = 0; s <= L + 1; s += 260) { const FCityBlock B{Q.P + D / FMath::Max(1., L) * FMath::Min(s, L), FVector2D(850, 480), Y, 640}; if (s > 0 && CityOverlap(B, Hull)) return false; if (Field->HeightAt(B.C.X, B.C.Y) > 230) return false; for (int32 i = 0; i < W.Num(); ++i) if (i != Q.Wall && W[i].High > 0 && CityOverlap(B, W[i])) return false; } return true;
+	for (double s = 0; s <= L + 1; s += 260) { const FCityBlock B{Q.P + D / FMath::Max(1., L) * FMath::Min(s, L), FVector2D(850, 480), Y, 640}; if (s > 0 && CityOverlap(B, Hull)) return false; if (Field->HeightAt(B.C.X, B.C.Y) > (bRoam[Guild] || bRoam[Pirate] ? 330 : 230)) return false; for (int32 i = 0; i < W.Num(); ++i) if (i != Q.Wall && W[i].High > 0 && CityOverlap(B, W[i])) return false; } return true;
 }
 void AWCRigs::Choose(FCityRig& Q)
 {
-	Q.GoalIn = Rng.FRandRange(6.f, 10.f); for (int32 k = 0; k < 90; ++k)
+	if (bRoam[Pirate]) { const FVector2D C = City->Frame().P; Zone = FBox2D(C - FVector2D(6500, 6500), C + FVector2D(6500, 6500)); } Q.GoalIn = Rng.FRandRange(6.f, 10.f); for (int32 k = 0; k < 90; ++k)
 	{
 		const FVector2D P(Rng.FRandRange(float(Zone.Min.X), float(Zone.Max.X)), Rng.FRandRange(float(Zone.Min.Y), float(Zone.Max.Y))); if (FVector2D::Distance(P, Q.P) < 900) continue; const FVector L = City->Frame().In(FVector(P, 0)); const double x = FMath::Max(0., FMath::Abs(L.X) - Ship::HalfL), y = FMath::Max(0., FMath::Abs(L.Y) - Ship::HalfW), g = FMath::Sqrt(x * x + y * y) - 420;
 		if (g < 1300 || g > (k < 40 ? 3000 : 4600) || (k < 60 && L.X > 0 && y < 500) || !Clear(Q, P)) continue; Q.Goal = P; return;      // beside the road, not in it, if there is anywhere
 	}
 	Q.Goal = Q.P; Q.GoalIn = 1.5f; if (Gap(Pirate) > 700) return;
 	// Boxed in against the ship: out sideways, whatever is there.
-	const FVector L = City->Frame().In(FVector(Q.P, 0)); const double Sd = L.Y >= 0 ? 1 : -1; for (double s : {Sd, -Sd}) { const FVector T = City->Frame().Out(FVector(L.X + 300, s * (Ship::HalfW + 1150), 0)); if (FMath::Abs(T.Y) < 3600) { Q.Goal = FVector2D(T); Q.GoalIn = 5; return; } }
+	const FVector L = City->Frame().In(FVector(Q.P, 0)); const double Sd = L.Y >= 0 ? 1 : -1; for (double s : {Sd, -Sd}) { const FVector T = City->Frame().Out(FVector(L.X + 300, s * (Ship::HalfW + 1150), 0)); if (bRoam[Pirate] || FMath::Abs(T.Y) < 3600) { Q.Goal = FVector2D(T); Q.GoalIn = 5; return; } }
 }
 void AWCRigs::Roll(FCityRig& Q, float Dt, float Speed)
 {
@@ -176,23 +190,23 @@ void AWCRigs::Guns(int32 i, float Dt)
 
 void AWCRigs::Advance(float Dt)
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(WCRigs_Advance); if (!R[Guild].Here()) return; Grumble -= Dt; const double X = City->Frame().P.X - RigKit::Bx;
+	TRACE_CPUPROFILER_EVENT_SCOPE(WCRigs_Advance); if (!R[Guild].Here() && !R[Pirate].Here()) return; Grumble -= Dt; const double X = City->Frame().P.X - RigKit::Bx;
 	{
-		FCityRig& Q = R[Guild]; if (Q.Mood == ERigMood::Parked && X > -2200) Q.Mood = ERigMood::Coming;
+		FCityRig& Q = R[Guild]; if (Q.Mood == ERigMood::Parked && !bRoam[Guild] && X > -2200) Q.Mood = ERigMood::Coming;
 		if (Q.Mood == ERigMood::Coming)
 		{
 			// Somebody parked in its way: wait, and try again.
-			Roll(Q, Dt, 170); if (Q.Goal != RigKit::Stall && (Q.GoalIn -= Dt) < -3) { Q.GoalIn = 0; Q.Goal = RigKit::Stall; }
-			if (FVector2D::Distance(Q.P, RigKit::Stall) < 125) { Q.Mood = ERigMood::Trading; Q.V = 0; Wallop(Q); if (X < 9500) Say(TEXT("HONEST WEIGHT"), TEXT("A guild rig has pulled up on the right. They trade. Park alongside.")); }
+			Roll(Q, Dt, bRoam[Guild] && FVector2D::Distance(Q.P, Berth) > 4000 ? 380 : 170); if (Q.Goal != Berth && (Q.GoalIn -= Dt) < -3) { Q.GoalIn = 0; Q.Goal = Berth; }
+			if (FVector2D::Distance(Q.P, Berth) < 125) { Q.Mood = ERigMood::Trading; Q.V = 0; Wallop(Q); if (X < 9500 || bRoam[Guild]) Say(TEXT("HONEST WEIGHT"), bRoam[Guild] ? TEXT("A guild rig has pulled up beside the road. They trade. Park alongside.") : TEXT("A guild rig has pulled up on the right. They trade. Park alongside.")); }
 		}
 		// The courier leaves alone what the guild has asked for, for as long as you are parked beside it.
 		const bool bNear = Q.Mood == ERigMood::Trading && Gap(Guild) < Near; for (double& k : City->Keep) k = 0; if (bNear) for (int32 k = 0; k < Offers; ++k) if (Left[k] > 0) City->Keep[int(GOffers[k].Give)] = GOffers[k].N - Paid[k];
 		if (Q.Mood == ERigMood::Trading && !bMet && Gap(Guild) < Near) bMet = true;
 	}
-	FCityRig& Q = R[Pirate]; Q.T += Dt; if (Q.Mood == ERigMood::Parked && (bZone ? X > 1800 || Deals > 0 : X > 21800 && !City->bInBank) && City->Lock <= 0) Summon();
+	FCityRig& Q = R[Pirate]; Q.T += Dt; if (Q.Mood == ERigMood::Parked && !bRoam[Pirate] && (bZone ? X > 1800 || Deals > 0 : X > 21800 && !City->bInBank) && City->Lock <= 0) Summon();
 	if (Q.Mood == ERigMood::Coming || Q.Mood == ERigMood::Fight)
 	{
-		Q.GoalIn -= Dt; if (Gap(Pirate) < 600) Q.GoalIn = FMath::Min(Q.GoalIn, 0.f); if (Q.GoalIn <= 0 && (FVector2D::Distance(Q.P, Q.Goal) < 130 || Q.GoalIn < -14)) Choose(Q); Roll(Q, Dt, 330);
+		Q.GoalIn -= Dt; if (Gap(Pirate) < 600) Q.GoalIn = FMath::Min(Q.GoalIn, 0.f); if (Q.GoalIn <= 0 && (FVector2D::Distance(Q.P, Q.Goal) < 130 || Q.GoalIn < (bRoam[Pirate] && Gap(Pirate) > 6000 ? -90 : -14))) Choose(Q); Roll(Q, Dt, bRoam[Pirate] && Q.Mood == ERigMood::Coming && Gap(Pirate) > 6000 ? 450 : 330);
 		if (Q.Mood == ERigMood::Coming && Q.T > 3 && Q.V < 40 && (Gap(Pirate) < 3000 || Q.T > 25))
 		{
 			if (bPaper) { bPaper = false; Q.Mood = ERigMood::Leaving; Q.Goal = Q.Home; Say(TEXT("THEY READ THE LETTER"), TEXT("Slowly, and with help. You may pass.")); }
@@ -211,6 +225,8 @@ void AWCRigs::Advance(float Dt)
 		if (Q.Goal != Q.Home && (Q.GoalIn -= Dt) < -3) { Q.GoalIn = 0; Q.Goal = Q.Home; } Roll(Q, Dt, 330); if (FVector2D::Distance(Q.P, Q.Home) < 130) { const bool bBack = Q.HP < MaxHP; Q.Mood = ERigMood::Gone; Q.T = bBack ? 0 : -1e9f; }
 	}
 	else if (Q.Mood == ERigMood::Gone && Q.T > 240) { Q.T = 0; if (FVector2D::Distance(Q.P, City->Frame().P) < 9000) Summon(); }
+	// The ones that were only passing are not there any more once you are a long way off.
+	for (int32 i = 0; i < 2; ++i) if (bRoam[i] && R[i].Here() && R[i].Mood != ERigMood::Coming && FVector2D::Distance(R[i].P, City->Frame().P) > 60000) { R[i].Mood = ERigMood::Off; R[i].Root->SetVisibility(false, true); if (R[i].Hulk) R[i].Hulk->SetVisibility(false); City->SetWall(R[i].Wall, {FVector2D(-1e6, -1e6), FVector2D(1, 1), 0, 0}); }
 	for (int32 i = 0; i < 2; ++i) if (R[i].Lives()) { if (!R[i].bDrawn) Draw(R[i]); if (FVector2D::Distance(R[i].P, City->Frame().P) < 12000) Guns(i, Dt); }
 	for (int32 i = Shells.Num() - 1; i >= 0; --i) if ((Shells[i].T -= Dt) <= 0) { const FShell S = Shells[i]; Shells.RemoveAtSwap(i); City->Struck(S.From, S.To, 40); }
 }

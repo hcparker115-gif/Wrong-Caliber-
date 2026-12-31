@@ -3,11 +3,11 @@
 import json, math, sys
 from collections import deque
 KIT = {}
-for c in ('C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CX'):
+for c in ('C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'CX', 'OP'):
     for n, x in json.load(open(f'Art/ExportCities/{c}.json', encoding='utf8')).items(): KIT[n] = x
 def rot(x, y, a): a = math.radians(a); return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
 class City:
-    def __init__(s, key, hx, hy, gate): s.key, s.hx, s.hy, s.gate = key, hx, hy, gate; s.P = []; s.R = []; s.H = []; s.Z = []; s.S = []
+    def __init__(s, key, hx, hy, gate): s.key, s.hx, s.hy, s.gate = key, hx, hy, gate; s.P = []; s.R = []; s.H = []; s.Z = []; s.S = []; s.N = []
     def p(s, n, x, y, yaw=0, z=0): s.P.append((n, x, y, z, yaw)); return s
     def at(s, base, n, lx, ly, dyaw=0):                                  # inside another piece
         _, x, y, z, yaw = base; a, b = rot(lx, ly, yaw); s.p(n, x + a, y + b, yaw + dyaw, z)
@@ -15,6 +15,7 @@ class City:
     def floor(s, x, y, hx, hy, d=0): s.R.append((x, y, hx, hy, d))
     def heap(s, x, y, hx, hy, top): s.H.append((x, y, hx, hy, top))
     def sleep(s, x, y, hx, hy, n): s.Z.append((x, y, hx, hy, n))
+    def soul(s, who, x, y, yaw, does='Waiting'): s.N.append((who, x, y, yaw, does))
     def store(s, x, y, yaw, find): s.S.append((x, y, yaw, find))
 
 def rail():
@@ -138,6 +139,30 @@ def dam():
     c.heap(5400, -600, 1000, 1500, 520); c.heap(0, 5500, 7000, 1600, 3000); c.lane(-6600, 4050, 6600, 4050, 650, 60); c.heap(-6400, 2500, 700, 1200, 520); c.heap(6300, 2300, 700, 1000, 560); c.heap(4300, 2700, 1200, 600, 420)
     c.sleep(0, -2600, 5500, 600, 28); c.sleep(-2000, Y - 572, 2900, 300, 22); c.sleep(2300, 600, 700, 1000, 12); c.sleep(0, -4600, 4500, 700, 16); return c
 
+def outpost(v):
+    # A fence, a gate for people, a gap for trucks. Every small place with a light on is one of these two.
+    c = City('Outpost', 2750, 2750, -1000); m = -1 if v else 1
+    for i in range(10):
+        x = -2250 + i * 500
+        if x not in (-1250, -750, 1250): c.p('OP_ScrapFence', x, -2250)
+        c.p('OP_ScrapFence', x, 2250, 180)
+        if i < 9: c.p('OP_ScrapFence', -2500, -2000 + i * 500, -90); c.p('OP_ScrapFence', 2500, -2000 + i * 500, 90)
+    c.p('OP_BellGate', 1250, -2250, -90); c.p('OP_Signboard', -200, -2480, -90)
+    c.lane(-1000, -2750, -1000, -300, 380, 3); c.floor(-100, -350, 1900, 850, 1); c.lane(1250, -2600, 1250, -600, 190, 2)
+    if not v:
+        c.p('OP_Stall', 900, 260, -90); c.p('OP_SortingTable', -560, 860, 90); c.p('OP_ContainerHome', -1950, 250); c.p('OP_TowerHome', 1750, 1350, 180); c.p('OP_BusHome', -300, 1900, -90); c.p('OP_RadioMast', -2050, 1800); c.p('OP_Windmill', 1950, -1350, 205)
+        c.p('OP_Stove', 120, 900, -90); c.p('OP_Vegetables', -2150, -450); c.p('OP_Vegetables', -2150, -760); c.p('OP_Laundry', -1900, 1050, 6); c.p('OP_Kennel', 2050, -250, 180)
+        c.p('CX_Pallets', 2150, 350, 80); c.p('CX_Drums', -2150, -1750, 0); c.p('CX_Generator', -1600, 1950, 0); c.p('CX_CableReel', 600, -1900, 30); c.p('CX_FieldKitchen', 420, 1450, 0); c.p('CX_ClosedBags', -300, -1850, 10); c.floor(900, 200, 330, 420); c.floor(-300, 900, 700, 330); c.lane(1300, 700, 1300, 300, 200, 1)
+        c.heap(-1080, 1330, 420, 330, 190)
+        for q in (('A', 900, 333, -90, 'Talking'), ('F', -560, 965, -90), ('B', -880, 880, -40), ('G', 255, 1015, 175, 'Talking'), ('H', -5, 1035, -5, 'Talking'), ('E', -300, 1510, -90)): c.soul(*q)
+    else:
+        c.p('OP_Stall', -1950, 350, 0); c.p('OP_SortingTable', 750, 860, 90); c.p('OP_ContainerHome', 2000, 150, 180); c.p('OP_TowerHome', -1650, 1550, -90); c.p('OP_BusHome', 800, 1900, -90); c.p('OP_RadioMast', 2100, 1850); c.p('OP_Windmill', 2000, -1500, 160)
+        c.p('OP_Stove', 1300, 880, -90); c.p('OP_Vegetables', 2150, -450, 180); c.p('OP_Vegetables', 2150, -780, 180); c.p('OP_Laundry', -300, 1650, -4); c.p('OP_Kennel', -2200, -650, 0); c.p('Container', -2150, -1500, 88)
+        c.p('CX_Pallets', -350, -1850, 12); c.p('CX_Drums', 550, -1900, 0); c.p('CX_Generator', 1850, 1500, 90); c.p('CX_FieldKitchen', 1650, 1050, 0); c.p('CX_CableReel', -1450, -1950, 0); c.floor(-1750, 350, 330, 420); c.floor(850, 900, 700, 330); c.floor(-1000, 1100, 260, 700, 2)
+        c.heap(120, 1230, 380, 330, 190)
+        for q in (('A', -2023, 350, 0, 'Talking'), ('F', 750, 965, -90), ('B', 380, 850, -30), ('G', 1440, 1000, 175, 'Talking'), ('H', 1180, 1020, -5, 'Talking'), ('E', 800, 1510, -90)): c.soul(*q)
+    return c
+
 FINDS = 12
 def boxes(n): return KIT[n]['boxes'] if n in KIT else None
 def write(cs):
@@ -149,6 +174,7 @@ def write(cs):
         o.append(f'C {c.key} {c.hx} {c.hy} {c.gate}')
         for n, x, y, z, w in c.P: o.append(f'P {n} {x:.1f} {y:.1f} {z:.1f} {w:.1f}')
         for x, y, w, f in c.S: o.append(f'S C{k + 1} {x:.1f} {y:.1f} {w:.1f} {f}')
+        for w, x, y, a, d in c.N: o.append(f'N {w} {x} {y} {a} {d}')
         for q in c.R: o.append('R ' + ' '.join(f'{v:.0f}' for v in q))
         for q in c.H: o.append('H ' + ' '.join(f'{v:.0f}' for v in q))
         for q in c.Z: o.append('Z ' + ' '.join(f'{v:.0f}' for v in q))
@@ -213,7 +239,7 @@ def plan(c, k):
         for q in c.H:
             if abs(b[0] - q[0]) < q[2] - 60 and abs(b[1] - q[1]) < q[3] - 60 and not any(abs(b[0] - r[0]) < r[2] and abs(b[1] - r[1]) < r[3] for r in c.R): print('  BURIED', b[7], round(b[0]), round(b[1]))
     im.save(f'Saved/Shots2/plan_{k}.png'); print(c.key, len(c.P), 'pieces', len(B), 'boxes', sum(KIT[q[0]]['tris'][0] for q in c.P if q[0] in KIT), 'tris near')
-CS = [rail(), port(), mall(), airfield(), depot(), dam()]
+CS = [rail(), port(), mall(), airfield(), depot(), dam(), outpost(0), outpost(1)]
 if __name__ == '__main__':
     if 'plan' not in sys.argv: write(CS)                                # "plan": only draw them
     for k, c in enumerate(CS):

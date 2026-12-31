@@ -175,6 +175,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 	if (Pl) Box(TEXT("Wear"), [&](FKeep& K) { auto& Q = Pl->Wear; K.Row(Q.On, FCityKit::Slots); K.Row(Q.Own, FCityKit::Slots); K(Q.Steel); K(Q.Drives); K(Q.Finds); K(Q.Dry); K(Q.Searches); if (bIn) for (int32 s = 0; s < FCityKit::Slots; ++s) if (!Q.Has(s, Q.On[s])) Q.On[s] = 0; });
 	Box(TEXT("Searched"), [&](FKeep& K) { int32 Of = CityLand::Seed(), n = Stashes.Num(); K(Of); K(Searched); if (bIn && Of != CityLand::Seed()) Searched.Reset(); K(n); for (int32 i = 0; i < n; ++i) { FCityStash Q; if (!bIn) Q = Stashes[i]; K(Q.P); K(Q.Steel); K(Q.Drives); K(Q.Finds); if (bIn) Drop(Q.P, Q.Steel, Q.Drives, Q.Finds); } });
 	Box(TEXT("Towns"), [&](FKeep& K) { uint32 Rr = C->Rares; if (!bIn && Stores.Num() != CityPlaces::Stores().Num()) Stores.SetNumZeroed(CityPlaces::Stores().Num()); K(Rr); K(Stores); K(Slept); if (bIn) { C->Rares = Rr; Shelves(); } });
+	Box(TEXT("Posts"), [&](FKeep& K) { Posts.Keep(K.A); });
 	Box(TEXT("Survey"), [&](FKeep& K) { Map.Keep(K.A); });
 	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
