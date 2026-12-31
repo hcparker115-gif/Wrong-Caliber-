@@ -23,9 +23,9 @@ def grey(n,a):
   import hero1_kit;hero1_kit.boots()
  if n=='Ellis':
   for p in mesh.vs:
-   w=sat((p.z-1.476)/.096);p.z-=.014*w;p.x+=.014*w;p.y*=1+.04*w
+   w=sat((p.z-1.476)/.096);p.z-=.032*w;p.x+=.014*w;p.y*=1+.04*w
  o=finish(n,a)
- if n=='Ellis':reduce(o,.86)
+ if n=='Ellis':reduce(o,.833)
  mat=bpy.data.materials.get('Clay') or bpy.data.materials.new('Clay');mat.diffuse_color=(.27,.265,.25,1);o.data.materials.append(mat)
  return o
 def make_studio():

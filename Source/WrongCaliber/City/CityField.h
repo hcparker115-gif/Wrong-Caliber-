@@ -42,7 +42,7 @@ public:
 	bool Trace(const FVector& From, const FVector& Dir, float Range, FVector& Hit) const;     // ammo or bare ground
 	int64 Total() const { return int64(Net); } double Taken = 0;         // Total: against what was here at the start
 	 void Keep(FArchive& A);
-	static const float Mixes[2][3][wc::kRounds]; static inline int32 Town = 0; static const float* Mix(int32 L) { return Mixes[Town][L]; }      // 0 the first street, 1 the Boulevard
+	static const float Mixes[2][3][wc::kRounds]; static inline int32 Town = 0; static const float* Mix(int32 L, int32 T) { return Mixes[T][L]; } static int32 Rich(const FVector2D& P);      // Town is where the ship is: 0 outside, 1 the Boulevard. Rich is what the ground is like where you ask.
 private:
 	struct FTile { float H[Chunk * Chunk], Top[Chunk * Chunk]; bool bDug = false; }; mutable TArray<FTile*> Tiles; mutable TArray<int32> Live; int32 Dug = 0; double Net = 0; FShape Wild = nullptr;
 	FTile& Need(int32 t) const { FTile* T = Tiles[t]; return T ? *T : Work(t); } FTile& Work(int32 t) const; FTile& Mine(int32 x, int32 y); void Forget();

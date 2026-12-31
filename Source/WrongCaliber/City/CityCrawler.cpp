@@ -239,7 +239,7 @@ void AWCCity::Roll(float Dt)
 
 void AWCCity::Enter(const TArray<FCityBlock>& InBlocks, const FVector2D& P)
 {
-	Train.Snap(); for (auto* H : HoleParts) if (H) H->DestroyComponent(); HoleParts.Reset(); Holes.Reset(); Blocks = InBlocks; const double Gone = Drive.Gone; Drive = FCityDrive(); Drive.Gone = Gone; Drive.F.P = P; Drive.F.Yaw = 0; Route.Reset(); bGo = bInBank = bBiteOk = bBack = bTread = false; Thick = Swing = 0; Hold = ECityHold::NoOrder; WayFrom = WayGoal = FVector2D(1e9, 0); WayLast.Reset(); for (auto& B : Bearings) B.From.X -= TownStep;
+	Train.Snap(); for (auto* H : HoleParts) if (H) H->DestroyComponent(); HoleParts.Reset(); Holes.Reset(); Blocks = InBlocks; const double Gone = Drive.Gone; Drive = FCityDrive(); Drive.Gone = Gone; Drive.F.P = P; Drive.F.Yaw = 0; Route.Reset(); bGo = bInBank = bBiteOk = bBack = bTread = false; Thick = Swing = 0; Hold = ECityHold::NoOrder; WayFrom = WayGoal = FVector2D(1e9, 0); WayLast.Reset();
 	SetActorLocationAndRotation(FVector(P, GetActorLocation().Z), FRotator::ZeroRotator);
 }
 
@@ -343,7 +343,7 @@ void AWCCity::Sort(float Dt)
 	}
 	// A few of them, for show.
 	TossAcc += Dt * FMath::Min(26.f, float(SortRate()) / 12);
-	while (TossAcc > 1) { TossAcc -= 1; float u = Rng.FRand(); int32 k = 0; for (; k < 4 && (u -= AWCField::Mix(bInBank ? 1 : 0)[int(BinRound(k))]) > 0; ++k) {} if (k == 4 && !Known[4]) k = 0; const FVector2D B = BinAt(k); Toss(BinRound(k), FVector(Ship::DepotX - 70, B.Y * .5f, DZ + 200), FVector(B.X + Rng.FRandRange(-25.f, 25.f), B.Y + Rng.FRandRange(-25.f, 25.f), DZ + 85), .45f, 45); }
+	while (TossAcc > 1) { TossAcc -= 1; float u = Rng.FRand(); int32 k = 0; for (; k < 4 && (u -= AWCField::Mix(bInBank ? 1 : 0, AWCField::Rich(Frame().P))[int(BinRound(k))]) > 0; ++k) {} if (k == 4 && !Known[4]) k = 0; const FVector2D B = BinAt(k); Toss(BinRound(k), FVector(Ship::DepotX - 70, B.Y * .5f, DZ + 200), FVector(B.X + Rng.FRandRange(-25.f, 25.f), B.Y + Rng.FRandRange(-25.f, 25.f), DZ + 85), .45f, 45); }
 	Fx->Play(TEXT("Round_Bin"), 8, Frame().Out(FVector(Ship::DepotX - 170, 0, DZ + 100)), .22f, .09f, 1600);
 }
 
@@ -795,12 +795,13 @@ void AWCCity::Under(float Dt)
 		D.Cool = .125f; --D.Mag; ++ShotsFired; Noise(.1f); const FVector Dir = (At - Pin).GetSafeNormal(), Mz = Pin + Dir * 128; Fx->Tracer(Mz, At, WCA::RoundColor(Round::R762) * .4f + FLinearColor(1, .6f, .3f) * .6f, 2.6f); Fx->Flash(Mz, Dir, .5f, true); Fx->Blood(At, Dir); Fx->Play(TEXT("MachineGun_762"), 4, Mz, .4f, .04f, 9000); D.Kills += Mobs->Damage(D.Target, 34 * (1 + .4f * Level[2]), Pin);
 	}
 }
+FVector2D AWCCity::Source() { return CityLand::Source(); }
 void AWCCity::ReadMark()
 {
 	if (Marks < 1) return; --Marks; const FVector2D V = Source() - Frame().P; const float Yw = float(FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X))); static const TCHAR* Lots[] = {TEXT("Stamped 5.56. It is not 5.56. It is warm, and it is not from the sun."), TEXT("The stamp says TRAINING ONLY. Somebody has crossed out ONLY."), TEXT("Same lot as the last one. The box said 9mm. The box was sure."), TEXT("Quality control initialled it twice. Different hands.")};
 	const bool bSame = Bearings.ContainsByPredicate([&](const FBearing& B) { return FVector2D::Distance(B.From, Frame().P) < 5000; }); if (bSame) { ++Marks; if (Toast) Toast(TEXT("Same place, same bearing. Read it again fifty metres from here.")); return; }
 	Bearings.Add({Frame().P, Yw}); Sound(TEXT("Unlock_Chime")); const int32 Deg = (FMath::RoundToInt32(Yw) + 360) % 360; if (Announce) Announce(FString::Printf(TEXT("LOT 7-118, BEARING %03d"), Deg), Lots[(Bearings.Num() - 1) % 4]);
-	if (Bearings.Num() == 2) { bCrossed = true; if (Announce) Announce(TEXT("THE LINES CROSS"), TEXT("About four hundred metres further in than this ship can go. It will need to be a bigger ship.")); }
+	if (Bearings.Num() == 2) { bCrossed = true; if (Announce) Announce(TEXT("THE LINES CROSS"), TEXT("They are very nearly the same line. Seven kilometres, then. It will need to be a bigger ship.")); }
 }
 void AWCCity::Guns(float Dt)
 {
@@ -853,7 +854,7 @@ void AWCCity::Draw(float Dt)
 		for (int32 i = 0; i < 180; ++i)
 		{
 			const uint32 h = uint32(i + 1) * 2654435761u + s * 7919u; if ((h >> 8 & 255) > Full * 255 || !Along(L, FMath::Fmod(i * Len / 180 + BeltT * 1.6, Len), P, D)) { Sl[i] = -1; continue; }
-			float u = (h & 255) / 255.f; int32 r = 0; for (; r < 7 && (u -= AWCField::Mix(bInBank ? 1 : 0)[r]) > 0; ++r) {} if (TrunkR[s][i] != r) { TrunkR[s][i] = r; Sl[i] = -1; } RoundPool[r].Add(Sl[i], FTransform(FRotator(0, h % 360, 0), P + FVector(-D.Y, D.X, 0) * ((float(h >> 16 & 63) / 31.5f - 1) * Half), FVector(Sz[r] * 1.2f)) * W);
+			float u = (h & 255) / 255.f; int32 r = 0; for (; r < 7 && (u -= AWCField::Mix(bInBank ? 1 : 0, AWCField::Rich(Frame().P))[r]) > 0; ++r) {} if (TrunkR[s][i] != r) { TrunkR[s][i] = r; Sl[i] = -1; } RoundPool[r].Add(Sl[i], FTransform(FRotator(0, h % 360, 0), P + FVector(-D.Y, D.X, 0) * ((float(h >> 16 & 63) / 31.5f - 1) * Half), FVector(Sz[r] * 1.2f)) * W);
 		}
 	}
 	Crane.Heap(RoundPool, W); Line.Draw(RoundPool, W, Dt); Attic.Draw(RoundPool, W);

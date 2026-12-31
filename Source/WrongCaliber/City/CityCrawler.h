@@ -114,7 +114,7 @@ public:
 	static constexpr float TubTop = 116, TubR = 164, TubGun = 92; bool OnTub(const FVector2D& P, float R = 105) const { FVector2D At; return bCorner && Tub(P, &At) && FVector2D::Distance(P, At) < R; } int32 FeedCell(const FCityThing& T) const;      // the corner platforms: how high, how wide, and how far from the middle a turret may stand
 
 	// ---- marked rounds: wrong stamp, faintly warm. Each one read at the bench gives a bearing from where the ship stood
-	int32 Marks = 0; double NextMark = 3000; struct FBearing { FVector2D From; float Yaw; }; TArray<FBearing> Bearings; bool bCrossed = false; static constexpr double TownStep = 33000; static FVector2D Source() { return FVector2D(58000 - TownStep * AWCField::Town, -23000); } void ReadMark();
+	int32 Marks = 0; double NextMark = 3000; struct FBearing { FVector2D From; float Yaw; }; TArray<FBearing> Bearings; bool bCrossed = false; static FVector2D Source(); void ReadMark();
 	bool bRear = false, bDetour = false, bTaste = false, bFreight = false; FCityOrders Orders; bool SendSkiff(); void Reward(ECityOrder O); void Sound(const TCHAR* N); TArray<FCityStake> WayTo(const FCityStake& S) const;
 	float Thick = 0; bool bInBank = false;
 

@@ -42,7 +42,7 @@ def pose(rig,name,t):
    tilt=(17 if run else 4)+(2.9 if run else 1.35)*sin(2*phase+.23)
    yaw=-(13 if run else 9)*sin(phase-.22);roll=-(4 if run else 2.5)*cos(phase+.13)
    if run:offset.z=-112+34*cos(2*phase-1.9)
- elif name=='Portrait':offset=V((8,48,-29));tilt=4;roll=-2;yaw=0
+ elif name=='Portrait':offset=V((8,56,-15));tilt=3;roll=-3;yaw=1
  elif name=='Idle':offset=V((4*sn,15+12*sin(phase-.45),-5+2*sn));tilt=2+.96*sn;roll=-1.3-.8*cs;yaw=-2.5+2*sn
  elif name in ('Sit','Drive'):offset.z=-395;tilt=-7+sn
  elif name=='Crouch':offset.z=-324+3*sn;offset.x=-150;tilt=27+sn
@@ -55,11 +55,11 @@ def pose(rig,name,t):
  rot['root']=Quaternion();rot['pelvis']=Q(Y,tilt if name=='Fall' else tilt*.15)
  if name in ('Walk','Run'):
   rot['pelvis']=Q(Z,(11 if run else 7)*sn)@Q(X,(4 if run else 3)*cs)@Q(Y,tilt*.25)
- elif name in ('Idle','Portrait'):rot['pelvis']=Q(X,2.4)@Q(Z,4+1.2*sn)
+ elif name in ('Idle','Portrait'):rot['pelvis']=Q(X,6.8 if name=='Portrait' else 2.4)@Q(Z,4+1.2*sn)
  for i in range(1,4):rot['spine_0'+str(i)]=rot['pelvis'].slerp(total,i/3)
  rot['neck_01']=total@Q(Y,-tilt*.40 if name!='Fall' else 0)
  rot['head']=total@Q(Y,(-.76*tilt if name!='Fall' else 3)+(22 if name in ('Drone','Reload') else 0))@Q(Z,4*sn)
- if name=='Portrait':rot['head']=Q(Z,-15)@Q(Y,-10)@Q(X,-13)
+ if name=='Portrait':rot['head']=Q(Z,-21)@Q(Y,-12)@Q(X,-13)
  if name=='Idle':rot['head']=Q(Z,5*sin(phase-.6))@Q(Y,-3+1.4*sin(phase-.36))@Q(X,-4+sn)
  if name in ('Walk','Run'):rot['head']=Q(Z,.19*yaw)@Q(Y,tilt*.22)@Q(X,roll*.3)
  positions={'root':V((0,0,0)),'pelvis':bones['pelvis'][0]+offset}
@@ -91,7 +91,7 @@ def pose(rig,name,t):
     foot=Q(Y,alpha)
     pivot=V((176,0,-98))
     ankle+=pivot-foot@pivot
-  if name=='Portrait':ankle.y=s*223-40;ankle.x=-34*s;foot=Q(Z,s*17)
+  if name=='Portrait':ankle.y=s*198-32;ankle.x=-18*s;foot=Q(Z,s*14)
   if name=='Idle':ankle.x=-31*s;foot=Q(Z,s*8)
   if name=='Ladder':
    ankle.x=174+49*cos(phase)*s;ankle.z=298+200*sn*s
@@ -99,7 +99,7 @@ def pose(rig,name,t):
   if name=='Crouch':ankle.y=170*s
   if name=='Fall':
    w=-tilt/90;ankle.x=(375+39*s)*w;foot=Q(Y,-56*w);ankle.z=98*cos(radians(56*w))+85*sin(radians(56*w))
-  chain('thigh'+a,'calf'+a,ankle,V((1,1.65*sat((-ankle.y-220)/90) if lateral and s<0 else .1*s,0)))
+  chain('thigh'+a,'calf'+a,ankle,V((1,1.65*sat((-ankle.y-220)/90) if lateral and s<0 else (-.42*s if name=='Portrait' else .1*s),0)))
   rot['foot'+a]=foot;rot['ball'+a]=foot
   rot['clavicle'+a]=total
   if name in ('Walk','Run'):rot['clavicle'+a]=total@Q(Z,-s*(3 if run else 1.6)*cos(phase-.3))@Q(X,s*(3 if run else 1.4)*sin(2*phase))
@@ -112,7 +112,7 @@ def pose(rig,name,t):
   if name=='Idle':
    target=shoulder+V((60+10*s+10*sin(phase-.39),s*(118+6*cs),-549+4*s+2*sn));pole=V((-1,s*.2,-.3));direction=V((.12,-s*.17,-1));curl=16+4*s+sn
   if name=='Portrait':
-   target=V((66+s*4,s*183+48,987+s*10));direction=V((-.25,-s*.46,-1));curl=6;pole=V((-.68,s*.84,-.05))
+   target=V((90+s*3,s*176+56,988+s*14));direction=V((-.38,-s*.65,-.88));curl=4;pole=V((-.82,s*.68,-.15))
   if name in ('Walk','Run'):
    swing=s*sin(phase-.28);lag=s*sin(phase-.55)
    pole=V((-.9,.37*s,-.38))
@@ -133,7 +133,7 @@ def pose(rig,name,t):
    target=V((481 if s<0 else 553,-55 if s<0 else 40,1391 if s<0 else 1410));direction=V((1,-.27*s,.04));curl=42
    if name in ('LongGun','Reload') and s<0:target.x=247
    if name in ('LongGun','Reload') and s>0:target.x=489;target.z=1437;direction=V((1,-.22,.12))
-   if name=='Reload':target+=V((-88*pulse,-50*pulse,-117*pulse)) if s<0 else V((-186*pulse,-147*pulse,-264*pulse))
+   if name=='Reload':target+=V((-19*pulse,-50*pulse,-117*pulse)) if s<0 else V((-117*pulse,-147*pulse,-264*pulse))
   if name=='Bitten':target=shoulder+V((245,125*s,-430+555*pulse));direction=V((1,0,pulse));curl=28
   if name=='Fall':target=shoulder+total@V((60,s*(140+180*pulse),-428));target.z-=259*(-tilt/90)**3;direction=total@V((-.46,0,-1))
   if name in ('Wave','Point') and s<0:

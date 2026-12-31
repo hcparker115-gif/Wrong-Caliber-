@@ -39,25 +39,15 @@ void AWCCityWorld::Litter(AWCField* Field, float X, float Y, int32 Kind)
 	FCityLoot& K = Loot.AddDefaulted_GetRef(); K.Kind = Kind; K.P = FVector(X, Y, Field->HeightAt(X, Y)); const FTransform At(FRotator(4, X, -3), K.P - FVector(0, 0, 9)); const TCHAR* Nm = Kind ? TEXT("Parts_Crate") : TEXT("Fuel_Drum"); if (!WCA::Mesh(Nm)) return; K.Parts.Add(WCA::AddMesh(this, RootComponent, Nm, At)); if (Kind) K.Parts.Add(WCA::AddMesh(this, RootComponent, TEXT("Parts_Crate_Lens"), At));
 }
 
-// Everything goes except the sky, the horizon and whatever is already bolted to the ship.
-void AWCCityWorld::Leave(const TArray<FCityFind>& Had, const USceneComponent* Keep)
+// Both streets, once. The second one is drawn on its own sheet and put down further along the road.
+void AWCCityWorld::Build(AWCField* Field) { WCSky(this); CityLand::Make(); Field->Fill(AWCField::FShape(&CityLand::Height), FVector2D::ZeroVector); Street(Field, 0); Street(Field, 1); }
+void AWCCityWorld::Street(AWCField* Field, int32 Town)
 {
-	TSet<const USceneComponent*> Stay; Stay.Add(RootComponent); Stay.Add(Keep); for (auto* C : Always) Stay.Add(C); Blocks.Reset(); BlockParts.Reset(); Loot.Reset(); Finds = Had;
-	for (auto& F : Finds)
-	{
-		if (F.S != FCityFind::Aboard) { F.S = FCityFind::Gone; F.Part = F.Lens = nullptr; F.Block = -1; continue; }
-		F.Block = Blocks.Num(); Blocks.Add({FVector2D(-1e6, -1e6), FVector2D(1, 1), 0, 0}); BlockParts.Add(F.Part); Stay.Add(F.Part); Stay.Add(F.Lens);
-	}
-	TArray<USceneComponent*> L; GetComponents(L); for (auto* C : L) if (C && !Stay.Contains(C)) { RemoveInstanceComponent(C); C->DestroyComponent(); }
-}
-
-void AWCCityWorld::Build(AWCField* Field, int32 Town)
-{
-	const bool bNew = Always.IsEmpty(); AWCField::Town = Town; Leaf[0] = Leaf[1] = nullptr; if (bNew) WCSky(this); FRandomStream R(77 + Town * 14);
-	if (bNew) { CityLand::Make(); TArray<USceneComponent*> L; GetComponents(L); for (auto* C : L) Always.Add(C); }
-	auto Block = [&](const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); USceneComponent* Part = nullptr; if (WCA::Mesh(N)) Part = WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, 0)), false, true); else Part = WCA::AddBox(this, RootComponent, FVector(X, Y, Half.Z), FRotator(0, Yaw, 0), Half * 2, TEXT("M_Metal"), true, false); BlockParts.Add(Part); };
-	auto Find = [&](ECityThing K, const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { FCityFind& F = Finds.AddDefaulted_GetRef(); F.Kind = K; F.P = FVector(X, Y, 0); F.Yaw = Yaw; F.Block = Blocks.Num(); const bool bArt = WCA::Mesh(N) != nullptr; Block(N, X, Y, Yaw, Half); F.Part = BlockParts.Last(); F.Up = bArt ? 0 : Half.Z; if (const FString Ln = FString(N) + TEXT("_Lens"); WCA::Mesh(Ln)) F.Lens = WCA::AddMesh(this, RootComponent, Ln, FTransform(FRotator(0, Yaw, 0), F.P)); if (Half.Z > 135 && K != ECityThing::Bus) Blocks.Last().High = 301; };
-	const FVector A(1200, 700, 750), B(900, 800, 450), C(1500, 700, 1000); auto Shut = [&](float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); BlockParts.Add(nullptr); };
+	const float Ox = Town ? float(CityLand::Bx) : 0; const int32 Loot0 = Loot.Num();
+	FRandomStream R(77 + Town * 14);
+	auto Block = [&](const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { X += Ox; Blocks.Add({FVector2D(X, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); USceneComponent* Part = nullptr; if (WCA::Mesh(N)) Part = WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, 0)), false, true); else Part = WCA::AddBox(this, RootComponent, FVector(X, Y, Half.Z), FRotator(0, Yaw, 0), Half * 2, TEXT("M_Metal"), true, false); BlockParts.Add(Part); };
+	auto Find = [&](ECityThing K, const TCHAR* N, float X, float Y, float Yaw, const FVector& Half) { FCityFind& F = Finds.AddDefaulted_GetRef(); F.Kind = K; F.P = FVector(X + Ox, Y, 0); F.Yaw = Yaw; F.Block = Blocks.Num(); const bool bArt = WCA::Mesh(N) != nullptr; Block(N, X, Y, Yaw, Half); F.Part = BlockParts.Last(); F.Up = bArt ? 0 : Half.Z; if (const FString Ln = FString(N) + TEXT("_Lens"); WCA::Mesh(Ln)) F.Lens = WCA::AddMesh(this, RootComponent, Ln, FTransform(FRotator(0, Yaw, 0), F.P)); if (Half.Z > 135 && K != ECityThing::Bus) Blocks.Last().High = 301; };
+	const FVector A(1200, 700, 750), B(900, 800, 450), C(1500, 700, 1000); auto Shut = [&](float X, float Y, float Yaw, const FVector& Half) { Blocks.Add({FVector2D(X + Ox, Y), FVector2D(Half.X, Half.Y), Yaw, float(Half.Z * 2)}); BlockParts.Add(nullptr); };
 	if (Town)
 	{
 		// Fronts face the road. North side first.
@@ -66,13 +56,10 @@ void AWCCityWorld::Build(AWCField* Field, int32 Town)
 		Row(TEXT("R2_Bank"), 4300, -1, Bk); Row(TEXT("R2_Cinema"), 6900, -1, Cn); Block(TEXT("Ruin_B"), 9700, -4820, 180, B); Row(TEXT("R2_Hotel"), 13300, -1, Ht); Block(TEXT("Ruin_A"), 17000, -4720, 180, A); Row(TEXT("R2_Store"), 21200, -1, St); Row(TEXT("R2_Hotel"), 26000, -1, Ht);
 		Block(TEXT("Ruin_B"), 5000, 8300, 0, B); Block(TEXT("Ruin_A"), 12500, 8300, 0, A); Block(TEXT("Ruin_C"), 20500, 8300, 180, C); Block(TEXT("Ruin_C"), 6500, -8300, 0, C); Block(TEXT("Ruin_A"), 14000, -8300, 180, A); Block(TEXT("Ruin_B"), 22500, -8300, 0, B);
 		// The checkpoint you come in through, and trams nobody is going to move.
-		if (WCA::Mesh(TEXT("R2_Gate_Leaf_L"))) { WCA::AddMesh(this, RootComponent, TEXT("R2_Gate_Piers"), FTransform(FVector(1900, 0, 0)), true, true)->bForceMipStreaming = true; for (int32 k = 0; k < 2; ++k) { Leaf[k] = WCA::AddMesh(this, RootComponent, k ? TEXT("R2_Gate_Leaf_R") : TEXT("R2_Gate_Leaf_L"), FTransform(FVector(1900, k ? 2960 : -2960, 1100)), false, true); Leaf[k]->bForceMipStreaming = true; } LeafA = 0; }
-		else if (WCA::Mesh(TEXT("R2_Gate"))) WCA::AddMesh(this, RootComponent, TEXT("R2_Gate"), FTransform(FVector(1900, 0, 0)), true, true)->bForceMipStreaming = true; for (float s : {-1.f, 1.f}) Shut(1900, s * 3040, 0, FVector(400, 240, 550));
+		if (WCA::Mesh(TEXT("R2_Gate_Leaf_L"))) { WCA::AddMesh(this, RootComponent, TEXT("R2_Gate_Piers"), FTransform(FVector(Ox + 1900, 0, 0)), true, true)->bForceMipStreaming = true; for (int32 k = 0; k < 2; ++k) { Leaf[k] = WCA::AddMesh(this, RootComponent, k ? TEXT("R2_Gate_Leaf_R") : TEXT("R2_Gate_Leaf_L"), FTransform(FVector(Ox + 1900, k ? 2960 : -2960, 1100)), false, true); Leaf[k]->bForceMipStreaming = true; } LeafA = 0; }
+		else if (WCA::Mesh(TEXT("R2_Gate"))) WCA::AddMesh(this, RootComponent, TEXT("R2_Gate"), FTransform(FVector(Ox + 1900, 0, 0)), true, true)->bForceMipStreaming = true; for (float s : {-1.f, 1.f}) Shut(1900, s * 3040, 0, FVector(400, 240, 550));
 		Block(TEXT("R2_Tram"), 10300, -1900, 24, FVector(725, 130, 165)); Block(TEXT("R2_Tram"), 16900, 2350, -14, FVector(725, 130, 165)); Block(TEXT("R2_Tram"), 24600, -2300, 11, FVector(725, 130, 165));
 		const FVector Fs(150, 200, 142.5); Find(ECityThing::Chemist, TEXT("FK_Chemist"), 4900, 3700, -90, Fs); Find(ECityThing::Welder, TEXT("FK_Welder"), 8300, -3700, 90, Fs); Find(ECityThing::Pawn, TEXT("FK_Pawn"), 17700, -3700, 90, Fs);
-		// Whatever was left standing in the last street turns up again here. Nothing is ever lost, only relocated.
-		auto Has = [&](ECityThing K) { return Finds.ContainsByPredicate([&](const FCityFind& F) { return F.Kind == K && F.S == FCityFind::Aboard; }); };
-		if (!Has(ECityThing::Kiosk)) Find(ECityThing::Kiosk, TEXT("FK_Kiosk"), 7700, 3700, -90, FVector(130, 180, 142.5)); if (!Has(ECityThing::Gunsmith)) Find(ECityThing::Gunsmith, TEXT("FK_Gunsmith"), 10800, 3700, -90, Fs); if (!Has(ECityThing::Signal)) Find(ECityThing::Signal, TEXT("FK_Signal"), 16000, -3700, 0, FVector(150, 150, 142.5));
 		Find(ECityThing::Bus, TEXT("Bus_Wreck"), 7300, 1300, 32, FVector(550, 140, 130)); Find(ECityThing::Bus, TEXT("Bus_Wreck"), 25500, 1500, -58, FVector(550, 140, 130)); Find(ECityThing::Wreck, TEXT("CarWreck"), 3700, -2400, 60, FVector(210, 90, 70)); Find(ECityThing::Wreck, TEXT("CarWreck"), 6100, -1500, -25, FVector(210, 90, 70)); Find(ECityThing::Wreck, TEXT("CarWreck"), 15800, 1000, 100, FVector(210, 90, 70)); Find(ECityThing::Wreck, TEXT("CarWreck"), 18300, -900, 12, FVector(210, 90, 70));
 	}
 	else
@@ -84,27 +71,27 @@ void AWCCityWorld::Build(AWCField* Field, int32 Town)
 	// Small buildings that nobody has got round to flattening. Too tall to drive over, not too heavy to steal.
 	Find(ECityThing::Kiosk, TEXT("FK_Kiosk"), 8900, 2300, -90, FVector(130, 180, 142.5)); Find(ECityThing::Gunsmith, TEXT("FK_Gunsmith"), 14700, -2250, 90, FVector(150, 200, 142.5)); Find(ECityThing::Signal, TEXT("FK_Signal"), 23300, 2700, 0, FVector(150, 150, 142.5));
 	}
-	Field->Fill(Town ? AWCField::FShape([](double X, double Y) { return X > -6000 && X < 34000 && FMath::Abs(Y) < 10000 ? Shape2(float(X), float(Y)) : CityLand::Height(X, Y); }) : AWCField::FShape(&CityLand::Height), Town ? FVector2D(-2900, 0) : FVector2D::ZeroVector); auto Ground = [&](float X, float Y) { return FVector(X, Y, Field->HeightAt(X, Y)); };
+	auto Ground = [&](float X, float Y) { return FVector(X, Y, Field->HeightAt(X, Y)); };
 
-	// Skyline and set dressing: nothing out here is ever reached.
-	auto Far = [&](const TCHAR* N, float X, float Y, float Yaw, float S = 1) { if (WCA::Mesh(N)) WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(X, Y, -40), FVector(S)), false, true)->SetCastShadow(FMath::Abs(Y) < 14000); };
+	// Skyline and set dressing. All of it can be reached now, so all of it is solid.
+	auto Far = [&](const TCHAR* N, float X, float Y, float Yaw, float S = 1) { if (WCA::Mesh(N)) WCA::AddMesh(this, RootComponent, N, FTransform(FRotator(0, Yaw, 0), FVector(Ox + X, Y, -40), FVector(S)), false, true)->SetCastShadow(FMath::Abs(Y) < 14000); };
 	if (Town) { Far(TEXT("Overpass"), -5600, -700, 90); Far(TEXT("Overpass"), -5600, 2800, 90); Far(TEXT("Water_Tower"), 15500, 12800, 30); Far(TEXT("Water_Tower"), 32500, -9000, 80); } else { Far(TEXT("Overpass"), 30200, -700, 90); Far(TEXT("Overpass"), 30200, 2800, 90); Far(TEXT("Water_Tower"), 28500, 9500, 30); Far(TEXT("Water_Tower"), 9000, -12800, 80); }
-	if (Town && WCA::Mesh(TEXT("R2_Lamp"))) for (int32 i = 0; i < 28; ++i) { const float X = 3400 + (i / 2) * 1850.f, s = i & 1 ? 1.f : -1.f; if ((X > 11700 && X < 15000) || (X > 19000 && X < 23200)) continue; WCA::AddMesh(this, RootComponent, TEXT("R2_Lamp"), FTransform(FRotator(R.FRandRange(-3.f, 3.f), s > 0 ? -90 : 90, R.FRandRange(-4.f, 4.f)), FVector(X, s * 3780, 0)), false, true); }
-	static const TCHAR* Rn[] = {TEXT("Ruin_A"), TEXT("Ruin_B"), TEXT("Ruin_C")};
-	for (int32 i = 0; i < 46; ++i) { const float a = R.FRandRange(0.f, 6.283f), X = 14000 + FMath::Cos(a) * R.FRandRange(24000.f, 42000.f), Y = FMath::Sin(a) * R.FRandRange(13500.f, 34000.f); if (X > -7500 && X < 35500 && FMath::Abs(Y) < 11800) continue; Far(Rn[R.RandRange(0, 2)], X, Y, R.FRandRange(0.f, 360.f), R.FRandRange(1.f, 1.7f)); }
-	for (int32 i = 0; i < 26; ++i) { const bool bRock = i % 3 == 0; const float X = R.FRandRange(2600.f, 27000.f), Y = (i & 1 ? 1 : -1) * (R.FRandRange(2150.f, 2550.f) + (Town ? 1100 : 0)); if (Town ? (X > 11500 && X < 15200) || (X > 19000 && X < 23400) : X > 14200 && X < 21000) continue; if (WCA::Mesh(bRock ? TEXT("Rock_A") : TEXT("Debris_A"))) WCA::AddMesh(this, RootComponent, bRock ? TEXT("Rock_A") : TEXT("Debris_A"), FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Ground(X, Y) - FVector(0, 0, 25), FVector(R.FRandRange(.7f, 1.3f)))); }
+	if (Town && WCA::Mesh(TEXT("R2_Lamp"))) for (int32 i = 0; i < 28; ++i) { const float X = 3400 + (i / 2) * 1850.f, s = i & 1 ? 1.f : -1.f; if ((X > 11700 && X < 15000) || (X > 19000 && X < 23200)) continue; WCA::AddMesh(this, RootComponent, TEXT("R2_Lamp"), FTransform(FRotator(R.FRandRange(-3.f, 3.f), s > 0 ? -90 : 90, R.FRandRange(-4.f, 4.f)), FVector(Ox + X, s * 3780, 0)), false, true); }
+	static const TCHAR* Rn[] = {TEXT("Ruin_A"), TEXT("Ruin_B"), TEXT("Ruin_C")}; const FVector Hv[] = {A, B, C};
+	for (int32 i = 0; i < 46; ++i) { const float a = R.FRandRange(0.f, 6.283f), X = 14000 + FMath::Cos(a) * R.FRandRange(24000.f, 42000.f), Y = FMath::Sin(a) * R.FRandRange(13500.f, 34000.f); const FVector2D W(Ox + X, Y); const int32 k = R.RandRange(0, 2); const float Yw = R.FRandRange(0.f, 360.f), S = R.FRandRange(1.f, 1.5f); if ((X > -7500 && X < 35500 && FMath::Abs(Y) < 11800) || CityLand::Boulevard(W, 2500) || (W.X > -8500 && W.X < 36500 && FMath::Abs(Y) < 12500) || CityLand::ToRoad(W) < 5500 || !CityLand::Open(W, 6000)) continue; Far(Rn[k], X, Y, Yw, S); Blocks.Add({W, FVector2D(Hv[k].X, Hv[k].Y) * S, Yw, float(Hv[k].Z * 2 * S)}); BlockParts.Add(nullptr); }
+	for (int32 i = 0; i < 26; ++i) { const bool bRock = i % 3 == 0; const float X = R.FRandRange(2600.f, 27000.f), Y = (i & 1 ? 1 : -1) * (R.FRandRange(2150.f, 2550.f) + (Town ? 1100 : 0)); if (Town ? (X > 11500 && X < 15200) || (X > 19000 && X < 23400) : X > 14200 && X < 21000) continue; if (WCA::Mesh(bRock ? TEXT("Rock_A") : TEXT("Debris_A"))) WCA::AddMesh(this, RootComponent, bRock ? TEXT("Rock_A") : TEXT("Debris_A"), FTransform(FRotator(0, R.FRandRange(0.f, 360.f), 0), Ground(Ox + X, Y) - FVector(0, 0, 25), FVector(R.FRandRange(.7f, 1.3f)))); }
 
 
 
 	// The pump, and everything worth driving out for.
-	const FVector Pm = Pump(); const FVector G = Ground(Pm.X, Pm.Y) - FVector(0, 0, 20); if (WCA::Mesh(TEXT("Fuel_Pump"))) { WCA::AddMesh(this, RootComponent, TEXT("Fuel_Pump"), FTransform(FRotator(0, -90, 0), G, FVector(1.35f))); WCA::AddMesh(this, RootComponent, TEXT("Fuel_Pump_Lens"), FTransform(FRotator(0, -90, 0), G, FVector(1.35f))); } else WCA::AddBox(this, RootComponent, G + FVector(0, 0, 95), FRotator::ZeroRotator, FVector(80, 60, 190), TEXT("M_Hazard"), true, false);
+	const FVector Pm = Pump(Town); const FVector G = Ground(Pm.X, Pm.Y) - FVector(0, 0, 20); if (WCA::Mesh(TEXT("Fuel_Pump"))) { WCA::AddMesh(this, RootComponent, TEXT("Fuel_Pump"), FTransform(FRotator(0, -90, 0), G, FVector(1.35f))); WCA::AddMesh(this, RootComponent, TEXT("Fuel_Pump_Lens"), FTransform(FRotator(0, -90, 0), G, FVector(1.35f))); } else WCA::AddBox(this, RootComponent, G + FVector(0, 0, 95), FRotator::ZeroRotator, FVector(80, 60, 190), TEXT("M_Hazard"), true, false);
 	auto Lamp = [&](const FVector& At, float Cd, const FLinearColor& Cl) { auto* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetRelativeLocation(At); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetLightColor(Cl); L->SetAttenuationRadius(1100); L->SetCastShadows(false); L->RegisterComponent(); AddInstanceComponent(L); }; Lamp(G + FVector(0, -120, 300), 60, FLinearColor(1, .5f, .2f));
-	auto Put = [&](float X, float Y, int32 Kind) { FCityLoot& K = Loot.AddDefaulted_GetRef(); K.Kind = Kind; K.P = Ground(X, Y); const FTransform At(FRotator(R.FRandRange(-6.f, 6.f), R.FRandRange(0.f, 360.f), R.FRandRange(-6.f, 6.f)), K.P - FVector(0, 0, 9)); const TCHAR* Nm = Kind ? TEXT("Parts_Crate") : TEXT("Fuel_Drum"); if (WCA::Mesh(Nm)) { K.Parts.Add(WCA::AddMesh(this, RootComponent, Nm, At)); if (Kind) K.Parts.Add(WCA::AddMesh(this, RootComponent, TEXT("Parts_Crate_Lens"), At)); } else K.Parts.Add(WCA::AddBox(this, RootComponent, K.P + FVector(0, 0, 45), FRotator::ZeroRotator, FVector(60, 60, 90), Kind ? TEXT("M_Metal") : TEXT("M_Hazard"), true, false)); };
+	auto Put = [&](float X, float Y, int32 Kind) { FCityLoot& K = Loot.AddDefaulted_GetRef(); K.Kind = Kind; K.P = Ground(Ox + X, Y); const FTransform At(FRotator(R.FRandRange(-6.f, 6.f), R.FRandRange(0.f, 360.f), R.FRandRange(-6.f, 6.f)), K.P - FVector(0, 0, 9)); const TCHAR* Nm = Kind ? TEXT("Parts_Crate") : TEXT("Fuel_Drum"); if (WCA::Mesh(Nm)) { K.Parts.Add(WCA::AddMesh(this, RootComponent, Nm, At)); if (Kind) K.Parts.Add(WCA::AddMesh(this, RootComponent, TEXT("Parts_Crate_Lens"), At)); } else K.Parts.Add(WCA::AddBox(this, RootComponent, K.P + FVector(0, 0, 45), FRotator::ZeroRotator, FVector(60, 60, 90), Kind ? TEXT("M_Metal") : TEXT("M_Hazard"), true, false)); };
 	if (Town) { Put(8700, 6500, 0); Put(3900, -6500, 0); Put(10900, 6400, 0); Put(16300, -6500, 0); Put(18300, 6300, 0); Put(24500, -6500, 0); Put(24500, 6400, 0); Put(9600, -6600, 1); Put(15600, 6500, 2); Put(19300, -6700, 3); Put(26500, 6900, 4); }
 	else {
 	Put(9050, 5000, 0); Put(5900, -5300, 0); Put(15800, 6900, 0); Put(21200, 6500, 0); Put(22600, -2300, 0); Put(2300, 6300, 0);
 	Put(7900, 5250, 1); Put(8700, -5400, 2); Put(16000, -3100, 3); Put(22300, 6600, 4); }
-	for (auto& K : Loot) Lamp(K.P + FVector(0, 0, 190), K.Kind ? 10 : 7, K.Kind ? FLinearColor(.4f, .8f, 1) : FLinearColor(1, .3f, .1f));
+	for (int32 q = Loot0; q < Loot.Num(); ++q) { const auto& K = Loot[q]; Lamp(K.P + FVector(0, 0, 190), K.Kind ? 10 : 7, K.Kind ? FLinearColor(.4f, .8f, 1) : FLinearColor(1, .3f, .1f)); }
 }
 bool AWCCityWorld::Gate(float Dt, bool bOpen)
 {

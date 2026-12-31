@@ -37,54 +37,44 @@ def patch_pocket(s):
  line=turned(flap,2,b,4);tube(line,1.5,8,b,4)
  tube([q+X*1.7+Z*3.2 for q in flap[0]],.88,7,b,4)
  for k in (1,7):stud(flap[1][k]+X*3,5.5,6,b,X,10)
-def brace(s):
- b=trunk
- grid=[]
- for back in (False,True):
-  seg=[]
-  for z in (1005,1040,1090,1130,1170,1210,1260,1310,1360,1400,1427,1445,1455):
-   cy=(143-31*sat((z-1060)/388)) if back else (155-31*sat((z-1060)/374))
-   if back:cy=34+78*sat((z-1050)/410)
-   row=[]
-   for j in range(5):
-    y=s*(cy+9*(j-2));d=(-1 if back else 1)
-    x=close_surface(y,z,not back)+d*(6+2*sin(pi*j/4)+3*gauss(z-1320,84))
-    row.append(V((x,y,z)))
-   seg.append(row)
-  if not back:grid=seg
-  else:
-   for j in range(1,8):
-    t=j/8
-    row=[]
-    for a,c in zip(grid[12],seg[-1]):
-     q=a.lerp(c,t);q.z+=sin(pi*t)*(24+(127-abs(q.y))*.29);row.append(q)
-    grid.append(row)
-   grid+=seg[::-1]
- skin(grid,8,b,False,False)
- for j in (0,4):tube([r[j] for r in grid],2.3,3,b,5)
- for j in (2,8):
-  q=grid[j][2];across=(grid[j][-1]-grid[j][0]).normalized()*s
-  normal=across.cross(Z).normalized()
-  def pt(u,v):return q+normal*5+across*u+Z*v
-  tube([pt(u,v) for u,v in [(-20,15),(20,15),(20,-15),(-20,-15),(-20,15)]],3.2,6,b,6)
-  tube([pt(0,-15),pt(0,5)],2.3,6,b,5)
- for j in (4,5,6):stud(grid[j][2]+X*2,3.4,6,b,X,7)
+def leather_box(c,size,tag,b,radius,r):
+ # Give each broad pouch panel the full leather tile instead of a sliver of the perimeter UV.
+ start=len(mesh.fs);idx=len(mesh.coords)
+ box(c,size,tag,b,radius,r)
+ for face_index in mesh.fs[start:]:
+  rec=[r.transposed()@(mesh.vs[k]*1000-c) for k in face_index]
+  normal=(rec[1]-rec[0]).cross(rec[2]-rec[0])
+  omit=max(range(3),key=lambda k:abs(normal[k]))
+  a,d=[k for k in range(3) if k!=omit]
+  for p in rec:
+   mesh.coords[idx]=uv(tag,.5+p[a]/size[a],.5+p[d]/size[d]);idx+=1
 def tools():
  b='pelvis'
+ import hero1_sling
+ hero1_sling.build()
  for s in signs:
-  brace(s)
   # Welt at the opening of the trouser pocket.
-  rim=[(23,171,971),(52,161,940),(83,143,906),(91,117,872)]
-  tube([(x,s*y,z) for x,y,z in rim],5.8,8,b,6)
-  tube([(x+2,s*(y+2),z-5) for x,y,z in rim],1.6,3,b,5)
- loft([(1013,1,0,127,172),(1018,1,0,130,175),(1053,1,0,128,174),(1056,0,0,126,173)],8,b,36,.81)
- gear.buckle((134,13,1036),43,31,b)
+  panel=drape.panels['leg'+str(s)]
+  def welt(k,z,d):
+   a=10+s*k;i=int(a);f=a-i
+   line=panel[:,i]*(1-f)+panel[:,i+1]*f
+   p=V((np.interp(z,line[:,2],line[:,0]),np.interp(z,line[:,2],line[:,1]),z))
+   return p+V((cos(k*pi/10),s*sin(k*pi/10),0))*d
+  rim=[(4.35,995),(3.77,968),(3.34,939),(2.83,915),(2.25,890),(1.7,873)]
+  opening=[welt(k,z,2.8 if 0<i<5 else -2) for i,(k,z) in enumerate(rim)]
+  edge=[welt(k,z-11,3.4 if 0<i<5 else -2) for i,(k,z) in enumerate(rim)]
+  inside=[welt(k,z-18,-6) for k,z in rim]
+  skin([opening,edge,inside],10,leg(s),False,False)
+  tube(opening,3.8,8,leg(s),6)
+  tube(edge,1.55,3,leg(s),5)
+ loft([(1010,0,0,135,181),(1014,0,0,138,184),(1049,0,0,137,183),(1053,0,0,134,180)],8,b,36,.81)
+ gear.buckle((141,13,1032),43,31,b)
  # Side leather pouch, bevelled bottom, flap curved over the contents, pressed brass corners.
  for s in (-1,):
   c=V((32,s*202,819));r=Matrix.Rotation(-1.08,3,'Z')@Matrix.Rotation(.135,3,'Y')@Matrix.Rotation(-.084,3,'X')
   def local(q):return c+r@V(q)
-  box(c,(71,141,171),3,b,12,r)
-  box(local((34,0,53)),(15,151,62),8,b,6,r)
+  leather_box(c,(71,141,171),3,b,12,r)
+  leather_box(local((34,0,53)),(15,151,62),8,b,6,r)
   for k in (-1,1):
    tube([local((39,62*k,z)) for z in (-73,-22,19,62)],2.1,8,b,5)
    stud(local((44,47*k,44)),8,6,b,r@X)
@@ -161,6 +151,6 @@ def fp_sleeve():
     a=k*tau/32;f=2.4*sin(a*4+.087*t+s)+1.9*cos(7*a-.09*t)+3.3*sin(3*a+.22*t)*gauss(t-125,27)
     row.append(point(t+2.4*sin(a*2+s+t*.03)+1.4*cos(3*a+t*.06),a,r+f))
    rows.append(row)
-  skin(rows,[8 if j<8 else 1 if j in (17,19) else 0 for j in range(len(rows)-1)],b)
+  skin(rows,[8 if j<8 else 1 if j in (17,19) else 15 if j==18 else 0 for j in range(len(rows)-1)],b)
   for j in (2,5,7):tube(rows[j]+[rows[j][0]],1.25,3,b,5)
   tube([row[8 if s>0 else 24] for row in rows[9:]],1.7,2,b,5)

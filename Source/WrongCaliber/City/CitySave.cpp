@@ -1,6 +1,7 @@
 // Saving. A save is a list of named boxes, so an older one still opens after the game has grown: a box nobody knows is skipped, a box that is missing leaves things as they were.
 // Loading earns everything again in the same order, then puts every number, belt, gun and heap of ammunition back where it was.
 #include "City/CityMode.h"
+#include "City/CityLand.h"
 #include "City/CityScene.h"
 #include "City/CityMobs.h"
 #include "City/CityPlayer.h"
@@ -104,7 +105,7 @@ void AWCRigs::Restore(int32 i)
 // ---------------------------------------------------------------- everything, in order
 bool AWCCityMode::CanSave() const
 {
-	if (!City || !Rigs || Page == ECityPage::Title || Page == ECityPage::Pick || Leaving > 0 || bLoading || (Page == ECityPage::Settings && From == ECityPage::Title)) return false;
+	if (!City || !Rigs || Page == ECityPage::Title || Page == ECityPage::Pick || bLoading || (Page == ECityPage::Settings && From == ECityPage::Title)) return false;
 	return City->Crane.Load < 0 && !City->Crane.Finds.ContainsByPredicate([](const FCityFind& F) { return F.S == FCityFind::Falling || F.S == FCityFind::Hooked; });      // not with half a shop in the air
 }
 void AWCCityMode::Pack(FArchive& Ar)
@@ -122,14 +123,11 @@ void AWCCityMode::Pack(FArchive& Ar)
 		{
 			const ECityOrder k = ECityOrder(i); if (!Done[i]) continue; O.Done[i] = true; if (k == ECityOrder::ShipB || k == ECityOrder::WideB) C->Splice(); else C->Reward(k); if (k == ECityOrder::View) C->Tower.Advance(200); if (k == ECityOrder::Upstairs) C->Attic.Finish();
 		}
-		if (Town)
-		{
-			// Whatever came along from the first street has no second copy in the next one.
-			const int32 Old = C->Crane.Finds.Num(); for (int32 i = 0; i < Old; ++i) { auto& F = C->Crane.Finds[i]; bool bTwice = false; for (int32 j = Old; j < FindK.Num(); ++j) bTwice |= FindK[j] == uint8(F.Kind); F.S = F.Kind <= ECityThing::Pawn && !bTwice ? FCityFind::Aboard : FCityFind::Gone; if (F.S == FCityFind::Aboard) for (auto* Q : {F.Part, F.Lens}) if (Q) Q->SetVisibility(false, true); } Move(Town);
-		}
 		for (auto& T : C->Things) AWCCity::DropParts(T); C->Things.Reset(); for (auto& T : C->Upper) AWCCity::DropParts(T); C->Upper.Reset(); C->Manned = -1; Mobs->Clear();
 	}
-	Box(TEXT("Ground"), [&](FKeep& K) { Field->Keep(K.A); int32 n = C->Holes.Num(); K(n); for (int32 i = 0; i < n; ++i) { FVector h = bIn ? FVector::ZeroVector : C->Holes[i]; K(h); if (bIn) C->Hole(h); } });
+	// Before there was a map, the second street was drawn over the first. A ship saved in it starts at the checkpoint, with everything that was on board.
+	int32 Map = 0; Box(TEXT("Map"), [&](FKeep& K) { Map = 1; K(Map); K(Pumps); K(Woken); K(bEntered); }); const bool bOldTown = bIn && !Map && Town; if (bIn) { AWCField::Town = Town ? 1 : 0; if (bOldTown) bEntered = true; if (bEntered) Rigs->Arrive(false); }
+	if (!bOldTown) Box(TEXT("Ground"), [&](FKeep& K) { Field->Keep(K.A); int32 n = C->Holes.Num(); K(n); for (int32 i = 0; i < n; ++i) { FVector h = bIn ? FVector::ZeroVector : C->Holes[i]; K(h); if (bIn) C->Hole(h); } });
 	Box(TEXT("Stock"), [&](FKeep& K)
 	{
 		for (auto* L : {&C->Tray, &C->Bins, &C->Seen}) K.Row(L->GetData(), kRounds, &K.Rounds); K.Row(C->Known, kRounds, &K.Rounds); K.Row(C->Keep, kRounds, &K.Rounds); K.Row(C->SpareGun, kRounds, &K.Rounds); K.Row(C->Spare, int32(ECityThing::Count), &K.Kinds); K.Row(C->Triggers, int32(ECityTrigger::Count)); K.Row(C->Oddities, int32(ECityOddity::Count));
@@ -173,23 +171,25 @@ void AWCCityMode::Pack(FArchive& Ar)
 	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{
-		int32 n = C->Crane.Finds.Num(); K(n); for (int32 i = 0; i < n; ++i)
+		int32 n = C->Crane.Finds.Num(); K(n); TArray<int32> New; for (int32 i = 0; i < n; ++i)
 		{
+			if (bOldTown) { FCityFind F; bool bFlat = false; K.Kind(F.Kind); K.Enum(F.S); K(F.P); K(F.Yaw); K(bFlat); const int32 j = F.S == FCityFind::Aboard ? C->Crane.Finds.IndexOfByPredicate([&](const FCityFind& f) { return f.Kind == F.Kind && f.S == FCityFind::Street; }) : -1; New.Add(j); if (j >= 0) C->Crane.Restore(j, F.S, F.P, F.Yaw, false); continue; }
 			const bool b = C->Crane.Finds.IsValidIndex(i); FCityFind F; if (b) F = C->Crane.Finds[i]; bool bFlat = b && !bIn && F.S == FCityFind::Gone && F.Part && F.Part->IsVisible(); K.Kind(F.Kind); K.Enum(F.S); K(F.P); K(F.Yaw); K(bFlat); if (bIn && b && F.Kind == C->Crane.Finds[i].Kind) C->Crane.Restore(i, F.S, F.P, F.Yaw, bFlat);
 		}
-		n = Land->Loot.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityLoot Q; if (!bIn) { Q.P = Land->Loot[i].P; Q.Kind = Land->Loot[i].Kind; Q.bGone = Land->Loot[i].bGone; } K(Q.P); K(Q.Kind); K(Q.bGone); if (!bIn) continue; if (!Land->Loot.IsValidIndex(i)) Land->Litter(Field, float(Q.P.X), float(Q.P.Y), Q.Kind); auto& X = Land->Loot[i]; if (X.Kind != Q.Kind) continue; X.bGone = Q.bGone; for (auto& c : X.Parts) if (c) { if (!X.P.Equals(Q.P, 1)) c->SetWorldLocation(Q.P - FVector(0, 0, 9)); c->SetVisibility(!Q.bGone, true); } X.P = Q.P; }
+		if (bOldTown) { for (auto& T : C->Things) if (T.Find >= 0) T.Find = New.IsValidIndex(T.Find) ? New[T.Find] : -1; return; } const int32 First = 10;
+		n = Land->Loot.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityLoot Q; if (!bIn) { Q.P = Land->Loot[i].P; Q.Kind = Land->Loot[i].Kind; Q.bGone = Land->Loot[i].bGone; } K(Q.P); K(Q.Kind); K(Q.bGone); if (!bIn) continue; const bool bNew = !Land->Loot.IsValidIndex(i) || (!Map && i >= First); if (bNew) Land->Litter(Field, float(Q.P.X), float(Q.P.Y), Q.Kind); auto& X = bNew ? Land->Loot.Last() : Land->Loot[i]; if (X.Kind != Q.Kind) continue; X.bGone = Q.bGone; for (auto& c : X.Parts) if (c) { if (!X.P.Equals(Q.P, 1)) c->SetWorldLocation(Q.P - FVector(0, 0, 9)); c->SetVisibility(!Q.bGone, true); } X.P = Q.P; }
 	});
 	Box(TEXT("Road"), [&](FKeep& K)
 	{
-		FVector2D P = C->Frame().P; float Yaw = C->Frame().Yaw; K(P); K(Yaw); K(C->Drive.Gone); if (bIn) C->Settle(P, Yaw); TArray<FCityStake> S; if (!bIn) for (int32 i = C->Drive.Leg; i < C->Route.Num(); ++i) S.Add(C->Route[i]); int32 n = S.Num(); K(n); if (bIn) S.SetNum(n); for (auto& s : S) { K(s.P); K(s.Yaw); K(s.bAuto); } if (bIn) C->Route = S;
-		K(Played); K(Kills); K(Mobs->Crushed); K(bWon); K(PumpT); K(Warned); K(Cries); K(CryIn); K(SightIn); K(DeepIn); K(bCried);
+		FVector2D P = C->Frame().P; float Yaw = C->Frame().Yaw; K(P); K(Yaw); K(C->Drive.Gone); if (bOldTown) { P = FVector2D(CityLand::Bx - 2900, 0); Yaw = 0; } if (bIn) { C->Settle(P, Yaw); Field->Rest(FVector(P, 0)); } TArray<FCityStake> S; if (!bIn) for (int32 i = C->Drive.Leg; i < C->Route.Num(); ++i) S.Add(C->Route[i]); int32 n = S.Num(); K(n); if (bIn) S.SetNum(n); for (auto& s : S) { K(s.P); K(s.Yaw); K(s.bAuto); } if (bIn && !bOldTown) C->Route = S;
+		K(Played); K(Kills); K(Mobs->Crushed); K(bWon); K(PumpT); if (bIn && !Map && bWon) Pumps |= 1 << AWCField::Town; K(Warned); K(Cries); K(CryIn); K(SightIn); K(DeepIn); K(bCried);
 	});
-	Box(TEXT("Neighbours"), [&](FKeep& K)
+	if (!bOldTown) Box(TEXT("Neighbours"), [&](FKeep& K)
 	{
 		bool b = Rigs->R[0].Here(); K(b); if (!b || (bIn && !Rigs->R[0].Here())) return; K(Rigs->bPaper); K(Rigs->bMet); K(Rigs->Offer); K(Rigs->Deals); K.Row(Rigs->Left, AWCRigs::Offers); K.Row(Rigs->Paid, AWCRigs::Offers); for (int32 i = 0; i < 2; ++i) { auto& Q = Rigs->R[i]; K.Enum(Q.Mood); K(Q.P); K(Q.Goal); K(Q.Home); K(Q.Yaw); K(Q.HP); K(Q.T); K(Q.GoalIn); if (bIn) Rigs->Restore(i); }
 	});
 	if (bIn) { Mobs->Setup(C, Field); Mobs->Forget(); }
-	Box(TEXT("Asleep"), [&](FKeep& K) { TArray<FVector2D> S; if (!bIn) Mobs->Sleepers(S); K(S); if (bIn) for (auto& P : S) Mobs->Spawn(P, false, true); });
+	if (!bOldTown) Box(TEXT("Asleep"), [&](FKeep& K) { TArray<FVector2D> S; if (!bIn) Mobs->Sleepers(S); K(S); if (bIn) for (auto& P : S) Mobs->Spawn(P, false, true); });
 	if (bIn && Pl) Pl->Start();
 	Box(TEXT("You"), [&](FKeep& K)
 	{
@@ -202,7 +202,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 // ---------------------------------------------------------------- when
 FString AWCCityMode::SaveLabel() const
 {
-	const double M = Played / 60; return FString::Printf(TEXT("%s     %02d:%02d     %s sorted"), AWCField::Town ? TEXT("The Boulevard") : TEXT("The first street"), int32(M / 60), int32(M) % 60, *FText::AsNumber(int64(City->Sorted)).ToString());
+	const double M = Played / 60; const FVector2D P = City->Frame().P; double Far = 0; const FLandPlace* Q = CityLand::Near(P, &Far); const FString Where = Q && Far < Q->R * 1.1 ? Q->Name : FString(TEXT("Open country")); return FString::Printf(TEXT("%s     %02d:%02d     %s sorted"), *Where, int32(M / 60), int32(M) % 60, *FText::AsNumber(int64(City->Sorted)).ToString());
 }
 bool AWCCityMode::Save(bool bWait)
 {

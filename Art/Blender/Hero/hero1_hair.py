@@ -57,12 +57,12 @@ def crop(data,front):
   y=rng.uniform(-29,29)
   z=rng.uniform(1570,1594)+.009*y*y
   if abs(y)>20 and z>1590:continue
-  shade=rng.choices([13,4,2],[.49,.38,.13 if z<1586 else .04])[0]
-  wisp(y,z,rng.uniform(2.9,6.2),rng.uniform(.30,.69),rng.uniform(-1.3,.8)-y*.045,shade,rng.uniform(.64,1.39))
+  shade=rng.choices([13,4,2],[.37,.40,.23 if z<1586 else .07])[0]
+  wisp(y,z,rng.uniform(3.4,7.1),rng.uniform(.30,.69),rng.uniform(-1.3,.8)-y*.045,shade,rng.uniform(.64,1.39))
  for s in signs:
-  for k in range(54):
-   y=rng.uniform(1.1,26)
-   wisp(y*s,1619.4+.058*y+rng.uniform(-1,1.1),rng.uniform(3.3,6.2),rng.uniform(.29,.61),s*rng.uniform(.65,2.7),13 if k%5 else 4,1.37)
+  for k in range(97):
+   y=rng.uniform(.4,29)
+   wisp(y*s,1624.7-.0048*y*y+rng.uniform(-1.8,1.96),rng.uniform(4.6,7.7),rng.uniform(.52,.91),s*rng.uniform(1.65,4.7),13 if k%6 else 4,2.9)
   for k in range(27):
    y=rng.uniform(23,48)
    wisp(y*s,1574+.017*y*y+rng.uniform(-2,9),rng.uniform(1.8,3.6),.34,-s*.87,13 if k%3 else 4,.8)

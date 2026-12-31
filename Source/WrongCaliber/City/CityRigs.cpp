@@ -1,4 +1,5 @@
 #include "City/CityRigs.h"
+#include "City/CityLand.h"
 #include "City/CityMobs.h"
 #include "Game/WCFx.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -7,7 +8,7 @@
 using namespace wc;
 
 // Shared with the art: Docs/GUNS12-KIT.md.
-namespace RigKit { constexpr double LinkA = 568.212404, LinkR = 110, LinkZ = 126, Pitch = 39, Loop = 76 * Pitch; constexpr int32 PerSide = 76; const FVector Mounts[2] = {FVector(470, 0, 628), FVector(-558, 0, 336)}; constexpr float Lane = 30; const FVector2D Stall(8900, 2950); }
+namespace RigKit { constexpr double LinkA = 568.212404, LinkR = 110, LinkZ = 126, Pitch = 39, Loop = 76 * Pitch; constexpr int32 PerSide = 76; const FVector Mounts[2] = {FVector(470, 0, 628), FVector(-558, 0, 336)}; constexpr float Lane = 30; constexpr double Bx = CityLand::Bx; const FVector2D Stall(Bx + 8900, 2950); }
 static float RigNorm(float A) { return FRotator::NormalizeAxis(A); }
 static float RigBearing(const FVector2D& D) { return float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))); }
 struct FRigOffer { Round Give; double N; const TCHAR* Get; };
@@ -38,9 +39,9 @@ void AWCRigs::Arrive(bool bEarly)
 	for (int32 i = 0; i < 2; ++i)
 	{
 		Build(i); FCityRig& Q = R[i]; Q.Mood = ERigMood::Parked; Q.HP = i ? MaxHP : 1; Q.V = 0; Q.T = 0; Q.Root->SetVisibility(true, true); if (Q.Hulk) { Q.Hulk->SetVisibility(false); Q.Hulk->SetWorldScale3D(FVector::OneVector); } Q.Aim[0] = 0; Q.Aim[1] = 180;
-		Q.P = i == Guild ? FVector2D(10900, 2950) : bEarly ? FVector2D(10800, -3250) : FVector2D(31700, -2300); Q.Home = Q.P; Q.Goal = i == Guild ? RigKit::Stall : Q.P; Q.Yaw = 180; Q.Wall = City->AddWall(Q.Box()); Chew(Q, -800, 800); Sink(Q, -1); Wallop(Q); Draw(Q);
+		Q.P = i == Guild ? FVector2D(RigKit::Bx + 10900, 2950) : bEarly ? FVector2D(RigKit::Bx + 10800, -3250) : FVector2D(RigKit::Bx + 31700, -2300); Q.Home = Q.P; Q.Goal = i == Guild ? RigKit::Stall : Q.P; Q.Yaw = 180; Q.Wall = City->AddWall(Q.Box()); Chew(Q, -800, 800); Sink(Q, -1); Wallop(Q); Draw(Q);
 	}
-	Zone = bEarly ? FBox2D(FVector2D(3300, -3200), FVector2D(10900, 3200)) : FBox2D(FVector2D(23700, -3200), FVector2D(32300, 3200)); bZone = bEarly; Offer = 0; Deals = 0; bPaper = bMet = false; const int32 N[Offers] = {3, 2, 1, 3, 1}; for (int32 k = 0; k < Offers; ++k) { Left[k] = N[k]; Paid[k] = 0; } Shells.Reset();
+	Zone = bEarly ? FBox2D(FVector2D(RigKit::Bx + 3300, -3200), FVector2D(RigKit::Bx + 10900, 3200)) : FBox2D(FVector2D(RigKit::Bx + 23700, -3200), FVector2D(RigKit::Bx + 32300, 3200)); bZone = bEarly; Offer = 0; Deals = 0; bPaper = bMet = false; const int32 N[Offers] = {3, 2, 1, 3, 1}; for (int32 k = 0; k < Offers; ++k) { Left[k] = N[k]; Paid[k] = 0; } Shells.Reset();
 }
 void AWCRigs::Summon()
 {
@@ -175,7 +176,7 @@ void AWCRigs::Guns(int32 i, float Dt)
 
 void AWCRigs::Advance(float Dt)
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(WCRigs_Advance); if (!R[Guild].Here()) return; Grumble -= Dt; const double X = City->Frame().P.X;
+	TRACE_CPUPROFILER_EVENT_SCOPE(WCRigs_Advance); if (!R[Guild].Here()) return; Grumble -= Dt; const double X = City->Frame().P.X - RigKit::Bx;
 	{
 		FCityRig& Q = R[Guild]; if (Q.Mood == ERigMood::Parked && X > -2200) Q.Mood = ERigMood::Coming;
 		if (Q.Mood == ERigMood::Coming)

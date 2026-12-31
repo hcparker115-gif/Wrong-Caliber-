@@ -8,17 +8,20 @@ if job=='bake':
  np.savez_compressed(cache/'wc_worker_grid.npz',**grids)
  print('surfaces',[(n,a.shape) for n,a in grids.items()],flush=True)
 
-import hero1_kit as kit,hero1_glove
+import hero1_kit as kit,hero1_glove,hero1_sling
 parts=parts[:8]
 def make1(n,a):
  new()
  {'Drill':lambda:pattern.trousers(0),'Boiler':lambda:pattern.jacket(0,0),'Ellis':head.worker,'Hide':kit.hand,'Beacon':lambda:gear.Head(0),'Tools':kit.tools,'Mug':kit.mug,'Shift':kit.boots,'FP_Boiler':kit.fp_sleeve,'FP_Hide':hero1_glove.gripping}[n]()
+ if n=='Boiler':hero1_sling.measure()
  if n in ('Ellis','Beacon'):
   for p in mesh.vs:
-   w=sat((p.z-1.476)/.096);p.z-=.014*w;p.x+=.014*w
+   w=sat((p.z-1.476)/.096);p.z-=.032*w;p.x+=.014*w
    if n=='Ellis':p.y*=1+.04*w
+   else:
+    pivot=V((.014,0,1.68));p[:]=pivot+Matrix.Rotation(-.118,3,'Y')@(p-pivot)
  o=finish(n,a);o.data.materials.append(material(n))
- if n=='Ellis':reduce(o,.86)
+ if n=='Ellis':reduce(o,.833)
  if n=='FP_Hide' and tris(o)>18000:reduce(o,17500/tris(o))
  print(n,tris(o),flush=True);return o
 def worker(clip='Portrait',t=0,angle=0,pos=(0,0,0)):
@@ -26,8 +29,8 @@ def worker(clip='Portrait',t=0,angle=0,pos=(0,0,0)):
 if job.startswith('round'):
  make_studio();a=worker()
  print('whole',sum(tris(o) for o in studio.cache.values()),flush=True)
- shot('Hero1_take'+job[5:],(.005,.011,.886),-42,3.6,536,1280,1.823,9 if job=="round7" else 5,True)
- if job!='round7':shot('Hero1_testhead',(.06,.08,1.608),-38,0,640,660,.472,5,False)
+ shot('Hero1_take'+job[5:],(.005,.011,.884),-42,3.6,536,1280,1.818,10 if job in ("round16","round17") else 5,True)
+ if job in ('round16','round17'):shot('Hero1_face_source',(.063,.084,1.595),-38,1.5,900,1024,.411,11,False)
 
 if job=='export':
  make=make1
@@ -85,7 +88,7 @@ if job=='motionproof' or job=='poses':
 if job in ('proof','gallery'):
  make_studio()
  a=worker()
- shot('Hero1_Head',(.064,.084,1.615),-31,-1,1152,1240,.49,12,False)
+ shot('Hero1_Head',(.064,.084,1.595),-31,-1,1152,1240,.49,12,False)
  shot('Hero1_Waist',(.044,-.045,1.038),-40,3,950,1240,.965,8,False)
  clear()
  a=worker('Idle',.19)
@@ -105,7 +108,7 @@ if job=='scene':
  for name in ['Idle','Walk','Run']:
   act=motion.animate(a,name);a.animation_data_clear()
  motion.pose(a,'Portrait',0);bpy.context.view_layer.update()
- shot(None,(.005,.011,.886),-42,3.6,804,1920,1.823,12,True)
+ shot(None,(.005,.011,.884),-42,3.6,804,1920,1.818,12,True)
  sc.render.filepath='//Hero1_Beauty.png';sc.frame_end=91
  bpy.context.preferences.filepaths.save_version=0
  for area in bpy.context.screen.areas:
@@ -186,9 +189,10 @@ if job=='sweep':
  from mathutils.bvhtree import BVHTree
  a=motion.create();items={n:make1(n,a) for n in ('Drill','Boiler','Hide','Tools','Mug','Shift')}
  audit={}
- for clip in ('Idle','Portrait','Walk','Run','StrafeL','StrafeR','Reload','Ladder','Carry','Drive','LongGun','Pistol'):
+ for clip in [*CLIPS,'Portrait']:
   total=CLIPS.get(clip,(1,0))[0];result={}
-  for frame in range(total):
+  # All looping end frames duplicate their starts. Fall has a unique terminal pose.
+  for frame in range(total+int(clip=='Fall')):
    motion.pose(a,clip,frame/total);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get()
    trees={n:BVHTree.FromObject(obj,dg) for n,obj in items.items() if n not in ('Shift','Boiler')}
    for x,y in [('Hide','Tools'),('Hide','Drill'),('Mug','Drill')]:
@@ -201,18 +205,24 @@ if job=='sweep':
   audit[clip]=result
  (OUT/'gear-contact.json').write_text(json.dumps(audit,indent=1))
 
-if job in ('hair','hairdraft'):
+if job in ('hair','hairdraft','crop'):
  make_studio();draft=job=='hairdraft'
  for j,angle in enumerate([0,42,91,153]):
   studio.actor(make1,['Boiler','Ellis'],(0,.305*(j-1.5),0),angle,None)
  shot('Hero1_HairDraft' if draft else 'Hero1_Hair',(0,0,1.643),0,4,1470 if draft else 2340,443 if draft else 730,1.25,4 if draft else 9,False)
  clear()
- if not draft:
+ if job=='crop':
+  # Check wrists and shoulder deformation in the compact, extended and overhead poses.
+  for j,(clip,t,ang) in enumerate([('LongGun',.2,51),('Reload',.5,35),('Carry',.19,50),('Drive',.23,70),('Ladder',.28,47)]):
+   worker(clip,t,ang,(0,(j-2)*.95,0))
+  shot('Hero1_Reach',(0,.1,.94),0,4,2020,842,4.79,3)
+  clear()
+ if job=='hair':
   for j,angle in enumerate([0,46,89]):studio.actor(make1,['Boiler','Ellis'],(0,.33*(j-1),0),angle,None)
   shot('Hero1_Jaw',(0,0,1.621),0,2,1880,812,1.05,8,False)
   clear()
   worker()
-  shot('Hero1_Head',(.064,.084,1.601),-31,-1,1152,1240,.49,11,False)
+  shot('Hero1_Head',(.064,.084,1.595),-31,-1,1152,1240,.49,11,False)
 
 if job=='angles':
  make_studio();worker()
@@ -220,3 +230,9 @@ if job=='angles':
  clear()
  for j,angle in enumerate((0,38,176)):worker('Idle',.19,angle,(0,.81*(j-1),0))
  shot('Hero1_Turnaround',(0,0,.914),0,2,1840,1550,2.39,5)
+
+if job.startswith('pass'):
+ make_studio();worker()
+ shot('Hero1_take'+job[4:],(.005,.011,.884),-42,3.6,375,896,1.818,3,True)
+ if job in ('pass8','pass9'):
+  shot('Hero1_face_'+job[4:],(.063,.084,1.595),-38,1.5,530,603,.411,5,False)

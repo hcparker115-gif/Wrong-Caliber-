@@ -1,4 +1,5 @@
 #include "City/CityField.h"
+#include "City/CityLand.h"
 #include "Game/WCAssets.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -132,15 +133,16 @@ void AWCField::Touch(int32 x, int32 y)
 		if ((a < 0 && x % Chunk > 1) || (b < 0 && y % Chunk > 1) || (a > 0 && x % Chunk < Chunk - 1) || (b > 0 && y % Chunk < Chunk - 1)) continue; const int32 cx = tx + a, cy = ty + b; if (FMath::Abs(cx - Mid0.X) > View / 2 || FMath::Abs(cy - Mid0.Y) > View / 2) continue; uint8& D = Slots[SlotOf(cx, cy)].Dirty; D = FMath::Max<uint8>(D, 1);
 	}
 }
-int32 AWCField::LayerOf(int32 x, int32 y) const { x = FMath::Clamp(x, 0, NX - 1); y = FMath::Clamp(y, 0, NY - 1); const FTile& T = Need(y / Chunk * CX + x / Chunk); const int32 i = y % Chunk * Chunk + x % Chunk; const float d = T.Top[i] - T.H[i]; return d > GDeeps[Town][1] - 6 ? 2 : d > GDeeps[Town][0] - 6 ? 1 : 0; }
+int32 AWCField::Rich(const FVector2D& P) { return CityLand::Boulevard(P) || CityLand::Ring(P) > 0; }
+int32 AWCField::LayerOf(int32 x, int32 y) const { x = FMath::Clamp(x, 0, NX - 1); y = FMath::Clamp(y, 0, NY - 1); const FTile& T = Need(y / Chunk * CX + x / Chunk); const int32 i = y % Chunk * Chunk + x % Chunk; const float d = T.Top[i] - T.H[i]; const int32 q = Rich(Mid(x, y)); return d > GDeeps[q][1] - 6 ? 2 : d > GDeeps[q][0] - 6 ? 1 : 0; }
 
 double AWCField::Take(int32 x, int32 y, float Most, FCityLot* Out)
 {
-	if (!In(x, y) || Most <= 0 || Raw(x, y) <= 0) return 0; FTile& T = Mine(x, y); const int32 i = y % Chunk * Chunk + x % Chunk; float& h = T.H[i]; const float Top = T.Top[i]; float Left = FMath::Min(Most, h); const double Got = Left;
+	if (!In(x, y) || Most <= 0 || Raw(x, y) <= 0) return 0; FTile& T = Mine(x, y); const int32 i = y % Chunk * Chunk + x % Chunk; float& h = T.H[i]; const float Top = T.Top[i]; const int32 Rn = Rich(Mid(x, y)); float Left = FMath::Min(Most, h); const double Got = Left;
 	while (Left > .001f)
 	{
-		const float d = Top - h; const int32 L = d >= GDeeps[Town][1] ? 2 : d >= GDeeps[Town][0] ? 1 : 0; const float n = L == 2 ? Left : FMath::Min(Left, FMath::Max(.01f, GDeeps[Town][L] - d));
-		if (Out) for (int32 r = 0; r < wc::kRounds; ++r) (*Out)[r] += n * Mix(L)[r];
+		const float d = Top - h; const int32 L = d >= GDeeps[Rn][1] ? 2 : d >= GDeeps[Rn][0] ? 1 : 0; const float n = L == 2 ? Left : FMath::Min(Left, FMath::Max(.01f, GDeeps[Rn][L] - d));
+		if (Out) for (int32 r = 0; r < wc::kRounds; ++r) (*Out)[r] += n * Mix(L, Rn)[r];
 		h = FMath::Max(0.f, h - n); Left -= n;
 	}
 	if (Out) Taken += Got; Net -= Got; Touch(x, y); return Got;
