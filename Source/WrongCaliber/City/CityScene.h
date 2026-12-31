@@ -18,6 +18,7 @@ public:
 	int32 Buildings() const { return Solid.Num(); } int32 Walls() const { return Up.Num(); } int32 Bits() const { return Small; } int32 In(const FLandPlace& P) const;
 	struct FSolid { FCityBlock B; int32 Set = 0, At = 0, Wall = -1; float Size = 1; bool bFlat = false; }; TArray<FSolid> Solid;
 	void Glow(const FVector& Eye);                        // the light over the middle of the country. Everybody can see it, nobody can say what it is
+	int32 Door(const FVector2D& P, float Far) const; int32 Sort(int32 i) const; void Nearby(const FVector2D& P, double Far, TArray<int32>& Outs) const;      // what can be searched, CityKit.cpp. Sort: -1 if there is nothing to go through
 	void Keep(FArchive& A);                               // what has been driven flat
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Light; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> LightMat;

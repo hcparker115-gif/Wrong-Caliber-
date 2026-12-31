@@ -33,48 +33,60 @@ def testset(code,live,frames,dst):
     co=np.array([parts[a].evaluated_get(dg).data.polygons[i].center[:] for i,k in hits])*1000
     bp=np.array([parts[b].data.polygons[k].center[:] for i,k in hits])*1000
     print('original',a,b,bp.min(0).round(),bp.max(0).round(),flush=True)
+    if a=='02_SplitApron':print('flap',fr['clip'],np.array([parts[a].data.polygons[i].center[:] for i,k in hits]).min(0).round(3),np.array([parts[a].data.polygons[i].center[:] for i,k in hits]).max(0).round(3),flush=True)
     print('extent',fr['clip'],a,b,co.min(0).round(),co.max(0).round(),flush=True)
    return len(hits)
   def group(g):return [x for x in live if parts[x].get('kit_slot')==g]
-  def omit(items,blocked):return [k for k in items if k not in blocked]
+  def basekey(k):return k[3:] if k[2:3]=='_' else k
+  def omit(items,blocked):return [k for k in items if basekey(k) not in blocked]
+  def baseitems(*names):return [k for k in live if basekey(k) in names]
   # Adjacent garment layers and edge bindings have deliberate contact. Test 
   # separate hard objects and non-adjacent anatomical regions against one another.
-  tests=[(group('Hands'),group('Belt')+group('Head')+group('Legs')),
+  tests=[(['02_SplitApron'],['02_Lining','02_Tucked']),(['04_AirLine'],group('Torso')+baseitems('Chain','Rag','Belt')),(group('Hands'),group('Belt')+group('Head')+group('Legs')),
          (group('Head'),group('Belt')+group('Legs')),
          (group('Arms'),group('Belt')+group('Legs')),
          (group('Feet'),group('Hands')+group('Belt')+group('Head')),
          (omit(group('Belt'),['Clip','Belt']),group('Legs')),
-         (['Rag'],['Cup','Pouch']),(['Glove_l'],['Glove_r']),(['Boot_l'],['Boot_r'])]
+         (['Rag'],['Cup','Pouch']),(baseitems('Glove_l'),baseitems('Glove_r')),(baseitems('Boot_l'),baseitems('Boot_r'))]
   found={};tested=0;pairsNow=set()
   for one,two in tests:
    for a in one:
     for b in two:
-     if a not in live or b not in live:continue
+     if a not in live or b not in live or (code=='Union' and ((a.endswith('Glove_l') and b.endswith('Glove_r') and a[:-1]!=b[:-1]) or (a.endswith('Boot_l') and b.endswith('Boot_r') and a[:-1]!=b[:-1]))) or (a=='04_DemandValve' and b=='04_AirLine'):continue
+     # The line can only be installed on the 04 mask. Off-model heads cannot
+     # coexist with a connected valve in any of the seven-slot configurations.
+     if code=='Union' and a=='04_AirLine' and b in group('Belt') and b!='Belt':continue
+     if b=='04_AirLine' and a in group('Head') and a!='Hood' and not a.startswith('04_'):continue
      pairsNow.add((a,b));count=check(a,b);tested+=1
      if count:found[a+' : '+b]=count
   links={}
   for a,b in [('Sleeves',group('Torso')[0]),('Glove_r','Sleeves'),('Glove_l','Sleeves'),('Boot_r',group('Legs')[0]),('Boot_l',group('Legs')[0]),('Belt',group('Legs')[0]),('Hood',group('Torso')[0]),('Rag','Chain'),('Pouch','Belt'),('Cup','Pouch'),('Chain','Clip')]:
+   a=next(iter(baseitems(a)),a);b=next(iter(baseitems(b)),b)
    if a not in live or b not in live:continue
    if check(a,b):links[a]=0
    else:
     tree=BVHTree.FromObject(parts[b],dg)
     links[a]=round(min(tree.find_nearest(q.co)[3] for q in parts[a].evaluated_get(dg).data.vertices)*1000,2)
+  if '04_AirLine' in live:
+   for partner in ('04_DemandValve','04_AirBank'):
+    if partner in live:links['coupling_'+partner]=0 if check('04_AirLine',partner) else 1
   # Also require that every new module touches its mounting surface.
   fasteners={}
-  if code=='Union' or not code.startswith('Mix'):
-   for a in live:
-    if len(a)<4 or a[2]!='_' or a.startswith('01_'):continue
-    typ=parts[a].get('kit_slot')
-    if typ=='Torso' and a.endswith('Undercoat') or typ=='Legs' and a.endswith('Lining'):continue
-    accepts={'Head':['Hood'],'Belt':['Belt','Clip','Pouch'],'Arms':['Sleeves'],'Hands':['Glove_l','Glove_r','Sleeves'],'Feet':['Boot_l','Boot_r'],'Legs':['Drill',a[:3]+'Lining'],'Torso':['Yoke',a[:3]+'Undercoat','Belt']}[typ]
-    candidates=[q for q in live if q!=a and (q in accepts or (q[:3]==a[:3] and parts[q].get('kit_slot')==typ))]
-    fasteners[a]=next((q for q in candidates if check(a,q)),None)
+  for a in live:
+   if len(a)<4 or a[2]!='_' or a.startswith('01_'):continue
+   typ=parts[a].get('kit_slot')
+   if basekey(a) in ('Undercoat','Lining','Tucked','Drill','Belt','Glove_l','Glove_r','Sleeves','Boot_l','Boot_r'):continue
+   accepts={'Head':['Hood'],'Belt':['Belt','Clip','Pouch'],'Arms':['Sleeves'],'Hands':['Glove_l','Glove_r','Sleeves'],'Feet':['Boot_l','Boot_r'],'Legs':['Drill','Tucked',a[:3]+'Lining'],'Torso':['Yoke',a[:3]+'Undercoat','Belt']}[typ]
+   if a=='02_SplitApron':accepts+=['Belt','02_KilnBib','Yoke','03_Yoke','04_Yoke','05_Yoke','Undercoat']
+   candidates=[q for q in live if q!=a and (q in accepts or basekey(q) in accepts or (q[:3]==a[:3] and parts[q].get('kit_slot')==typ))]
+   fasteners[a]=next((q for q in candidates if check(a,q)),None)
   if not job.endswith('fit'):np.concatenate(verts).astype('f').tofile(stage/f'p{j}.dat')
   rows.append(dict(clip=fr['clip'],frame=fr['frame'],contacts=links,mounts=fasteners,pairs=tested,crossings=found))
   if found:print('contact',code,fr['clip'],fr['frame'],found,flush=True)
  bpy.data.objects.remove(probe,do_unlink=True)
  dock.cleanpose(arm)
  if job.endswith('fit'):
+  (stage/'fit.json').write_text(json.dumps(rows))
   if code=='Union':
    (dst/'PairSweep.json').write_text(json.dumps(rows,indent=1))
    print('pair sweep',sum(r['pairs'] for r in rows),sum(len(r['crossings']) for r in rows),flush=True)

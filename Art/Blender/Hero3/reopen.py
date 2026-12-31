@@ -9,7 +9,11 @@ for src in sorted((out/'Modules').glob('0?/Geometry.json')):
  for k,lods in json.loads(src.read_text()).items():
   expected[k]=lods
   source[k]=src.parent
+if sys.argv[-1]=='moduleupdate':
+ check=json.loads((out/'Modules/RoundTrip.json').read_text())
+ assert len(check)==4*len(expected) and all(v['ok'] for v in check.values())
 for k,lods in expected.items():
+ if sys.argv[-1]=='moduleupdate' and k not in ('05_LiftingEyes','02_KilnBib','Yoke'):continue
  for i,r in enumerate(lods):
   file=source[k]/('SK_'+k+('_LOD'+str(i) if i else '')+'.fbx')
   bpy.ops.import_scene.fbx(filepath=str(file),use_anim=False,use_custom_normals=True,ignore_leaf_bones=False,use_image_search=False)
@@ -21,7 +25,10 @@ for k,lods in expected.items():
   if bones0 is None:bones0=bones
   j['hierarchy_matches']=bones==bones0
   j['empty_weights']=sum(not len(v.groups) for v in ob.data.vertices)
-  j['ok']=j['triangles']==r['tris'] and j['bones']==53 and j['weights']<=4 and not any(j[x] for x in ['empty_weights','flipped','nonmanifold','inconsistent']) and j['hierarchy_matches'] and bool(j['uv']) and len(j['materials'])==1
+  j['ok']=j['triangles']==r['tris'] and j['bones']==53 and j['weights']<=4 and not any(j[x] for x in ['empty_weights','flipped','nonmanifold','inconsistent']) and j['hierarchy_matches'] and bool(j['uv']) and len(j['materials'])==(3 if k=='05_PitLamp' else 1)
+  if k in ('02_SplitApron','04_AirLine'):
+   j['targets']=[q.name for q in ob.data.shape_keys.key_blocks][1:] if ob.data.shape_keys else []
+   j['ok'] &= j['targets']==json.loads((source[k]/('ApronCurves.json' if k=='02_SplitApron' else 'HoseCurves.json')).read_text())['channels']
   check[file.stem]=j
   if not j['ok']:print('CHECK',file.stem,j,flush=True)
   bm.free()

@@ -14,7 +14,7 @@ def split(body):
  # islands by their skin influences so the rolled cuffs go with the sleeves.
  bm=bmesh.new();bm.from_mesh(body.data);bm.faces.index_update()
  uv0=bm.loops.layers.uv['UVMap'];vg=bm.verts.layers.deform.active
- todo=set(bm.faces);outer=set()
+ todo=set(bm.faces);outer=set();selvage=set()
  while todo:
   f=todo.pop();island=[f]
   for face0 in island:
@@ -25,13 +25,17 @@ def split(body):
    for face0 in island:
     a,b=face0.loops[0][uv0].uv
     if int(a*4)+4*(3-int(4*b)) in (1,9,10,11):outer.add(face0.index)
+  elif len(island)<140 and all(v.co.x<-.042 and 1.126<v.co.z<1.231 for f in island for v in f.verts):
+   # The old turned rear pocket facing is unsupported after the armscye split.
+   print('trimmed rear facing',len(island),flush=True)
+   selvage.update(f.index for f in island)
   elif any('arm_' in body.vertex_groups[idx].name or 'hand_' in body.vertex_groups[idx].name for idx in island[0].verts[0][vg].keys()):
    outer.update(f.index for f in island)
  bm.free()
  for key in ['Yoke','Sleeves']:
   ob=body.copy();ob.data=body.data.copy();ob.name=key;ob.data.name=key;bpy.context.collection.objects.link(ob)
   bm=bmesh.new();bm.from_mesh(ob.data);bm.faces.index_update()
-  bmesh.ops.delete(bm,geom=[f for f in bm.faces if (f.index in outer)!=(key=='Sleeves')],context='FACES')
+  bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.index in selvage or (f.index in outer)!=(key=='Sleeves')],context='FACES')
   edges=[e for e in bm.edges if e.is_boundary]
   print('seam',key,len(edges),flush=True)
   assert len(edges)==128
@@ -58,6 +62,10 @@ def split(body):
  bpy.data.objects.remove(body,do_unlink=True)
 def cleanpose(arm):
  arm.animation_data_clear()
+ if 'AirLine_Clearance' in arm:arm['AirLine_Clearance']=0.
+ if 'Hide_Splay' in arm:
+  import apron
+  apron.pose(arm,'Bind',0)
  for p in arm.pose.bones:p.matrix_basis=Matrix.Identity(4)
  for k in list(arm.keys()):
   if k in ('Cup_Forward','Cup_Back','Chain_Forward','Chain_Back','Pouch_Lift','Rag_Down','Rag_Clear','Rag_Half'):arm[k]=0.
@@ -80,7 +88,7 @@ def surface(key):
 def attach(name,slot,socket,group='Yard',project=True):
  ref=sockets[socket];key=code+'_'+name
  ob=close(key,ref['bone'],ref['position_mm'],group);anchors[key]['socket']=ref['socket'];ob['socket']=ref['socket'];ob['kit_slot']=slot
- if group=='Yard' and project:
+ if group in ('Yard','Loader','Forge','Watch','Oxide') and project:
   # Constant scale for bindings and turned hardware. Large formed panels
   # retain the cloth maker's continuous UVs from the drafting grid.
   me=ob.data;layer=me.uv_layers[0].data
@@ -91,6 +99,8 @@ def attach(name,slot,socket,group='Yard',project=True):
      p=me.vertices[me.loops[li].vertex_index].co
      layer[li].uv=uv(0,.5+copysign(.485*atan2(abs(p.y),p.x)/1.93,p.y),sat((p.z-1.483)/.274))
     continue
+   if name=='Bellows' and tile==4:continue
+   if code=='04' and name in ('Gauntlets','FP_Gauntlet') and tile==3:continue
    if tile in (0,1,7,8,11,14,15) and project!='all':continue
    sample=.074 if tile in (5,6,10,13) else .175
    axis=max(range(3),key=lambda i:abs(f.normal[i]));u,v=[i for i in range(3) if i!=axis]
@@ -134,11 +144,11 @@ def captoe(s,tag=2,wide=False):
  # Spline under a safety toe welt on the common last.
  b=lambda q:blend('foot'+side(s),'ball'+side(s),(q.x-68)/97)
  rows=[]
- for j,(x,r,z,h) in enumerate([(118,54,68,29),(126,60,68,30),(155,59,63,29),(178,52,63,26),(193,37,64,20),(200,16,64,11)]):
-  row=[V((x,s*113+r*sp(sin(a),.78),z+h*sp(cos(a),.72))) for a in sampleloop(20)]
+ for j,(x,r,z,h) in enumerate([(125,58,71,29),(130,63,71,32),(147,62,71,31),(164,58,71,29),(179,50,72,26),(189,41,72,22),(196,30,72,18),(200,16,72,12)]):
+  row=[V((x,s*(113-5*sat((x-124)/73))+r*sp(sin(a),.69),z+h*sp(cos(a),.61))) for a in sampleloop(20)]
   rows.append(row)
  skin(rows,tag,b);wire(rows[1],2,5 if wide else 2,b,5)
- for k in signs:studset((146,s*113+k*58,66),k*Y,3.8,b,6)
+ for k in signs:studset((146,s*111+k*61,66),k*Y,3.8,b,6)
 def snapcurve(path,r,tag,b,n=8):tube(smooth([V(q) for q in path],False),r,tag,b,n)
 
 def undercoat(scale=.88,neck=True,plain=False):

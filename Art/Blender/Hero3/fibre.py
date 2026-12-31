@@ -16,9 +16,9 @@ def assign(me,name,group):
    if tile in (1,2,3,8,10,12,13):pat=3
    if tile==0:pat=1
    if tile in (7,9,11,15):pat=0
-  if group=='Yard':
-   if tile in (1,2,3,11):pat=3
-   if tile in (8,9,15):pat=0
+  if group in ('Yard','Loader','Forge','Watch','Oxide'):
+   if tile in (2,3,11) or (group=='Forge' and tile==14):pat=3
+   if tile in (1,8,9,15):pat=0
   if group=='Head':
    if tile==0:pat=2
    if tile==3:pat=3

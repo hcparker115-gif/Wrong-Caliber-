@@ -41,7 +41,7 @@ public:
 	bool Reach(const FVector2D& P) const { const int32 c = CellAt(P); return c < 0 || Far[c] < 60000; }      // further than the map goes: nobody knows, so yes
 
 	FVector PlayerAt = FVector::ZeroVector; int32 PlayerWhere = 0;       // 0 out of play, 1 on the ground or in the cart, 2 on deck
-	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1; bool bPressure = true; int32 Crushed = 0;
+	TFunction<void(float, const FVector&)> OnBite; TFunction<void(const FVector&)> OnKill; float Tough = 1, Hush = 1; bool bPressure = true; int32 Crushed = 0;
 private:
 	struct FMob { FVector P = FVector(0, 0, -5000), L = FVector::ZeroVector, Go = FVector::ZeroVector; float Yaw = 0, Speed = 0, HP = 0, Phase = 0, Scale = 1, Since = 0, Next = 0, Rise = 0; int32 Prey = -1; EState S = Free; bool bSleep = false, bSide = false; uint8 Kit = 0; int8 Open = 0; int16 Slot = -1; float Plate = 0, SlowT = 0, SlowTo = 1, TagT = 0, LureT = 0; };      // Kit: 1 riot gear, 2 swollen. Slot: its place among the ones drawn apart
 	TArray<FMob> M; TArray<int32> Idle; int32 NumAlive = 0, NumAboard = 0; double Now = 0; FRandomStream Rng;

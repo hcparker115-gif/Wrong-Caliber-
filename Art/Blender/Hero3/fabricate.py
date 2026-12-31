@@ -21,7 +21,7 @@ def mat(group,slot='Surface'):
   if k==3:
    nn=n.new('ShaderNodeNormalMap');nn.location=(-340,-160);nn.inputs[0].default_value=.84;link(node.outputs[0],nn.inputs[1]);link(nn.outputs[0],sh.inputs['Normal'])
  if slot=='Surface':fibre.nodes(m,sh,nn,out)
- if group=='Yard':sh.inputs['Specular IOR Level'].default_value=.146
+ if group in ('Yard','Loader','Forge','Watch','Oxide'):sh.inputs['Specular IOR Level'].default_value=.146
  if group=='Drill':sh.inputs['Specular IOR Level'].default_value=.145
  if group=='Leather':sh.inputs['Specular IOR Level'].default_value=.213
  if group=='Head' and slot=='Surface':sh.inputs['Specular IOR Level'].default_value=.24

@@ -2,7 +2,7 @@
 
 [Figure and painting](../Art/Concepts/Hero/Hero3_vs_Concept.png) · [Head and painting](../Art/Concepts/Hero/Hero3_head_vs_Concept.png) · [Twelve details](../Art/Concepts/Hero/Hero3_Details.png) · [Motion](../Art/Concepts/Hero/Hero3_Motion.png) · [Five folds](../Art/Concepts/Hero/Hero3_Folds.png) · [Blender scene](../Art/Blender/Scenes/Hero3.blend) · [Interchange](../Art/ExportHero3/)
 
-This review covers the respirator worker from [approved design 01](../Art/Concepts/Hero/masks.png). Designs 02–05 remain on hold. The base has no face or hidden naked body. The knitted liner covers the full head and neck. The exposed forearms tuck into the rolled sleeves and gloves. The suit reads as one garment across two existing slots. Boiler and Drill run into the same concealed waist seam inside the belt. This preserves the original swap boundary. The yoke and sleeves now use the same vertex loops around two cut armholes.
+This review covers the respirator worker from [approved design 01](../Art/Concepts/Hero/masks.png). [The modular sets](#modular-working-party) cover all five designs. The base has no face or hidden naked body. The knitted liner covers the full head and neck. The exposed forearms tuck into the rolled sleeves and gloves. The suit reads as one garment across two existing slots. Boiler and Drill run into the same concealed waist seam inside the belt. This preserves the original swap boundary. The yoke and sleeves now use the same vertex loops around two cut armholes.
 
 ### Earlier fitting references (second pass)
 
@@ -147,7 +147,7 @@ The painting has a more relaxed lean, a steeper belt angle and a shallower right
 
 The cap and rings have distinct steel, dark primer and rust, but the largest crown flakes are rounder than the drawing. Bright light still catches the high crown. The goggles have cleaner, higher-contrast reflections and the pouch and boots have more even scuffing than their painted counterparts. The rag is folded and frayed, with a narrower drop than the reference. The swing is keyed and repeats with each action. It does not respond to arbitrary acceleration or impacts.
 
-The detail sheet hides the near arm for the pouch, chain and mug panels. The full figure, head, motion and five fold studies use the assembled kit. The motion sheet demonstrates the poses without held props. The first-person fit views and the supplementary fitting references above come from the previous review. The compact receiver was checked in Blender in the second pass. No in-game import, retarget or gameplay test was performed. Designs 02–05 remain untouched.
+The detail sheet hides the near arm for the pouch, chain and mug panels. The full figure, head, motion and five fold studies use the assembled kit. The motion sheet demonstrates the poses without held props. The first-person fit views and the supplementary fitting references above come from the previous review. The compact receiver was checked in Blender in the second pass. No in-game import, retarget or gameplay test was performed.
 
 ## Rebuild
 
@@ -165,16 +165,109 @@ Rearrange the supplied approved respirator worker design into a production ORTHO
 
 ## Modular working party
 
-Use [the slot manifests](../Art/ExportHero3/Modules/) for the interchangeable version. There are seven independently selectable groups. Each entry in a manifest?s `slots` list is required for that group. Resolve names through `files`, relative to Art/ExportHero3. Use the same shared skeleton and pose on every mesh. A group may include its foundation and several fittings. Replace the whole old group when fitting a new one. For example, use the welder?s lining and split apron together, with the ordinary trouser mesh hidden.
+Use [the slot manifests](../Art/ExportHero3/Modules/) for the interchangeable version. There are seven independently selectable groups. Use each entry in a manifest's `slots` list subject to its `requires` dependencies. Resolve names through `files`, relative to Art/ExportHero3. Use the same shared skeleton and pose on every mesh. A group may include its foundation and several fittings. Replace the whole old group when fitting a new one. For example, use the welder's lining and one-piece apron together, with the ordinary trouser mesh hidden.
 
 For the modular cut of design 01, load [Yoke and Sleeves](../Art/ExportHero3/Modules/01/Kit.json) in place of Boiler. The split follows both existing armhole seams. Each side turns back inside and closes independently. The original unsplit kit remains available. The new pieces reuse the same S_ attachment guides. Keep the dark Hood even with a closed shield. All the extension scenes use the same body proportions.
 
-The [Yard atlas](../Art/ExportHero3/Maps/Yard/) adds a 4096? surface set with enamel, primer, scratched glass, split hide, canvas and turned-metal tiles. Attach its five matching maps to Yard_Surface using the original colour-space settings. Red marks primary paint and green marks secondary paint. The new components share the original glove grip, faded boiler suit, boot last, hip pouch and loose gear animation curves.
+The [Yard atlas](../Art/ExportHero3/Maps/Yard/) adds a 4096 by 4096 surface set with enamel, primer, scratched glass, split hide, canvas and turned-metal tiles. Attach its five matching maps to Yard_Surface using the original colour-space settings. Red marks primary paint and green marks secondary paint. Both the Yard and Loader masks have zero blue and a maximum RGB sum of 255 per texel. The new components share the original glove grip, faded boiler suit, boot last, hip pouch and loose gear animation curves.
 
-### 02 ? The Very Last Spark
+### 02 · The Very Last Spark
 
-[Scene](../Art/Blender/Scenes/Hero3_02.blend) ? [Assembly](../Art/ExportHero3/Modules/02/Kit.json) ? [Figure](../Art/Concepts/Hero/Hero3_02_vs_Concept.png) ? [Head](../Art/Concepts/Hero/Hero3_02_head_vs_Concept.png) ? [Details](../Art/Concepts/Hero/Hero3_02_Details.png) ? [Folds](../Art/Concepts/Hero/Hero3_02_Folds.png) ? [Motion](../Art/Concepts/Hero/Hero3_02_Motion.png)
+[Scene](../Art/Blender/Scenes/Hero3_02.blend) · [Assembly](../Art/ExportHero3/Modules/02/Kit.json) · [Figure](../Art/Concepts/Hero/Hero3_02_vs_Concept.png) · [Head](../Art/Concepts/Hero/Hero3_02_head_vs_Concept.png) · [Details](../Art/Concepts/Hero/Hero3_02_Details.png) · [Folds](../Art/Concepts/Hero/Hero3_02_Folds.png) · [Motion](../Art/Concepts/Hero/Hero3_02_Motion.png)
 
-The welder wears a double-bezel violet shade in a formed enamel shield with knurled side pivots and small beads of cooled spatter. The cowl carries the harness. The high throat guard, leather bib and crossing straps replace the loose chest pockets. Two separately weighted apron leaves protect the thighs, with a patch laced through each leaf. The arm roll and gauntlet are separate, and the matching first-person gauntlet goes over FP_Hide. The boot has a capped toe. A three-rod holder clips to the spare hip.
+The welder's enamel shield keeps its violet inspection glass and knurled pivots. A raised throat guard leads into a riveted oxblood bib and a single wide sheet of leather below the belt. The old identifier `02_SplitApron` stays for compatibility. The lower panel has a torn edge, corner rivets, waist seam and two sewn repairs. A folded rod holder takes the spare hip. Each wrist has one flared leather gauntlet. Use the corresponding first-person cuff over FP_Hide.
 
-The shield is closed throughout the 19 actions. The pivots are modelled, with no independent flip animation. The apron opens farther than the painting during a high step. Its repair thread and shoulder straps are more regular and its leather is less deeply creased. The cover pose places the hand higher than the drawing. The close view of the electrode holder removes the near sleeve and glove.
+The [19 apron targets](../Art/ExportHero3/Modules/02/ApronCurves.json) lift and gather the skirt using the lead thigh, knee height and lateral spread in the pelvis frame. The [full-frame check](../Art/ExportHero3/Modules/02/ApronSweep.json) evaluates the skirt against the lining, right pouch, gloves and cuffs on all 998 samples. The shield stays shut. The hem visibly holds its shape when the worker falls, and the leather drapes more stiffly than the painting. A separate bib and skirt meet at the waist to allow torso and leg swaps. The rod-holder study hides the near arm.
+
+
+### 03 · Dust Money
+
+[Scene](../Art/Blender/Scenes/Hero3_03.blend) · [Assembly](../Art/ExportHero3/Modules/03/Kit.json) · [Figure](../Art/Concepts/Hero/Hero3_03_vs_Concept.png) · [Head](../Art/Concepts/Hero/Hero3_03_head_vs_Concept.png) · [Details](../Art/Concepts/Hero/Hero3_03_Details.png) · [Folds](../Art/Concepts/Hero/Hero3_03_Folds.png) · [Motion](../Art/Concepts/Hero/Hero3_03_Motion.png)
+
+A slimmer jacket block with two flat pockets, turned collar points and a cloth waistband gives this kit its lighter outline. The woven face wrap uses a rust dye, a dark patch at the mouth and two narrow stripes. The bill is wavy and frayed. Short glove bindings, an asymmetric pair of sewn knee patches, a pencil and a chalk pocket accompany a small change tin. Use FP_Wrist with the gloves and FP_Garter with the sleeves.
+
+The knot is on the side shown in the full figure. The painted close-up shows the opposite side. The wrap is broader under the jaw and the bill has less frayed yellow material at the edge. The cap has fewer wrinkles at the crown. The gloves rest higher at the hip than the drawing. The tin moves with the belt and has no separate swing curve. The detail studies move the near arm out of the way for the tin and chalk pocket.
+
+
+### 04 · Clean Air Extra
+
+[Scene](../Art/Blender/Scenes/Hero3_04.blend) · [Assembly](../Art/ExportHero3/Modules/04/Kit.json) · [Figure](../Art/Concepts/Hero/Hero3_04_vs_Concept.png) · [Head](../Art/Concepts/Hero/Hero3_04_head_vs_Concept.png) · [Details](../Art/Concepts/Hero/Hero3_04_Details.png) · [Folds](../Art/Concepts/Hero/Hero3_04_Folds.png) · [Motion](../Art/Concepts/Hero/Hero3_04_Motion.png)
+
+The convex visor and screw clamps feed a corrugated line diagonally across the chest. The longer air cylinder sits in a buckled leather cradle opposite a small flap case. It has an oval section to clear the swinging hand. A storm collar, small dark chest pocket and whistle pocket replace the common front panels. The rubber boots narrow at the ankle and rise to just under the knee. The trousers blouse above the rolled tops. The former SealBands identifier now holds the reinforced knees. The separate ankle rings have been removed. Use FP_Gauntlet over FP_Hide.
+
+Fit 04_AirLine only when both 04_DemandValve and 04_AirBank are fitted. The black valve ends close the disconnected configuration. The free hose follows the diagonal. AirLine_Clearance brings slack to the other side while sitting, piloting the drone, aiming the long gun and reloading. The rib spacing compresses at the couplings and the rubber is duller than the painting. The fitted boot covers the lower reflective tape. The whistle study hides the hose and the three canister studies hide the near arm.
+
+
+### 05 · Load Bearing
+
+[Scene](../Art/Blender/Scenes/Hero3_05.blend) · [Assembly](../Art/ExportHero3/Modules/05/Kit.json) · [Figure](../Art/Concepts/Hero/Hero3_05_vs_Concept.png) · [Head](../Art/Concepts/Hero/Hero3_05_head_vs_Concept.png) · [Details](../Art/Concepts/Hero/Hero3_05_Details.png) · [Folds](../Art/Concepts/Hero/Hero3_05_Folds.png) · [Motion](../Art/Concepts/Hero/Hero3_05_Motion.png)
+
+The loader has a flared green helmet with a clipped supply lead, a wire cage over a fluted inspection lamp, screw-adjusted cheek stays, a pressed visor and a dark recessed slit. Two quilted rolls cushion the throat. The steel wings carry their own leather pads on the arm module. The lifting straps, shoulder pads and brass keepers belong to the torso. The wearer has a three-wheel tally counter with a thumb knob, wrist stays, riveted patches and iron toe caps. Add 05_FP_KnuckleStay over FP_Hide for the first-person view.
+
+The [Loader atlas](../Art/ExportHero3/Maps/Loader/) supplies the visor and shoulder pressings. Its raised yellow lip uses the secondary paint channel. The helmet, hardware, enamel visor brow and lamp use Yard. The lamp slots are Yard_Surface, Yard_LampGlow and Yard_LampGlass. Reuse the glow and glass settings described above.
+
+The shoulders project farther from the sleeve than the drawing. They follow a blend of upper arm and clavicle, so the steel can flex on a high reach. The visor is smoother at the chin and less corroded. The straps, lamp cage and jacket trim are cleaner, the upper sleeve is longer and the gloves cross lower than in the painting. The tally detail hides the near sleeve and glove. The counter wheels are fixed.
+
+### Installing the two additional motion tracks
+
+Keep the original 01 gear curves. Import morph targets for the apron and hose at every LOD. Select the same 19 A_* sequences on the shared skeleton and run [ImportApronCurves.py](../Art/ExportHero3/Modules/02/ImportApronCurves.py) and then [ImportHoseCurves.py](../Art/ExportHero3/Modules/04/ImportHoseCurves.py) using the Python procedure above. Keep each JSON beside its script. The first script adds 19 float tracks and the second adds one. Save the skeleton and sequences after checking the readback. Copy the pose and curves to the gear components. With missing curves the skirt remains down in seated poses and the free hose can cross the gun arm. These editor steps have not been run in Unreal.
+
+### Choosing parts
+
+[Ten front and back swaps](../Art/Concepts/Hero/Hero3_Mix.png) · [Selections and piece names](../Art/ExportHero3/Modules/Mix/Combinations.json) · [Triangle plan](../Art/ExportHero3/Modules/Budget.json) · [Selection helper](../Art/Blender/Hero3/outfit.py)
+
+Choose one design digit from 1 to 5 for each column, in the order shown on the sheet. From Art/Blender/Hero3, run `python -B outfit.py 5432145` to print the skinned file list, the matching first-person files and the socket guides. Add `--lod 2` for the second reduction. The example loads a loader helmet, a dust torso, scarf sleeves, welding gloves, standard trousers, dust boots and a tally belt. The helper reads the published manifests without opening Blender or Unreal.
+
+| Digit position | Group | Keep together |
+| --- | --- | --- |
+| 1 | Head | Hood, head covering, optical parts, lamp and breathing fittings |
+| 2 | Torso | Yoke or Undercoat with its straps, pocket fitting or bib |
+| 3 | Arms | Sleeves, plus arm guards, covers or ties |
+| 4 | Hands | Both gloves with their wrist hardware |
+| 5 | Legs | Drill or Lining with knee fittings, apron leaves, chalk pocket or gaiter seals |
+| 6 | Feet | Both boots with the matching toe, heel or rubber covers |
+| 7 | Belt | Waist belt with its attached items, including the 04 hose only where connected |
+
+The seven choices are independent. Swapping out an assembly also removes all its small fittings. Leave FP_Boiler and FP_Hide in receiver space. Add the sleeve and glove overlays in the helper's viewmodel list. The helper resolves the hose, boot cuffs and LOD reductions. With feet 04, use the matching *_Tucked replacement from boot04 on each non-04 leg set. With legs 04 and other boots, swap 04_Drill for the shared uncuffed 03_Drill block and retain the 04 knee pieces. Keep all other selected fittings. It does not change the application or register files in the editor. The loader is the only extension with three lamp material slots. Preserve UVMap and Fibre on the other pieces as well.
+
+The camera sheets use a separate cover pose. The motion row order is Idle, Walk, Run, Drive, Carry, StrafeL, StrafeR, Crouch, Ladder, Push, Sit, Drone, Pistol, LongGun, Reload, Bitten, Fall, Wave, Point, followed by a rear view of Idle. The clips use empty hands for held props.
+
+### Triangle counts and mixed choices
+
+| Dressed design | LOD0 | LOD1 | LOD2 | LOD3 |
+| --- | ---: | ---: | ---: | ---: |
+| 01 · Second Wind, modular | 147,748 | 73,720 | 29,494 | 10,612 |
+| 02 · The Very Last Spark | 137,686 | 68,572 | 27,472 | 9,540 |
+| 03 · Dust Money | 129,328 | 64,514 | 25,836 | 9,004 |
+| 04 · Clean Air Extra | 144,846 | 72,142 | 28,914 | 10,116 |
+| 05 · Load Bearing | 144,826 | 72,256 | 28,902 | 9,930 |
+
+The five complete choices and ten illustrated mixes fit at native LOD0. Among the 78,125 possible selections, 11,103 exceed 150,000 triangles if every part is forced to LOD0. The largest raw combination has 173,416 triangles. For those choices, use the named LOD1 pieces under `lod1_overrides` in Budget.json at close range. The key is the seven-digit code. The plan prioritises the covered lining, sleeves, yoke and trousers. It keeps the maximum at 150,000, with no gear removed. At greater distances use the ordinary LOD1, LOD2 and LOD3 files. The helper outputs this plan directly. A runtime implementation will need to apply the same choices.
+
+### What the verification covers
+
+The five dressed sets and ten mixes passed 14,040 views across 585 sampled poses with zero exposed internal pixels. The ten mixed sets alone accounted for 9,360 views. The 77,337 disallowed-pair checks across the fifteen assemblies found zero crossings. All 6,006 tested joints stayed in contact and the group mount check reported zero unattached modules. The separate union sweep checked 35,880 pair and pose combinations, also with zero flagged crossings.
+
+[FBX reimport results](../Art/ExportHero3/Modules/RoundTrip.json) cover the 188 modular files across four detail levels. All retained the 53-bone hierarchy, both UV channels, the expected material counts and at most four weights. The geometry reports show zero boundary edges, non-manifold edges, inverted connected shells, inconsistent windings, unweighted vertices or degenerate triangles. The remaining 84 FBXs in the combined file lists are original 01 assets. The checks used Blender 5.3.1.
+
+Each [design folder](../Art/ExportHero3/Modules/) contains the named parts and per-LOD geometry counts. The [mixed-set reports](../Art/ExportHero3/Modules/Mix/) record the two tested extremes of each of the 19 actions and the bind pose. The front and rear comparisons use a balanced random draw with seed 31517. Each design appears exactly twice in each column. Each outfit uses at least four designs. The draw includes a connected dust mask and canister and stays within the native LOD0 cap.
+
+The daylight check uses a 608 by 704 orthographic depth raster with backface culling. Eight compass bearings at level, high and low elevations produce 24 views per pose. An exposed internal emitter counts as leakage. Deliberate exterior spaces, such as the opening inside the mug handle, are clear background. The deliberate-hole control described under Verification uses the same raster. The [pair sweep](../Art/ExportHero3/Modules/Mix/PairSweep.json) checks the union of non-adjacent pairs that can coexist, including the connected hose against the various torsos, gloves, sleeves and belt hardware. The close-ups and front and back views provide a separate check for layer order.
+
+The tests do not prove perfect fit at every frame, in every LOD combination or at every viewing distance. Adjacent layers deliberately overlap where the cuff, collar, binding or strap closes over a supporting surface. The mount test checks contact for each mesh group. It cannot distinguish every rivet and thread within the group. Individual fittings can still sink into cloth during a deep bend. The 78,125-choice enumeration checks assembly, hose dependencies and cost. It does not perform a daylight render for every choice. Unreal import, retargeting, runtime LOD transitions and first-person overlay fit in the game remain untested.
+
+### Rebuilding the modular sets
+
+Start from the approved 01 scene, exports and compiled daylight probe above. Run these commands in Art/Blender/Hero3 using PowerShell. The build reads the approved drawings in Art/Concepts/Hero and writes the assembled plates there.
+
+```powershell
+python -B run.py yardmap loadermap kit02all kit03all kit04all kit05all
+foreach ($code in '02','03','04','05') {
+    .\yardplates.ps1 -Code $code
+}
+python -B exchange.py
+python -B run.py mixkitpairsfit mixkitplates modulescan mixkittest
+.\mixed.ps1
+python -B kitreport.py
+python -B handoff.py
+```

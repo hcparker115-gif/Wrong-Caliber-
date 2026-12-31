@@ -937,6 +937,10 @@ void AWCCity::BuildShop()
 		FCityShopItem I; I.Column = 4; I.Shown = Yes; I.Name = [] { return FString(TEXT("Mix your own")); }; I.Note = [] { return FString(TEXT("Any color, three coats, no charge. There are more liveries in there too")); }; I.Price = [this] { return Paint.Which() < 0 ? FString(TEXT("On now")) : FString(TEXT("Free")); }; I.Can = Yes; I.Buy = [this] { bPaintAsk = true; }; Shop.Add(I);
 		for (int32 i : {0, 1, 2, 3, 5, 7, 9, 11, 13}) { I.Name = [i] { return FString(FCityPaint::LiveryName(i)); }; I.Note = [i] { return FString(FCityPaint::LiveryNote(i)); }; I.Price = [this, i] { return Paint.Which() == i ? FString(TEXT("On now")) : FString(TEXT("Free")); }; I.Can = [this, i] { return Paint.Which() != i; }; I.Buy = [this, i] { Paint = FCityPaint::Livery(i); Repaint(); }; Shop.Add(I); }
 	}
+	{
+		FCityShopItem I; I.Column = 2; I.Shown = Yes; I.Can = Yes; I.Name = [] { return FString(TEXT("The truck")); }; I.Note = [] { return FString(TEXT("Frame, cab, motor, bed, wheels, and whatever you can hang off it")); }; I.Price = [] { return FString(TEXT("[T] in the cab")); }; I.Buy = [this] { PanelAsk = 1; }; Shop.Add(I);
+		I.Name = [] { return FString(TEXT("Wardrobe")); }; I.Note = [] { return FString(TEXT("What you have found and are willing to wear")); }; I.Price = [] { return FString(TEXT("[K]")); }; I.Buy = [this] { PanelAsk = 2; }; Shop.Add(I);
+	}
 	auto Lvl = [&](int32 Col, int32 k, int32 Max, double Cost, double Grow, int32 Xp0, const TCHAR* N, const TCHAR* Note)
 	{
 		auto C = [=, this] { return Cost * FMath::Pow(Grow, double(Level[k])); }; auto X = [=, this] { return double(Xp0) * Level[k] * (Level[k] + 1) / 2; }; FCityShopItem I; I.Column = Col; I.Shown = Yes;

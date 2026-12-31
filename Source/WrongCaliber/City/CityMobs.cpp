@@ -174,7 +174,7 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	// In front of a hundred tonnes of anything is a poor place to stand.
 	if (L.X < 1640 + Ship::Sx && L.X > 1140 + Ship::Sx && FMath::Abs(L.Y) < Ship::HalfW && V > 20 && (L.X < 1260 + Ship::Sx || City->Mouthful(L.Y, 30))) { ++Crushed; Fall(i, true); return; }
 	if (m.Rise > 0) { m.Rise -= Dt; m.P.Z = Field->DriveAt(m.P.X, m.P.Y) - FMath::Max(0.f, m.Rise) * 105; return; }
-	const FVector2D P(m.P); const int32 c = CellAt(P); const double Dp = FVector2D::Distance(P, FVector2D(PlayerAt)); FVector2D Want = FVector2D::ZeroVector; bool bChase = PlayerWhere == 1 && Dp < (m.bSleep ? 1500 : 2500);
+	const FVector2D P(m.P); const int32 c = CellAt(P); const double Dp = FVector2D::Distance(P, FVector2D(PlayerAt)); FVector2D Want = FVector2D::ZeroVector; bool bChase = PlayerWhere == 1 && Dp < (m.bSleep ? 1500 * Hush : 2500);
 	if (m.bSleep) { if (bChase || (c >= 0 && Far[c] < 34)) { m.bSleep = false; m.Since = float(Now) + m.Phase * 2; } else return; } if (Now < m.Since) return;
 	if (m.LureT > Now && !bChase) { if (FVector2D::Distance(P, FVector2D(LureAt)) > 90) Want = (FVector2D(LureAt) - P).GetSafeNormal(); }
 	else if (bChase)

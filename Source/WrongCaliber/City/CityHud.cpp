@@ -116,7 +116,7 @@ TSharedRef<SWidget> SWCCityHud::SettingsPanel()
 		+ SVerticalBox::Slot().AutoHeight()[Slide(TEXT("Volume"), AWCFx::MasterVolume, [Keep](float V) { AWCFx::MasterVolume = V; Keep(TEXT("Volume"), V); }, [] { return FString::Printf(TEXT("%.0f%%"), AWCFx::MasterVolume * 100); })] + SVerticalBox::Slot().AutoHeight()[Head(TEXT("CONTROLS"))]
 		+ SVerticalBox::Slot().AutoHeight()[Slide(TEXT("Mouse speed"), (Sens - .2f) / 2, [Keep](float V) { AWCPlayer::Sensitivity = .2f + V * 2; Keep(TEXT("MouseSpeed"), .2f + V * 2); }, [] { return FString::Printf(TEXT("%.1f"), AWCPlayer::Sensitivity); })]
 		+ SVerticalBox::Slot().AutoHeight()[Button([] { return FString(TEXT("Invert look: ")) + (AWCPlayer::bInvert ? TEXT("On") : TEXT("Off")); }, [] { AWCPlayer::bInvert = !AWCPlayer::bInvert; GConfig->SetBool(TEXT("WrongCaliber"), TEXT("Invert"), AWCPlayer::bInvert, GGameUserSettingsIni); }, {}, 500)]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 12)[Label(TEXT("WASD walk or drive   Shift run   Space jump or brake   E use   Q plan the route   M map   F roll or hold   V reverse   B build   C courier   Tab requisitions   R reload, hold to be winched home   T and G swap turret parts"), 11, false, Dim)] + SVerticalBox::Slot().AutoHeight()[Button([] { return FString(TEXT("Back")); }, [this] { GM->Back(); }, {}, 500)]]];
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 12)[Label(TEXT("WASD walk or drive   Shift run   Space jump or brake   E use   Q plan the route   M map   F roll or hold   V reverse   B build   K wardrobe   C courier   Tab requisitions   R reload, hold to be winched home   T and G swap turret parts"), 11, false, Dim)] + SVerticalBox::Slot().AutoHeight()[Button([] { return FString(TEXT("Back")); }, [this] { GM->Back(); }, {}, 500)]]];
 }
 TSharedRef<SWidget> SWCCityHud::ReportPanel()
 {
@@ -447,6 +447,33 @@ struct FDials
 		Pick(FP::Rows-1,Ry,TEXT("Finish"),FP::FinishName(Q.Finish));
 		Strip(TEXT("[W S] Row     [A D] Change, hold to run     [Mouse] Walk round her     [Wheel] Closer     [X] As it was     [E] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
 	}
+	void Yard()
+	{
+		// The truck, part by part, with what each one costs and what it does to the rest.
+		using FT = FCityTruck; const FT& Q = Pawn.Truck; const FT& Was = Pawn.Try; const float X = Margin, Y = Margin+118, W = 372, H = 27; const int32 Sel = Pawn.PanelRow; Sheet(X,Y,W,540); Mark(X+12,Y+10,Amber); Print(TEXT("THE TRUCK"),X+46,Y+18,16,Cream,200); Print(FString::Printf(TEXT("%.0f steel   $%.0f"),FMath::FloorToDouble(City.Salv.Steel),City.Money),X+W-14,Y+18,12,Soft,170,1); Box(X+12,Y+38,W-24,1.5f,Rule);
+		auto Tag = [&](int32 k, bool bOn) { const auto& P = FT::Find(k); return Q.Knows(k) ? FString(TEXT("yours")) : P.bFound ? FString(TEXT("has to be found")) : FString::Printf(TEXT("%.0f st.  $%.0f"),P.Steel,P.Cash); };
+		float Ry = Y+46; for (int32 R = 0; R < FT::Shelves+FT::Extras; ++R, Ry += H)
+		{
+			if (R == FT::Shelves) { Box(X+18,Ry+2,W-36,1,Rule); Ry += 6; } const bool On = R == Sel, bX = R >= FT::Shelves; const int32 x = R-FT::Shelves, k = bX ? 64+x : R*8+Q.On(R); const bool Fit = !bX || (Q.Fit>>x&1), Diff = bX ? (Q.Fit>>x&1) != (Was.Fit>>x&1) : Q.On(R) != Was.On(R); if (On) { Box(X+6,Ry,W-12,H-2,Metal); Box(X+6,Ry,4,H-2,Amber); } const float C = Ry+(H-2)*.5f;
+			if (bX) { Box(X+20,C-5,10,10,Rule); if (Fit) Box(X+22,C-3,6,6,Mint); } else Print(FT::ShelfName(R),X+18,C,12,Soft,70); Print(FT::Find(k).Name,X+(bX ? 42 : 104),C,14,Diff ? Amber : Fit ? Cream : Soft,150); if (On && !bX) { Quad({X+92,C-6},{X+92,C+6},{X+84,C},{X+92,C-6},Amber); Quad({X+W-128,C-6},{X+W-120,C},{X+W-128,C+6},{X+W-128,C-6},Amber); }
+			const FString T = Tag(k,Fit); Print(T,X+W-16,C,11,Q.Knows(k) ? Soft : FT::Find(k).bFound ? Red : Amber,102,1);
+		}
+		const int32 k = Sel >= FT::Shelves ? 64+Sel-FT::Shelves : Sel*8+Q.On(Sel); Print(FT::Find(k).Does,X+16,Ry+16,12,Cream,W-32,0,false); double S, M; bool Can; Pawn.YardCost(S,M,Can); const bool Same = Q.Fit == Was.Fit && [&] { for (int32 s = 0; s < FT::Shelves; ++s) if (Q.On(s) != Was.On(s)) return false; return true; }();
+		Print(!Pawn.PanelWhy.IsEmpty() ? Pawn.PanelWhy : Same ? FString(TEXT("Nothing changed")) : S+M < 1 ? FString(Can ? TEXT("It is all yours already") : TEXT("Some of that has to be found")) : FString::Printf(TEXT("%.0f steel and $%.0f"),S,M),X+16,Ry+58,13,!Pawn.PanelWhy.IsEmpty() ? Amber : Same ? Soft : Can ? Mint : Red,W-32);
+		const float Vx = Width-Margin-300, Vy = Y; Sheet(Vx,Vy,300,322); Print(TEXT("AS IT WOULD BE"),Vx+14,Vy+18,12,Soft,250); Box(Vx+12,Vy+36,276,1.5f,Rule); float Sy = Vy+54;
+		auto Line = [&](const TCHAR* N, const FString& T, double w, double n, double Full) { const Dye Tint = n > w*1.005 ? Mint : n < w*.995 ? Red : Cream; Print(N,Vx+14,Sy,12,Soft,140); Print(T,Vx+286,Sy,13,Tint,130,1); const float F = 272*float(FMath::Clamp(n/Full,0.,1.)), F0 = 272*float(FMath::Clamp(w/Full,0.,1.)); Box(Vx+14,Sy+11,272,4,Rule); Box(Vx+14,Sy+11,FMath::Min(F,F0),4,Cream); if (F > F0) Box(Vx+14+F0,Sy+11,F-F0,4,Mint); if (F < F0) Box(Vx+14+F,Sy+11,F0-F,4,Red); Sy += 38; };
+		Line(TEXT("Top speed"),FString::Printf(TEXT("%.0f km/h"),Q.Fast()*.036),Was.Fast(),Q.Fast(),2800); Line(TEXT("In deep ammunition"),FString::Printf(TEXT("%.0f km/h"),Q.Fast()*Q.Soft()*.036),Was.Fast()*Was.Soft(),Q.Fast()*Q.Soft(),2800); Line(TEXT("Turns"),FString::Printf(TEXT("%.0f%%"),Q.Turn()*100),Was.Turn(),Q.Turn(),1.4); Line(TEXT("Takes"),FString::Printf(TEXT("%.0f%% of a knock"),Q.Guard()*100),1/Was.Guard(),1/Q.Guard(),3.2); Line(TEXT("Rounds"),FString::Printf(TEXT("%.0f"),Q.Most()),Was.Most(),Q.Most(),4500); Line(TEXT("Salvage"),FString::Printf(TEXT("%.0f"),Q.HoldMax()),Was.HoldMax(),Q.HoldMax(),350); Line(TEXT("Weight"),FString::Printf(TEXT("%.1f t"),Q.Mass()/1000),Q.Mass(),Was.Mass(),2800);
+		Strip(TEXT("[W S] Part     [A D] Try another     [E] Bolt it on     [X] As it was     [Mouse] Look round it     [Wheel] Closer     [Right mouse] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+	}
+	void Wardrobe()
+	{
+		using FK = FCityKit; const FK& Q = Pawn.Wear; const float X = Margin, Y = Margin+118, W = 372, H = 34; const int32 Sel = Pawn.PanelRow, Set = Q.On[Sel]; Sheet(X,Y,W,392); Mark(X+12,Y+10,Amber); Print(TEXT("WARDROBE"),X+46,Y+18,16,Cream,200); Print(FString::Printf(TEXT("%d of %d found"),Q.Owned()-FK::Slots,FK::Slots*(FK::Sets-1)),X+W-14,Y+18,12,Soft,170,1); Box(X+12,Y+38,W-24,1.5f,Rule);
+		float Ry = Y+46; for (int32 R = 0; R < FK::Slots; ++R, Ry += H) { const bool On = R == Sel; if (On) { Box(X+6,Ry,W-12,H-3,Metal); Box(X+6,Ry,4,H-3,Amber); } const float C = Ry+(H-3)*.5f; Print(FK::SlotName(R),X+18,C,12,Soft,60); Print(FK::Of(R,Q.On[R]).Name,X+104,C,14,Q.On[R] ? Cream : Soft,176); if (On) { Quad({X+92,C-6},{X+92,C+6},{X+84,C},{X+92,C-6},Amber); Quad({X+W-86,C-6},{X+W-78,C},{X+W-86,C+6},{X+W-86,C-6},Amber); } for (int32 k = 0; k < FK::Sets; ++k) { const float Bx = X+W-68+k*11; Box(Bx,C-4,8,8,Q.On[R] == k ? Amber : Q.Has(R,k) ? Soft : Rule); } }
+		Print(FK::Of(Sel,Set).Does,X+16,Ry+16,12,Cream,W-32,0,false); Box(X+12,Ry+38,W-24,1,Rule); Print(FK::SetName(Set),X+16,Ry+54,13,Q.Whole(Set) ? Mint : Amber,240); Print(FString::Printf(TEXT("%d of 5 on"),FMath::Min(5,Q.Worn(Set))),X+W-16,Ry+54,12,Q.Whole(Set) ? Mint : Soft,90,1); Print(FK::SetDoes(Set),X+16,Ry+76,11,Soft,W-32,0,false);
+		int32 n = 0; for (int32 k = 1; k < FK::Stats; ++k) n += Q.Sum(k) > 0; const float Vx = Width-Margin-280, Vy = Y; Sheet(Vx,Vy,280,60+FMath::Max(1,n)*26); Print(TEXT("WHAT IT ALL DOES"),Vx+14,Vy+18,12,Soft,250); Box(Vx+12,Vy+36,256,1.5f,Rule); float Sy = Vy+54; if (!n) Print(TEXT("Keeps you decent"),Vx+14,Sy,13,Cream,250);
+		for (int32 k = 1; k < FK::Stats; ++k) if (const float v = Q.Sum(k); v > 0) { Print(FK::StatName(k),Vx+14,Sy,13,Cream,180); Print(FString::Printf(TEXT("%.0f%%"),v*100),Vx+266,Sy,14,Mint,60,1); Sy += 26; }
+		Strip(TEXT("[W S] Where     [A D] What     [X] As much of this set as you have     [E] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+	}
 	void Stroke(V A, V B, float Wide, Dye Pigment) { V D = B-A; const float L = D.Size(); if (L < .01f) return; D *= Wide*.5f/L; const V S(-D.Y,D.X); Quad(A+S,B+S,B-S,A-S,Pigment); }
 	void Chart()
 	{
@@ -528,6 +555,7 @@ struct FDials
 				{
 				const double Has = Pawn.Truck.In(); const bool bNone = Pawn.Cargo.IsEmpty() && Has < 1;
 				if (!Pawn.Cargo.IsEmpty()) Print(FString::Printf(TEXT("%d drum, %d crates"),Drums,Pawn.Cargo.Num()-Drums),X+206,Y+15,11,Amber,120,1);
+				Box(X+12,Y+28,194*FMath::Clamp(Pawn.Truck.HP/100,0.f,1.f),1.5f,Pawn.Truck.HP < 35 ? Red : Mint); if (Pawn.Cargo.IsEmpty() && Pawn.Truck.Weighs() > .5) Print(FString::Printf(TEXT("Salvage %.0f of %.0f"),Pawn.Truck.Weighs(),Pawn.Truck.HoldMax()),X+206,Y+15,11,Amber,130,1);
 				Print(bNone ? FString(TEXT("Empty")) : FString::Printf(TEXT("%.0f of %.0f"),Has,Pawn.Truck.Most()),X+206,Y+50,11,bNone ? Soft : Has >= Pawn.Truck.Most() - 1 ? Amber : Cream,110,1);
 			}
 			else
@@ -593,13 +621,13 @@ struct FDials
 	void Sights()
 	{
 		// Name tags on what the lookout has found. Later ones step up out of the way of earlier ones.
-		const auto* PC = Cast<APlayerController>(Pawn.GetController()); if (!PC || !Mode.Sights.Num()) return;
+		const auto* PC = Cast<APlayerController>(Pawn.GetController()); if (!PC || !(Mode.Sights.Num()+Mode.Spots.Num())) return;
 		int32 VX = 0, VY = 0; PC->GetViewportSize(VX,VY); if (!VX || !VY) return;
 		TArray<FVector4f,TInlineAllocator<20>> Taken;
-		for (const auto& S : Mode.Sights)
+		for (const auto* L : {&Mode.Sights,&Mode.Spots}) for (const auto& S : *L)
 		{
 			FVector2D At; if (!PC->ProjectWorldLocationToScreen(S.At,At)) continue;
-			const float X = float(At.X/VX)*Width, Foot = float(At.Y/VY)*Height; const FString T = FString::Printf(TEXT("%s  %.0f m"),*S.Name,FVector2D::Distance(FVector2D(S.At),City.Frame().P)/100);
+			const float X = float(At.X/VX)*Width, Foot = float(At.Y/VY)*Height; const FString T = FString::Printf(TEXT("%s  %.0f m"),*S.Name,FVector2D::Distance(FVector2D(S.At),L == &Mode.Spots ? FVector2D(Pawn.Feet()) : City.Frame().P)/100);
 			const float W = Span(T,11)+18; float Y = Foot-30; if (X < W*.5f+20 || X > Width-W*.5f-20 || Foot < 150 || Foot > Height-150) continue;
 			for (int32 Try = 0; Try < 6; ++Try) { bool Clash = false; for (const auto& B : Taken) if (FMath::Abs(B.X-X) < (B.Z+W)*.5f+4 && FMath::Abs(B.Y-Y) < 23) { Clash = true; Y = B.Y-23; } if (!Clash) break; }
 			if (Y < 140) continue; Taken.Add(FVector4f(X,Y,W,0)); Box(X-.75f,Y+10,1.5f,FMath::Max(2.f,Foot-Y-10),S.Tint); Sheet(X-W*.5f,Y-10,W,20,Enamel,5); Print(T,X,Y,11,S.Tint,W-8,.5f);
@@ -718,6 +746,8 @@ int32 SWCCityHud::OnPaint(const FPaintArgs& Args, const FGeometry& Whole, const 
 	D.Neighbour();
 	if (P->Where != ECityWhere::Ground && P->Where != ECityWhere::Cart && !P->bPlan && !P->Busy()) D.Bins();
 	if (P->Open) D.Forge();
+	else if (P->Panel == 1) D.Yard();
+	else if (P->Panel == 2) D.Wardrobe();
 	else if (P->bPaint) D.Paint();
 	else if (P->bPlan) D.Road();
 	else if (P->bBuild) D.Rack();

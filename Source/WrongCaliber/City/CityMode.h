@@ -5,6 +5,7 @@
 #include "City/CityField.h"
 #include "City/CityCrawler.h"
 #include "City/CityMap.h"
+#include "City/CityKit.h"
 #include "CityMode.generated.h"
 class AWCRigs; class AWCScene; class AWCMobs; class AWCFx; class AWCCityPlayer; class SWCCityHud; class UInstancedStaticMeshComponent;
 
@@ -40,12 +41,12 @@ public:
 	FString ToastText, Banner, BannerNote, Goal; float ToastAge = 99, BannerAge = 99; FVector GoalAt = FVector::ZeroVector; bool bGoalMark = false; bool bWon = false; double Played = 0; int32 Kills = 0, Warned = 0;
 	struct FSight { FString Name; FVector At; FColor Tint; }; TArray<FSight> Sights; int32 Cries = 0;      // what the lookout can see, for whoever is up there or at the map
 	FCityPreview Way; bool bWay = false; void Draft(const FCityStake* Extra);       // the line drawn on the ground
-	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0; void Border(float Dt); void Cross(); void Enter(); int32 Pumps = 0, Woken = 0; bool bEntered = false;
+	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0; TArray<FCityStash> Stashes; TSet<int32> Searched; TArray<FSight> Spots; float SearchT = 0, PatchT = 0; int32 SearchAt = -1; void Rummage(float Dt); int32 RoomSort(int32 i) const; const FCityBlock& RoomBlock(int32 i) const; int32 RoomDoor(const FVector2D& P, float Far) const; void RoomsNear(const FVector2D& P, double Far, TArray<int32>& Outs) const; void Found(int32 i); void Stow(bool bShip); void Unload(); void Drop(const FVector& P, double& S, double& D, TArray<int32>& L); void Border(float Dt); void Cross(); void Enter(); int32 Pumps = 0, Woken = 0; bool bEntered = false;
 	bool Save(bool bWait = false); static void EndSave(); bool Continue(); static bool HasSave(FString* Label = nullptr); bool CanSave() const; FString SaveLabel() const; FString SaveDiff(), LastDiff; double SavedAt = -1; bool bFresh = true;       // CitySave.cpp
 	bool bTold = false; FCityMap Map; float SurveyIn = 2; void Survey(float Dt); void Mapped(float Real);
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
-	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Road(float Real); void Haul(float Real); void Flown(float Real); void Elder(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
+	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Road(float Real); void Haul(float Real); void Flown(float Real); void Elder(float Real); void Loot(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
 	void Guide(); void DrawWay(float Dt); void Lookout(float Dt); void Bridge(float Real); void Factory(float Real); void Overhead(float Real); float SightIn = 0, DeepIn = 0, CryIn = 25; bool bCried = false; TArray<FVector> Deep; void Shots(float Real); void Clicks(float Real); void Wheel(float Real); void Legs(float Real); void Belts(float Real); void Freight(float Real); void Corners(float Real); void Spliced(float Real); void Skipped(float Real); void Lanes(float Real); void Fences(float Real); void Twins(float Real); void Savings(float Real); void Salvage(float Real); void Widened(float Real); void Towns(float Real); void Stations(float Real); void Neighbours(float Real); void Tour(float Dt); void Snap(const FString& N);
 	ECityPage From = ECityPage::Title; TSharedPtr<SWCCityHud> Hud; float SpawnAcc = 0, WayIn = 0, PerfIn = 10; double PerfT = 0, PerfWorst = 0; int32 PerfN = 0; float QuitAt = 0; int32 Step = -1, StepWas = -9; float StepT = 0; double TourT = 0; bool bPics = false, bWoke = false; int32 Bot = 0; FRandomStream Rng;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> StakeParts; int32 StakesShown = -1; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bars; TArray<float> BarData; int32 WayKey = 0;

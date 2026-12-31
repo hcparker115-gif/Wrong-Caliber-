@@ -31,7 +31,11 @@ src=src.replace('140+180*pulse','140+180*pulse+(62*max(0,1-3*t)**2 if s<0 else 0
 src=src.replace('  if name in (\'Idle\',\'Wave\',\'Point\') and s<0:',"  if lateral and s<0:target.y-=32\n  if name in ('Idle','Wave','Point') and s<0:")
 import sway
 motion.sway=sway
-src+='\n sway.animate(rig,name,t)\n'
+import apron
+motion.apron=apron
+import hose
+motion.hose=hose
+src+='\n sway.animate(rig,name,t)\n apron.pose(rig,name,t)\n hose.pose(rig,name)\n'
 key='<01 hand clearance>';linecache.cache[key]=(len(src),None,src.splitlines(True),key)
 exec(compile(src,key,'exec'),vars(motion))
 src2=inspect.getsource(motion.animate).replace('  pose(o,name,(frame-1)/(sc.frame_end-1))','  pose(o,name,(frame-1)/(sc.frame_end-1))\n  sway.animate(o,name,(frame-1)/(sc.frame_end-1),True)')

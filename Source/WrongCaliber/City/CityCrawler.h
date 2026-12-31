@@ -154,7 +154,7 @@ public:
 
 	// ---- upgrades
 	int32 Level[8] = {};                     // sorter, shoes and drive, guns, armour, hand weapon, tank, picker heads, crane bucket
-	FCityPaint Paint; bool bPaintAsk = false; void Repaint();      // the owner's colors. Repaint after every change
+	FCityPaint Paint; bool bPaintAsk = false; int32 PanelAsk = 0; /* 1 the truck, 2 the wardrobe */ void Repaint();      // the owner's colors. Repaint after every change
 	TArray<FCityShopItem> Shop; bool Buy(int32 i); void BuildShop(); void GiveFuel(double N) { Fuel = FMath::Min(FuelMax, Fuel + N); }
 	uint8 Found = 0;                         // salvaged parts brought home at least once
 	TFunction<void(const FString&, const FString&)> Announce; TFunction<void(const FString&)> Toast; TFunction<void(int32)> OnCrush; static constexpr float Crushable = 300; int32 Caliber = 1; double Time = 0; int64 ShotsFired = 0;

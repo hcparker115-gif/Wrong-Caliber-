@@ -26,15 +26,26 @@ elif job!='kit02first' and job!='kitbase':
 
  design=importlib.import_module({'02':'welder','03':'lookout','04':'duster','05':'loader'}[number])
  design.build();dock.finish()
+ if number=='04':hose.setup(arm,mode in ('all','model','proof','poster','rear'))
+ if number=='02':apron.setup(arm,mode in ('model','all','proof','rear','poster'))
  exec(compile((h/'stage.py').read_text(),'stage.py','exec'))
  def present():
   motion.pose(arm,'Idle',.25)
-  if number=='02':
+  if number=='03':
+   f=inspect.getsource(motion.pose).replace('Q(Z,-21)@Q(Y,-12)@Q(X,-13)','Q(Z,-3)@Q(Y,-6)@Q(X,-3)').replace('s*198-32','s*152-16').replace('-.42*s if name','0.14*s if name').replace('90+s*3,s*176+56,988+s*14','(86,-202,986) if s<0 else (75,240,1019)').replace('-.38,-s*.65,-.88','-.07,-s*.68,-.85')
+   f=f.replace('-.07,-s*.68,-.85','(.0 if s<0 else -.14),(.95 if s<0 else -.78),-.58').replace("rot['hand'+a]=hand","hand=hand@Q(Z,39 if s<0 else -54);rot['hand'+a]=hand")
+   ns=dict(vars(motion));exec(f,ns);ns['pose'](arm,'Portrait',0)
+  if number=='05':
+   f=inspect.getsource(motion.pose).replace("  chain('upperarm'+a","  if s<0:target=V((247,-64,1082));direction=V((.06,1,-.52));pole=V((-.56,-1.2,-.54));curl=13\n  else:target=V((189,80,1016));direction=V((.0,-.51,-.91));pole=V((-.4,1.1,-.52));curl=12\n  chain('upperarm'+a")
+   if number=='05':f=f.replace('Q(Y,-3+1.4*sin(phase-.36))','Q(Y,4+1.4*sin(phase-.36))').replace("rot['hand'+a]=hand","hand=hand@Q(Z,112 if s<0 else -71);rot['hand'+a]=hand")
+   ns=dict(vars(motion));exec(f,ns);ns['pose'](arm,'Idle',.21)
+  if number in ('02','04'):
    f=inspect.getsource(motion.pose).replace("  chain('upperarm'+a", "  if s<0:target=V((97,-224,1106));direction=V((.65,.83,-.32));pole=V((-.85,-1.1,-.45));curl=12\n  chain('upperarm'+a")
+   if number=='04':f=f.replace('97,-224,1106','8,-271,1097').replace('.65,.83,-.32','.4,.65,-.97')
    ns=dict(vars(motion));exec(f,ns);ns['pose'](arm,'Idle',.21)
   bpy.context.view_layer.update()
  def front():
   light(1.28);present();floorplane()
-  shot(tag+'Figure',(0,0,903),-41,2,570,1254,1888,5)
+  shot(tag+'Figure',(0,-26 if number=='04' else 0,903),-41,2,570,1254,1937 if number=='04' else 1888,5)
  if mode=='draft':front()
  else:exec(compile((h/'ship.py').read_text(encoding='utf8'),'ship.py','exec'))

@@ -30,6 +30,7 @@ def audit(ob,repair=False):
  bm.free();return row
 def simplify(ob,level):
  clone=ob.copy();clone.data=ob.data.copy();sc.collection.objects.link(clone);clone.hide_set(False);select(clone)
+ if ob.name in ('02_SplitApron','04_AirLine'):clone.shape_key_clear()
  # Spend triangles on the big drift of the cloth before sub-pixel stitches.
  target=level*len(ob.data.polygons)
  bm=bmesh.new();bm.from_mesh(clone.data);unseen=set(bm.verts);remove=[]

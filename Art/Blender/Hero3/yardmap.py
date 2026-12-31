@@ -57,7 +57,8 @@ for i,h in enumerate('424638 693F2E 492E23 3D302A 2F2B28 57544D 907D4D 211821 30
  if i in (4,8,9,15):
   rgb+=(.9*c+1.9*g+1.6*cos(2*pi*(x*270+54*y)))[...,None]
   rgb+=col('261C13')*(wear*.61)[...,None];rgb*=1-.21*dirt[...,None]
-  if i==15:paint[:,:,0]=255*(1-.54*dirt)
+  if i==15:
+   rgb=(rgb*.59+col('0C0804')+(5*d+3*g+3*e)[...,None])*(1-.22*dirt[...,None]);paint[:,:,0]=255*(1-.54*dirt)
  if i in (5,6,7,12,13):
   scratch=x*0
   for j in range(75 if i!=7 else 20):
@@ -71,8 +72,17 @@ for i,h in enumerate('424638 693F2E 492E23 3D302A 2F2B28 57544D 907D4D 211821 30
    rgb+=col('514431')*(.64*scratch+.56*polish+.34*wear)[...,None]
    ht=.039*g-.14*patina-.62*scratch;r=.444+.21*patina-.093*polish-.13*scratch+.023*g;metal=.88-.41*patina
   else:
-   rgb=col(h)+(1.1*c+.8*g)[...,None]+col('846361')*scratch[...,None]
-   r=.092+.38*scratch+.018*d;ht=.009*g-.23*scratch
+   rgb=col(h)+(1.1*c+.8*g)[...,None]+col('37231F')*scratch[...,None]
+   r=.142+.29*scratch+.018*d;ht=.009*g-.23*scratch
+ if i==1:
+  # Ochre drill cut on the bias. Double dark selvedge runs off centre.
+  seam=u-.5-.037*v-.002*sin(12*v)
+  tape=clip(1.4*bell(seam,.0049)+1.6*bell(seam-.013,.0026)+.8*bell(seam+.01,.002))
+  weft=sin(2*pi*(u*363+.12*sin(v*1256)))*cos(2*pi*v*155)+.65*sin(v*2110)
+  rgb=col('633913')+(4*a+3*b+2*c+3*d+6*e+6*g+14*weft)[...,None]
+  rgb=mix(rgb,col('392B24')+(8*weft+6*g)[...,None],.91*tape)
+  rgb+=col('513820')*(.32*wear)[...,None];rgb*=1-(.25*dirt+.10*stress)[...,None]
+  ht=.145*weft+.16*e+.08*g-.17*tape;r=.89+.044*g+.04*weft
  dy,dx=np.gradient(ht)
  n=np.dstack([-dx,dy,np.ones_like(x)]);n/=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),1e-7)
  for atlas,layer in zip(arr,(rgb,127.5+127.5*n,255*r,255*metal,paint)):
