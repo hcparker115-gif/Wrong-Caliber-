@@ -6,14 +6,14 @@ def material(group,tone):
  bs.inputs['Specular IOR Level'].default_value=.25
  for i,tag in enumerate([tone,'Normal','Roughness','Metallic']):
   nd=n.new('ShaderNodeTexImage');nd.location=(-660,400-260*i)
-  nd.image=bpy.data.images.load(str(out/'Maps'/group/('T_'+group+'_'+tag+'.png')),check_existing=True)
+  nd.image=bpy.data.images.load(str(out/'Maps'/group/('T_'+group+'_'+('Foil_' if tone=='Foil' and i else '')+tag+'.png')),check_existing=True)
   if i:nd.image.colorspace_settings.name='Non-Color'
   if i==1:
    nn=n.new('ShaderNodeNormalMap');nn.location=(-260,-158);nn.inputs[0].default_value=.82;l(nd.outputs[0],nn.inputs['Color']);l(nn.outputs[0],bs.inputs['Normal'])
   else:l(nd.outputs[0],bs.inputs[('Base Color','','Roughness','Metallic')[i]])
  return m
-dye=dict(A='BaseColor',C='Ink',B='BaseColor',D='Peat',E='BaseColor',F='Khaki',G='BaseColor',H='Peat')[code]
-cloth=material('Overalls',dye);trim=material('Foundry','Sacking' if code=='D' else 'BaseColor')
+dye=dict(A='BaseColor',C='Ink',B='BaseColor',D='Peat',E='BaseColor',F='BaseColor',G='BaseColor',H='Peat')[code]
+cloth=material('Overalls',dye);trim=material('Foundry','Sacking' if code=='D' else 'Foil' if code=='H' else 'Salvage' if code=='G' else 'BaseColor')
 pieces=[];tags={}
 def mark(obj,group):
  attr=obj.data.attributes.new('construction','INT','POINT')

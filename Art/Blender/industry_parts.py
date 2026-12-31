@@ -585,7 +585,20 @@ def freighter():
                 for z,w in [(1882,469),(2044,298),(2186,176)]:
                     box(Q,(93,0,z),(18,w,12))
                     for t in sides:rod(K,(93,t*w*.48,z),(93,0,2272),2.6)
-                for t in sides:sign(1,(792,t*851,627),666,114,'Y')
+                for t in sides:
+                    sign(7,(792,t*851,627),365,87,'Y')
+                    for x in (-418,81):
+                        rim(R,(x,t*590,1077),46,30,16,'Y',20)
+                        box(F,(x,t*576,1115),(15,29,16))
+                    if s.lod<2:
+                        for x in range(254,1090,172):
+                            box('rust',(x,t*849,296+(x%59)),(9,9,146+x%83))
+                prev=len(s.p.vertices)
+                stair(778,0,938,468,269,148,14)
+                for v in s.p.vertices[prev:]:v.x=1556-v.x;v.y=-v.y
+                s.p.boxes[-1]['pitch']*=-1
+                solid('grate',(470,0,1199),(167,162,17),'companionway')
+                for j in sides:box(F,(523,j*65,1067),(12,12,265))
                 hit('mast',(93,0,2014),(41,458,556))
             else:
                 solid('grate',(-564,0,979),(1052,1181,86),'hatch',31)
@@ -844,3 +857,390 @@ def portbuildings():
     cyl(F,(0,0,4526),10,186);hit('lantern',(0,0,4042),(642,642,978))
 def portcity():
     quay();quaycrane();freighter();boxes();stacker();portbuildings()
+
+# Lastlight. A 12 m structural grid and a common 400 cm gallery level.
+def mallhall():
+    start('Atrium','12 m bay. Through axis X, shops face inwards along Y. Deliberate missing panes in the roof.',60000)
+    floorplate(1200,2000,C,-7)
+    for j in range(3):
+        for n in range(5):box('tile',(-400+j*400,-800+n*400,-4),(400,400,8))
+    hit('terrazzo',(0,0,-4),(1200,2000,8))
+    for t in sides:
+        box(U,(0,t*493,.2),(1200,28,1))
+        box(B,(0,t*470,.2),(1200,7,1))
+        for j in sides:
+            x=j*561
+            pier(x,t*650,77,83,844,U,label='column')
+            box('stone',(x,t*650,73),(79,87,146))
+            box(F,(x,t*650,379),(93,95,36))
+            box(Q,(x,t*650,812),(89,95,76))
+            if s.lod<2 and j==1:
+                box(F,(x,t*596,315),(15,42,18))
+                cyl(B,(x,t*578,295),15,45)
+                turned(L,(x,t*578,264),[(-20,9),(-7,21),(8,21),(21,10)],n=12)
+        solid(C,(0,t*791,382),(1200,418,36),'gallery')
+        box('coral',(0,t*580,367),(1200,13,99))
+        box(B,(0,t*572,333),(1200,7,9))
+        guard((-592,t*605,400),(592,t*605,400),97,94,B)
+        hit('balustrade',(0,t*605,448),(1200,9,98))
+        solid(W,(0,t*985,612),(1200,31,427),'upper return')
+        for bank in (-1,1):
+            sash((bank*292,t*967,578),545,274,'Y',6,2,U)
+            box(Q,(bank*292,t*969,764),(553,16,61))
+        for x in (-459,-149,149,459):
+            box('shade',(x,t*828,355),(184,41,18))
+            box(L,(x,t*828,346),(159,26,6))
+        solid(T,(0,t*805,825),(1200,418,35),'lower roof')
+        for j in range(7):
+            x=-592+197.3*j
+            beam(F,(x,t*615,839),(x,0,1115),14,21)
+            if j in (0,3,6):
+                if j!=3:beam(U,(x,t*650,676),(x,t*385,933),20,19)
+                beam(F,(x,t*618,827),(x,0,830),11,15)
+                for a in range(5):
+                    w=123
+                    beam(F,(x,t*w*a,830),(x,t*w*(a+1),1106-(a+1)*55),8,8)
+        for j in range(4):
+            y=153.75*(j+.5);z=1115-y*276/615
+            a=rot('X',-t*degrees(atan2(276,615)))
+            for q in range(6):
+                x=-493.5+197.3*q
+                if (j,q,t) in [(1,3,1),(1,2,1),(2,2,1),(0,0,-1),(2,4,-1),(3,5,-1)]:
+                    if s.lod<2:
+                        # Broken at the crosspiece. Each remnant has real edge thickness.
+                        poly=[(-100,-86),(100,-86),(100,-57),(52,-28),(27,-52),(1,13),(-18,-62),(-100,6)]
+                        loft(J,[[V((x,t*y,z))+a@V((u,v,d)) for u,v in poly] for d in (-4,4)])
+                else:box(J,(x,t*y,z),(199,171,8),r=a)
+            box(F,(0,t*j*153.75,1115-j*69),(1200,13,15))
+        hit('glazing structure',(0,t*304,970),(1200,610,313))
+        for x in (-335,335):
+            if s.lod<2:downlight(x,t*608,820)
+        # Service line above the upper arcade and suspended enamel wayfinding.
+        for z in (711,738):
+            rod(F,(-600,t*663,z),(600,t*663,z),6,8)
+            if not s.lod:
+                for x in (-533,-278,-23,232,487):
+                    cyl(H,(x,t*663,z),10,6,'X',10)
+                    rod(F,(x,t*663,z),(x,t*663,811),2,6)
+        # Narrow slatted seats with two cast loop ends, kept off the main clearway.
+        for j in (-1,1):
+            x=j*386
+            for u in sides:
+                box(F,(x+u*107,t*561,23),(8,48,47))
+                if s.lod<2:rail(B,[(x+u*107,t*539,43),(x+u*107,t*539,64),(x+u*107,t*581,64),(x+u*107,t*581,43)],2.4)
+            for a in range(5):box(N,(x,t*(538+11*a),46),(233,10,7))
+            hit('seat',(x,t*561,33),(233,56,66))
+        # Model the sill and clip the remaining glass into the lower shoe.
+        box(U,(0,t*614,839),(1200,31,42))
+        if not s.lod:
+            for a in (-573,-539,539,573):
+                bolts((a,t*607,156),(a,t*607,328),6,'Y',2.6)
+            for x in (-493,-295,-98,98,295,493):
+                box(F,(x,t*901,803),(135,75,18))
+                for a in range(6):box(H,(x,t*(872+a*11),791),(128,5,9))
+    for y in (-183,183):rod(H,(0,y,682),(0,y,829),3)
+    box(U,(0,0,655),(16,428,76))
+    for j in sides:sign(2,(j*9,0,655),404,64)
+    hit('sign',(0,0,655),(24,429,77))
+    box(H,(0,0,1122),(1200,44,16))
+    route('gun truck',(0,0,306),(1200,998,605))
+    for t in sides:route('gallery',(0,t*813,514),(1200,189,220))
+    start('Entrance','Grade level approach at +X. Attach the rear face at the end of an atrium run. Use a rotated copy as the far exit.',25000)
+    floorplate(400,2000,'tile')
+    for t in sides:
+        pier(0,t*668,400,666,867,W,label='wing')
+        box(U,(207,t*671,366),(25,651,731))
+        for j in range(8):
+            y=t*(368+85*j)
+            box('stone',(241,y,441),(105,26,893))
+            box(B,(291,y,391),(15,5,768))
+            if not s.lod:box(F,(216,y+36,105),(15,51,209))
+        pier(-144,t*335,102,49,464,U,label='jamb')
+        box(A,(202,t*340,191),(35,37,382))
+        box(D,(0,t*336,240),(397,22,468))
+        for x in (-179,-71,36,142):sash((x,t*322,206),95,355,'Y',1,2,B)
+        for x in (-150,105):cyl(F,(x,t*288,58),12,117);cyl(A,(x,t*288,96),13,24)
+    solid(W,(0,0,665),(400,681,404),'head')
+    loft(W,[[(x,y,z) for y,z in [(-666,849),(666,849),(0,1135)]] for x in (-200,-150)])
+    hit('gable',(-175,0,977),(50,1332,294))
+    solid(C,(0,0,866),(416,2011,37),'coping')
+    # Curved enamel marquee with a ribbed light box below its lip.
+    for j in range(15):
+        y=(j-7)*76;x=445-.00052*y*y
+        r=rot('Z',degrees(atan2(.00104*y,1)))
+        box(U,(x,y,653),(50,94,257),r=r)
+        for z in (525,779):box(B,(x+9,y,z),(68,95,16),r=r)
+        box(F,((x+193)/2,y,499),(x-168,78,58))
+        if not s.lod:box(L,((x+193)/2,y,468),(x-204,69,7))
+        if j%2==1:beam(F,(193,y,790),(x,y,715),11,11)
+    for t in sides:box(U,(254,t*565,651),(138,38,241))
+    box(U,(390,0,650),(194,917,202))
+    sign(0,(491,0,650),912,176,depth=13)
+    hit('marquee',(345,0,627),(329,1152,331))
+    for t in sides:
+        if not s.lod:
+            for j in range(8):
+                y=t*(368+85*j)
+                bolts((294,y,94),(294,y,683),6,'X',3.8)
+                box(F,(259,y,66),(89,38,133))
+            for j in range(7):
+                y=t*(365+88*j)
+                for x in (-181,180):box(Q,(x,y,894),(45,45,29))
+        for y in (254,266):
+            rod(B,(t*151,y,466),(t*151,y,408),2.5)
+            box(D,(t*151,y,413),(11,12,31))
+    route('truck',(105,0,198),(830,490,392))
+def shops():
+    for j in range(3):
+        k=[U,'coral',G][j]
+        start('Shop'+'ABC'[j],['Door Prize. Ground aisle and abandoned display plinths.','Moth & Mitten. Partly dropped shutter, fitted shelving.','Fork Lift. Counter service with a side entrance.'][j],25000)
+        floorplate(800,1200,'tile' if j<2 else 'slab')
+        pier(-385,0,30,1200,400,W,label='back')
+        for t in sides:
+            pier(0,t*585,800,30,406,W,label='party wall')
+            pier(377,t*562,45,78,408,k,label='fascia end')
+            solid('stone',(377,t*325,38),(39,405,77),'plinth')
+            if j==1 and t<0:
+                solid(T,(379,t*325,185),(37,404,260),'shutter')
+                for z in range(84,310,15):box(F,(401,t*325,z),(7,405,4))
+            else:
+                sash((379,t*325,184),413,226,'X',5,2,B)
+                hit('shop window',(380,t*325,182),(17,409,230))
+            pier(377,t*115,43,19,323,F,label='upright')
+            for x in (-242,75):
+                for z in (43,84,125,166,207):box(N,(x,t*527,z),(258,71,6))
+                for a in (-124,0,124):box(k,(x+a,t*527,110),(6,69,221))
+                hit('shelving',(x,t*527,110),(258,75,221))
+                if s.lod<2:
+                    for a in range(4):
+                        for b in range(2):
+                            if (a+b+j+t+x)%3==0:continue
+                            box(['plank','timber',S][(a+b)%3],(x-75+144*b,t*520,60+41*a),(55,42,29),3)
+        solid(k,(374,0,345),(52,1134,116),'fascia')
+        sign([1,3,4][j],(402,0,342),711,83)
+        solid(C,(0,0,402),(800,1200,31),'roof')
+        for x in (-251,41,282):
+            for y in (-329,0,329):
+                box(F,(x,y,381),(34,175,15))
+                box(L if ((x+y+j)%3) else K,(x,y,372),(20,158,9))
+        if j==1:
+            solid('tin',(377,0,266),(28,210,77),'blind')
+            box(A,(377,0,229),(37,214,9))
+        if j==0:
+            for t in sides:
+                solid('wood',(-129,t*267,58),(200,136,116),'display',10)
+                box('stone',(-129,t*267,119),(215,148,9),12)
+                cyl(B,(-144,t*271,172),4,101);cyl(F,(-144,t*271,224),22,8)
+        elif j==1:
+            for t in sides:
+                solid(F,(-99,t*311,82),(255,82,164),'rack')
+                for z in range(35,158,30):box(N,(-99,t*311,z),(275,108,8))
+        else:
+            solid('coral',(35,-283,61),(98,364,122),'counter')
+            box(W,(35,-283,125),(117,382,13));box(U,(54,-181,154),(69,38,48),3)
+            box(K,(92,-181,161),(10,30,22))
+            bench(-225,-201);lockers(-161,294,0,5)
+        # External service elevation and a roof plant. The outer face of the first shop
+        # in each run may be fully visible from the street.
+        for t in sides:
+            for x in (-352,306):box('stone',(x,t*591,199),(49,18,398))
+            box('coral',(0,t*594,88),(794,14,29))
+            for x in (-236,95):
+                box(F,(x,600*t,261),(158,4,101))
+                for d in range(8):box(S,(x,602*t,219+12*d),(154,3,5))
+        for y in [-531,0,531]:
+            box('stone',(-398,y,192),(26,48,387))
+            rod('rust',(-419,y,5),(-419,y,421),9)
+            for z in (42,180,345):box(F,(-412,y,z),(26,27,6))
+        box('coral',(-400,0,65),(19,1198,63))
+        for y in (-271,250):
+            box(S,(-403,y,244),(21,278,142))
+            for dz in range(-60,61,15):box(F,(-419,y,244+dz),(16,268,8),r=rot('Y',-14))
+        solid('panel',(-136,-180,453),(224,351,76),'air handler',9)
+        for y in [-260,-103]:
+            cyl(F,(-136,y,491),68,11,n=20)
+            cyl('grate',(-136,y,499),59,8,n=20)
+            if s.lod<2:
+                for r in range(4):
+                    v=rot('Z',45*r)@X*61
+                    rod(H,V((-136,y,504))-v,V((-136,y,504))+v,1.7,6)
+        for y in [84,121]:
+            pipe(F,[(-136,-8,455),(-136,y,455),(-230,y,455),(-230,y,413)],10)
+        route('foot',(100,0,110),(694,154,214))
+def parking():
+    start('ParkingDeck','Open lower storey. Deck top +400. Join the ramp at -X. Use 1200 X and 1400 Y pitch.',25000)
+    floorplate(1200,1400)
+    solid('slab',(0,0,380),(1200,1400,40),'deck')
+    for t in sides:
+        for j in sides:
+            pier(493*t,546*j,55,68,375,'stone',label='post')
+            box(A,(493*t,546*j,77),(59,72,156))
+            box(VY,(493*t,546*j,161),(61,74,33))
+            box(C,(493*t,546*j,336),(114,129,49))
+        guard((-595,t*684,400),(595,t*684,400),102,150,Q)
+        hit('wall rail',(0,t*684,452),(1200,16,109))
+        box('coral',(0,t*698,377),(1200,13,31))
+        box(D,(0,t*472,356),(202,43,11))
+        box(L,(0,t*472,348),(181,27,6))
+        for z in [.75,400.75]:
+            for j in (-1,0,1):box(Q,(j*382,t*492,z),(9,357,1.5))
+            box(A,(0,t*303,z),(1200,12,1.5))
+    sign(7,(496,508,241),54,105,'Y',9)
+    route('lower truck',(0,0,180),(1200,576,360))
+    route('upper truck',(0,0,585),(1200,576,368))
+    start('ParkingRamp','24 m rise run to the upper deck. Level +400 at the +X end.')
+    incline(2400,400,637)
+    for j in range(8):
+        x=-1050+j*300
+        for t in sides:box('coral',(x,t*319,200+x/6-42),(292,9,45),r=rot('Y',-degrees(atan(1/6))))
+
+def service():
+    start('ServiceBay','Use in place of a shop. Centre the store at (−101,0,0) in this bay, same yaw.',25000)
+    floorplate(800,1200)
+    pier(-385,0,30,1200,404,W,label='back')
+    for t in sides:
+        pier(0,t*585,800,30,422,W,label='return')
+        pier(379,t*421,42,358,377,'stone',label='jamb')
+        box(VY,(388,t*239,143),(43,16,286))
+        box('coral',(400,t*442,163),(13,261,19))
+        for x in (-324,246):cyl(A,(x,t*464,85),8,172)
+        for z in (109,125,146):rod(G,(-373,t*553,z),(364,t*553,z),6)
+    solid('slab',(0,0,402),(800,1200,34),'roof')
+    solid(U,(379,0,347),(42,1200,84),'header')
+    sign(2,(402,0,344),521,62)
+    lockers(-133,-454,0,5);bench(-141,411)
+    downlight(235,0,390)
+    route('store approach',(306,0,112),(278,171,218))
+    start('DeliveryDock','Rear service lane along X. Raised loading platforms on both sides. Open at both ends.',25000)
+    floorplate(1530,1312)
+    for t in sides:
+        pier(0,t*635,1530,42,627,T,label='outer wall')
+        pier(0,t*458,1530,341,103,'slab',label='dock')
+        box(VY,(0,t*287,89),(1530,16,24))
+        for x in (-594,-267,131,537):
+            box(K,(x,t*280,51),(108,33,74))
+            pier(x,t*582,31,31,635,F,label='post')
+            beam(F,(x,t*581,412),(x,t*314,603),12,12)
+            box(F,(x,0,612),(17,1215,26))
+            sash((x+88,t*615,434),124,198,'Y',2,2)
+        for x in (-357,92):
+            box(U,(x,t*608,262),(328,39,318))
+            box('tin',(x,t*585,260),(303,13,296))
+            for z in range(141,411,35):box(F,(x,t*578,z),(305,7,4))
+        box('timber',(-577,t*413,156),(125,108,106),4)
+        hit('freight',(-577,t*413,156),(125,108,106))
+        for j in range(2):
+            x=t*(282+j*78)
+            box('wood',(x,t*428,139),(69,87,72))
+            hit('freight',(x,t*428,139),(69,87,72))
+    solid(T,(0,0,642),(1530,1312,36),'roof')
+    for x in (-594,131,537):downlight(x,0,607)
+    route('truck',(0,0,237),(1530,494,463))
+def escalate():
+    start('Escalator','Frozen pair rising +X to 400. Upper landing is broken off. Use as a dead end or abut a deck.',25000)
+    pier(-425,0,218,406,14,F)
+    hit('apron',(425,0,389),(218,406,22))
+    box(F,(425,0,389),(218,406,22))
+    for t in sides:
+        y=t*99
+        beam('panel',(-320,y,-31),(320,y,369),196,69)
+        hit('step flight',(0,y,189),(758,176,23),degrees(atan(400/640)))
+        for j in range(25):
+            x=-320+(j+.5)*25.6;z=16*(j+1)
+            if t>0 and 15<=j<=18:
+                box('rust',(x+5,y,z-18),(28,158,15),r=rot('Y',-62+j))
+                continue
+            box('tread',(x,y,z-9),(25.8,155,18))
+            if not s.lod:box(A,(x-10,y,z),(4,155,3))
+        for a in sides:
+            yy=y+a*86
+            for k,z,hgt in [(F,19,47),(J,61,67),(K,98,12)]:
+                beam(k,(-318,yy,z),(318,yy,400+z),13,hgt)
+                for j in sides:
+                    dz=400 if j>0 else 9
+                    box(k,(j*389,yy,dz+z),(146,14,hgt))
+                    if k==K:rod(K,(j*455,yy,dz+z),(j*485,yy,dz+12),6)
+            hit('rail',(0,yy,245),(776,15,120),degrees(atan(400/640)))
+            for j in range(8):
+                x=-317+j*90.6;box(B,(x,yy,50+(x+317)*.629),(9,15,96))
+    for t in sides:beam(F,(t*271,0,0),(295,0,353),30,31)
+    hit('underframe',(33,0,144),(562,47,295))
+def furniture():
+    start('FoodCourt','Double-faced blade sign on an enamel pylon.')
+    pier(0,0,127,127,22,'stone')
+    box(U,(0,0,246),(41,52,493))
+    solid('coral',(0,0,412),(52,503,112),'blade',17)
+    for t in sides:sign(5,(t*27,0,412),459,80)
+    hit('pylon',(0,0,247),(44,54,494))
+    for z in (339,490):
+        box(B,(0,0,z),(47,179,11));box(Q,(0,0,z+9),(35,193,9))
+    start('Trolleys','Nested wire baskets with a twisted front caster. Park against a shop return.')
+    for j in range(5):
+        x=36*j-73
+        for t in sides:
+            y=t*28
+            for a in ([-36,36] if j==4 else [-36]):
+                cyl(K,(x+a,y,7),7,6,'Y',8);box(H,(x+a,y,13),(7,8,11))
+            rod(H,(x-38,y,17),(x+43,y,17),2,6)
+            rod(H,(x-39,y,17),(x-55,y,103),1.8,6)
+            for z in range(42,90,11):
+                rod(H,(x-43,y,z),(x+43,y,z+4),1.25,5)
+            for a in range(-39,45,13):rod(H,(x+a,y,42),(x+a+6,y,91),1.2,5)
+        rod(U if j%2 else R,(x-55,-32,103),(x-55,32,103),2.4,8)
+        box('grate',(x,0,43),(89,58,4))
+        for z in (46,61,76,90):rod(H,(x+43,-28,z),(x+43,28,z),1.3,5)
+    hit('carts',(-6,0,53),(249,65,106))
+    start('LightMast','Four shoebox lamps with one listing bracket.')
+    pier(0,0,116,116,81,C)
+    turned(F,(0,0,71),[(0,31),(24,31),(33,14),(1268,7)],n=12)
+    hit('pole',(0,0,701),(40,40,1276))
+    for t in sides:
+        for j in sides:
+            beam(F,(0,0,1304),(t*123,j*84,1334),9,12)
+            r=rot('Y',27 if j==t==1 else 0)
+            box(S,(t*123,j*84,1324),(91,57,31),5,r)
+            box(L if t!=j else J,(t*123,j*84,1306),(74,51,10),4,r)
+    hit('lights',(0,0,1326),(342,229,86))
+    start('Fountain','Dry stepped terrazzo basin with corroded brass risers.',25000)
+    cyl('stone',(0,0,-148),279,344,n=40)
+    rim(U,(0,0,52),272,239,59,n=40)
+    rim('stone',(0,0,83),279,235,17,n=40)
+    cyl('tile',(0,0,26),241,6,n=40)
+    for j in range(24):
+        a=rot('Z',j*15)
+        box(B,a@V((270,0,53)),(9,6,50),r=a)
+        if not s.lod:pipe(B,[a@V((r,0,z)) for r,z in [(197,26),(197,53),(181,73)]],2,6)
+    for j in range(3):
+        z=31+j*106;r=170-54*j
+        turned('stone',(0,0,z-4),[(0,46-j*11),(31,41-j*11),(49,35-j*11),(88,r),(112,r),(112,r-13),(93,r-13),(68,19)],n=32)
+        rim(U,(0,0,z+96),r+3,r-4,11,n=32)
+        cyl(B,(0,0,z+66),22,113,n=16)
+    cyl(F,(0,0,363),9,65)
+    hit('basin',(0,0,-115),(552,552,414));hit('bowl',(0,0,193),(340,340,216));hit('cap',(0,0,347),(122,122,96))
+def clock():
+    start('Clock','Landmark. Off-centre sunburst dial on a split cream and coral concrete fin. Dial faces ±X.',25000)
+    pier(0,246,563,953,69,'stone')
+    for t in sides:
+        # Tapered blade keeps an unmistakable offset above the storefront at distance.
+        loft('coral' if t<0 else Q,[[(x,y,z) for y,z in [(235,63),(237+t*435,63),(455+t*48,3642),(443,3634)]] for x in (-132,132)])
+    for j in range(6):
+        w=935-j*145
+        hit('fin',(0,249+j*40,353+j*599),(268,w,600))
+    cyl(F,(0,-218,2634),657,286,'X',48)
+    for i in range(16):
+        a=rot('X',i*22.5)
+        pts=[V((x,-218,2634))+a@V((0,y,z)) for x in [-42,42] for y,z in [(-101,601),(101,601),(0,1027 if i%2==0 else 844)]]
+        loft('coral' if i%2 else B,[pts[:3],pts[3:]])
+    for t in sides:
+        cyl('clock',(151*t,-218,2634),605,33,'X',48)
+        rim(B,(164*t,-218,2634),642,601,44,'X',48)
+        for i in range(12):
+            a=rot('X',i*30);box(D,V((175*t,-218,2634))+a@Z*513,(18,27,92),r=a)
+        for length,angle in [(415,289),(285,131)]:
+            d=rot('X',angle*t)@Z
+            beam(F,(t*194,-218,2634),V((t*194,-218,2634))+d*length,28,30)
+        cyl('coral',(t*208,-218,2634),61,67,'X',18)
+    hit('dial',(0,-218,2634),(416,1373,1363))
+    hit('rays',(0,-218,2634),(94,2034,2021))
+def mallcity():
+    mallhall();shops();parking();service();escalate();furniture();clock()

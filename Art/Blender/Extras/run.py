@@ -7,7 +7,7 @@ os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='
 exe=Path(os.environ['ProgramFiles'])/'Blender Foundation/Blender 5.3/blender.exe'
 for job in sys.argv[1:]:
  if job.startswith(('maps','sheets','report')):
-  cmd=[sys.executable,'-B',str(home/((job if job=='maps_sacking' else job.split('_')[0])+'.py')),job]
+  cmd=[sys.executable,'-B',str(home/((job if job in ('maps_sacking','maps_foil') else job.split('_')[0])+'.py')),job]
  else:
   while b'blender.exe' in sp.check_output(['tasklist','/FI','IMAGENAME eq blender.exe','/FO','CSV'],creationflags=sp.CREATE_NO_WINDOW).lower():time.sleep(5)
   cmd=[str(exe),'-b','--factory-startup','-noaudio','-t','5','--python-exit-code','1','-P',str(home/'extras.py'),'--',job]

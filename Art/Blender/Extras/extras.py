@@ -12,7 +12,7 @@ temp=Path(os.environ['TEMP'])/'wc_extras';job=sys.argv[-1]
 names=dict(zip('ABCDEFGH','Trader Loader Toll Gunner Pilot Keeper Diver Hermit'.split()))
 def labelof(c):return 'EX_'+c+'_'+names[c]
 def include(f):exec(compile((home/f).read_text(encoding='utf8'),f,'exec'),globals())
-def borrow(f,beg,end):
+def borrow(f,beg,end,h=h):
  s=(h/f).read_text(encoding='utf8');return s[s.index(beg):s.index(end,s.index(beg))]
 exec(borrow('export.py','def send','refresh=job'))
 exec(borrow('worker.py','def light','# Keep the existing').replace("'Hero3_'+name","name"))

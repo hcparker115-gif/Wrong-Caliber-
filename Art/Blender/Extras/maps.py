@@ -17,7 +17,7 @@ for tag in tags:
  if tag=='Paint':body[:]=0
  write('Overalls',tag,body)
  if tag=='BaseColor':
-  for key,col in [('Peat',[.54,.54,.62]),('Ink',[.39,.43,.57]),('Khaki',[1.38,1.13,.89]),('Wine',[1.37,.73,.85]),('Ocean',[.62,.89,1.3])]:
+  for key,col in [('Peat',[.54,.54,.62]),('Ink',[.39,.43,.57])]:
    copy=body.copy()
    for n in range(16):
     if n in (4,5,6):continue

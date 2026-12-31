@@ -60,6 +60,8 @@ def out(p,o,lod):
 if 'show' in args:
     from industry_show import show
     show(i)
+    if 'pair' in args:
+        clear();args.append('inside');show(i)
 else:
     manifest={}
     for lod in range(3):
@@ -79,3 +81,6 @@ else:
             bpy.data.objects.remove(o,do_unlink=True)
     if 'build' in args:(stage/(prefix+'.json')).write_text(json.dumps(manifest,indent=2),encoding='utf8')
     log('END',len(manifest))
+    if i==3 and 'build' in args and 'noproof' not in args:
+        from industry_show import show
+        clear();show(i);clear();args.append('inside');show(i)

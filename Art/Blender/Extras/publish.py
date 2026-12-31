@@ -26,13 +26,14 @@ def resetlights(z):
  tidy();light(z)
 def comparisons():
  portrait();resetlights(1.26);floorplane()
- shot(name+'_Figure',(0,-23,963 if code=='D' else 904),-37,2,585,1272,2036 if code=='D' else 1956,5)
+ shot(name+'_Figure',(0,-23,963 if code in 'DFGH' else 904),-37,2,585,1272,2050 if code in 'DFGH' else 1956,5)
  resetlights(1.49)
  loc,a,b,w=headview;shot(name+'_Head',loc,a,b,738,734,w,6)
  resetlights(1.1)
  action('Talking',47 if code=='A' else 22)
  hand=arm.pose.bones['hand_l' if code=='C' else 'hand_r'];mid=hand.tail*1000
- shot(name+'_Hands',mid,33 if code=='C' else -20,24,535,454,290,5)
+ if code=='G':mid+=70*(hand.tail-hand.head).normalized()
+ shot(name+'_Hands',mid,33 if code=='C' else -20,24,535,454,390 if code=='G' else 290,5)
  action('Waiting',18)
  c,a,b,w=risk;shot(name+'_Fit',c,a,b,535,454,w,5)
  resetlights(1.26)
@@ -43,7 +44,7 @@ if mode in ('all','save'):
  shot(None,(0,-23,904),-37,2,585,1272,1956,6)
  report=[]
  for k,goal in enumerate([0,44500,17950,6250]):
-  if k:obj,row=reduce(person,goal)
+  if k:obj,row=reduce(person,5500 if k==3 and code=='H' else goal)
   else:obj,row=person,r
   assert all(row[i]==0 for i in ('boundary','nonmanifold','badverts','flipped','inconsistent','zero','unnormalized')) and row['weights']<=4,row
   send(obj,folder/('SK_'+name+('_LOD'+str(k) if k else '')+'.fbx'));report.append(row)
