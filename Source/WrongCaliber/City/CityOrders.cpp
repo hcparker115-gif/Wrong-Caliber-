@@ -31,6 +31,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 		{TEXT("A ROOM WITH A VIEW"), TEXT("Bridge tower, survey mast, eight beacons"), TEXT("Twice the road, planned from three floors up. The lookout tells you what is coming."), {{Round::R762, 6000}, {Round::R50, 3000}, {Round::Count, 2, true}}, ECityOrder::Twin},
 		{TEXT("SOME ASSEMBLY REQUIRED"), TEXT("Press hall and assembly shop, for plots"), TEXT("One presses what you lack out of what you have. The other builds guns to taste."), {{Round::R762, 8000}, {Round::R50, 4000}, {Round::Count, 3, true}}, ECityOrder::View},
 		{TEXT("UPSTAIRS"), TEXT("A second row of guns, bucket lifts, and a train"), TEXT("Thirty-two seats above the walk. The train hangs on the stern and fetches scrap by itself."), {{Round::R50, 5000}, {Round::R40mm, 1500}, {Round::Count, 3, true}}, ECityOrder::Works},
+		{TEXT("SOMETHING FROM THE MIDDLE"), TEXT("A core, and a cradle to keep it in"), TEXT("Two plots. No more fuel. The courier wore gloves and would not stop for tea."), {{Round::R50, 6000}, {Round::R40mm, 3000}, {Round::Count, 4, true}}, ECityOrder::Upstairs},
 	};
 	// Local +Y of the dock faces the deck, so the lever is where the hands are.
 	Root = NewObject<USceneComponent>(City); Root->SetMobility(EComponentMobility::Movable); Root->SetupAttachment(City->GetRootComponent()); Root->SetRelativeLocationAndRotation(FVector(DockX, DockY, City->Body().DeckZ), FRotator(0, -90, 0)); Root->RegisterComponent();
@@ -47,7 +48,7 @@ void FCityOrders::Setup(AWCCity* InCity, Round Own)
 	Box = WCA::AddMesh(City, City->GetRootComponent(), TEXT("BW_PartBox"), FTransform(FRotator(0, 90, 0), FVector(Ship::PadX + 40, 0, City->Body().DeckZ + 8))); Box->SetVisibility(false, true);
 	City->Fixed.Add({FVector2D(BoardX, DockY), FVector2D(9, 92), 0, 210}); bDirty = true;
 }
-bool FCityOrders::Open(int32 o) const { return !Done[o] && !(Busy() && Sent == ECityOrder(o)) && (Defs[o].After == ECityOrder::Count || Done[int(Defs[o].After)]) && (o != int32(ECityOrder::ShipA) || (City->bCrossed && Done[int(ECityOrder::FullCircle)] && Done[int(ECityOrder::Business)])); }
+bool FCityOrders::Open(int32 o) const { return !Done[o] && !(Busy() && Sent == ECityOrder(o)) && (Defs[o].After == ECityOrder::Count || Done[int(Defs[o].After)]) && (o != int32(ECityOrder::Middle) || City->Deepest >= 2) && (o != int32(ECityOrder::ShipA) || (City->bCrossed && Done[int(ECityOrder::FullCircle)] && Done[int(ECityOrder::Business)])); }
 void FCityOrders::PlaceBox() { if (Box) Box->SetRelativeLocation(FVector(Ship::PadX + 40, 0, City->Body().DeckZ + 8)); }
 void FCityOrders::Next() { for (int32 k = 1; k <= Defs.Num(); ++k) { const int32 o = (At + k) % Defs.Num(); if (Open(o)) { At = o; break; } } bDirty = bSeen = true; }
 double FCityOrders::Need(Round R) const { if (!Open(At)) return 0; double n = 0; for (int32 k = 0; k < Now().Wants.Num(); ++k) if (!Now().Wants[k].bParts && Now().Wants[k].R == R) n += Now().Wants[k].N - Load[At][k]; return n; }
@@ -82,7 +83,7 @@ FString FCityOrders::Line(int32 k) const
 void FCityOrders::Show()
 {
 	bDirty = false; const bool b = Open(At); auto Set = [&](int32 k, const FString& S) { Text[k]->SetText(FText::FromString(S)); };
-	if (!b) { Set(0, Busy() ? TEXT("IN THE POST") : TEXT("NOTHING ON ORDER")); Set(1, Busy() ? TEXT("The courier has your goods") : AllDone() ? TEXT("You own everything in the catalogue") : City->bCrossed ? TEXT("The big one wants everything else first") : TEXT("Two bearings first. Read the warm rounds.")); for (int32 k = 2; k < 6; ++k) Set(k, FString()); }
+	if (!b) { Set(0, Busy() ? TEXT("IN THE POST") : TEXT("NOTHING ON ORDER")); Set(1, Busy() ? TEXT("The courier has your goods") : AllDone() ? TEXT("You own everything in the catalogue") : Done[int(ECityOrder::Upstairs)] ? TEXT("The rest comes from further in. Four km from the glow") : City->bCrossed ? TEXT("The big one wants everything else first") : TEXT("Two bearings first. Read the warm rounds.")); for (int32 k = 2; k < 6; ++k) Set(k, FString()); }
 	else { Set(0, Now().Name); Set(1, Now().Gets); for (int32 k = 0; k < 3; ++k) Set(2 + k, Line(k)); int32 n = 0; for (int32 o = 0; o < Defs.Num(); ++o) n += Open(o); Set(5, Full() ? FString(TEXT("COMPLETE. PULL THE LEVER.")) : n > 1 ? FString::Printf(TEXT("%d orders open"), n) : FString(TEXT("Goods stay loaded. Take your time."))); }
 	Crates();
 }

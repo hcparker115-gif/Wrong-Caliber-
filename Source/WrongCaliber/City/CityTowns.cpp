@@ -16,6 +16,7 @@ void AWCCityMode::Learned(int32 k)
 	if (P) P->Truck.Learn(k); Announce(FString(FT::Find(k).Name).ToUpper(), TEXT("In the garage. Fit it from the driver's seat  [T]"));
 }
 // Doors the way they were left.
+bool AWCCityMode::Holds(int32 k) const { const auto* P = Player(); return P && (P->Wear.Finds.Contains(k) || P->Truck.Finds.Contains(k) || Stashes.ContainsByPredicate([&](const FCityStash& Q) { return Q.Finds.Contains(k); })); }
 void AWCCityMode::Shelves() { const auto& S = CityPlaces::Stores(); Stores.SetNumZeroed(S.Num()); for (int32 i = 0; i < S.Num(); ++i) { Scene->Show(S[i].Shut, !Stores[i]); Scene->Show(S[i].Open, Stores[i] > 0); Scene->Show(S[i].Crate, Stores[i] < 2); } }
 // The nearest store nobody has emptied, and how many there are in one place (-1: none were ever drawn there).
 bool AWCCityMode::Unopened(const FVector2D& P, int32& Best) const { const auto& S = CityPlaces::Stores(); double D = 1e18; Best = -1; for (int32 i = 0; i < S.Num(); ++i) if (CityPlaces::Plots()[S[i].Plot].bPut && (!Stores.IsValidIndex(i) || Stores[i] < 2)) if (const double d = FVector2D::DistSquared(P, S[i].P); d < D) { D = d; Best = i; } return Best >= 0; }
@@ -47,9 +48,12 @@ bool AWCCityMode::Locked(float Dt, bool bE)
 		else if (Stores[i] && FVector::Dist2D(C, Me) < 175)
 		{
 			bHere = true; const auto& F = FT::Find(128 + S[i].Find); ForceT = bE ? ForceT + Dt : 0; P->Prompt = ForceT > 0 ? FString::Printf(TEXT("Opening it  %d%%"), int32(FMath::Min(1.f, ForceT / 1.4f) * 100)) : FString(TEXT("[Hold E] Open the crate")); P->PromptColor = FLinearColor(.95f, .62f, .3f);
-			if (ForceT > 1.4f) { ForceT = 0; Stores[i] = 2; Shelves(); P->Wear.Finds.Add(128 + S[i].Find); Announce(FString(F.Name).ToUpper(), TEXT("A piece for the ship. There is only one. Get it home")); Fx->PlayUI(TEXT("Unlock_Chime"), .7f); SaveIn = FMath::Min(SaveIn, 3.f); }
+			if (ForceT > 1.4f) { ForceT = 0; Stores[i] = 2; Shelves(); const int32 G = CityPlaces::Second(i); const bool bMain = !City->Rare(S[i].Find) && !Holds(128 + S[i].Find), bGun = G >= 0 && !City->Rare(G) && !Holds(128 + G); if (bMain) P->Wear.Finds.Add(128 + S[i].Find); if (bGun) P->Wear.Finds.Add(128 + G);
+				Announce(bMain && bGun ? FString(F.Name).ToUpper() + TEXT(" AND ") + FString(FT::Find(128 + G).Name).ToUpper() : FString(bGun ? FT::Find(128 + G).Name : F.Name).ToUpper(), bGun ? TEXT("There was something under the straw. There is only one. Get it home") : TEXT("A piece for the ship. There is only one. Get it home")); Fx->PlayUI(TEXT("Unlock_Chime"), .7f); SaveIn = FMath::Min(SaveIn, 3.f); }
 		}
 	}
+	// A crate opened before anybody knew there was a second thing in it.
+	for (int32 i = 0; i < S.Num(); ++i) if (const int32 G = Stores[i] == 2 ? CityPlaces::Second(i) : -1; G >= 0 && !City->Rare(G) && !Holds(128 + G)) { Stores[i] = 1; Shelves(); }
 	if (!bHere) ForceT = 0; return bHere;
 }
 

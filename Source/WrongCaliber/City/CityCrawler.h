@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "City/CityOdd.h"
 #include "City/CityField.h"
 #include "City/CityLine.h"
 #include "City/CityForge.h"
@@ -52,12 +53,15 @@ struct FCityStake { FVector2D P; float Yaw = 0; bool bAuto = false; };       // 
 struct FCityDrive { FCityFrame F; float V = 0; int32 Leg = 0; bool bFacing = false; double Gone = 0; bool Step(const TArray<FCityStake>& Route, float Cap, float Dt); };
 struct FCityPreview { TArray<FCityFrame> Line; int32 Blocked = -1; double Length = 0, Rounds = 0, Heavy = 0; float Deepest = 0; bool bDry = false; int32 DryAt = -1; };
 
-enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Jig, Returns, DropBin, Cradle, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
+enum class ECityThing : uint8 { Gun, Hopper, Panel, Heavy, Depot, House, Bench, Pad, Skip, Dock, Silo, Kiosk, Gunsmith, Signal, Chemist, Welder, Pawn, Wreck, Bus, Quad, Twin, Press, Assembly, Jig, Returns, DropBin, Cradle, Sidestep, Overboard, Bookends, Parallax, Keel, HighWindow, Bookmark, Fling, PlumbLine, SmallChange, BaleOut, Confetti, ChalkLight, SlowLane, RollCall, SecondHand, LowTide, Negative, Core, Belt, Picker, Edge, Count };      // the last three live on the line, not in Things
 enum class ECityTrigger : uint8 { Direct, LineUp, TwoBeat, Count }; enum class ECityOddity : uint8 { None, Arc, Glass, Count };
 // The big guns stand on plots, eat from belts, and only bother with what is far away.
 inline bool CityBig(ECityThing K) { return K == ECityThing::Quad || K == ECityThing::Twin; }
+inline int32 CityOddOf(ECityThing K) { return K >= ECityThing::Sidestep && K <= ECityThing::Negative ? int32(K) - int32(ECityThing::Sidestep) : -1; }
+inline bool CityRim(ECityThing K) { const int32 k = CityOddOf(K); return k >= 0 && !kCityOdds[k].bPlot; }      // stands with its face against the rail
 // These stand on plots too, but only make things.
-inline bool CityPlotted(ECityThing K) { return CityBig(K) || K == ECityThing::Press || K == ECityThing::Assembly; }
+inline bool CityPaired(ECityThing K) { return K == ECityThing::Press || K == ECityThing::Core; }      // lies lengthways across two plots
+inline bool CityPlotted(ECityThing K) { return CityBig(K) || CityPaired(K) || K == ECityThing::Assembly || (CityOddOf(K) >= 0 && !CityRim(K)); }
 struct FCityBarrel { const TCHAR* Name; const TCHAR* Tag; float Range, Damage, Rate; double Cost; }; extern const FCityBarrel kCityBarrels[3];
 struct FCityBuilt { wc::Round R = wc::Round::R556; int32 Barrel = 0; ECityTrigger Trigger = ECityTrigger::Direct; ECityOddity Oddity = ECityOddity::None; FCityMake Make; FString Name() const; };      // a gun put together in the shop
 struct FCityThingDef { const TCHAR* Name; FVector2D Half; float High; };
@@ -77,6 +81,7 @@ struct FCityThing
 	int32 Pref = 0; bool bOnly = false; double Fine = 0, Owed = 0; int32 V = 1, Die = -1; float Cold = 0;
 	// a gun put together part by part, and how it is doing: settling on a new target, how long on the same one, shots left in this string
 	FCityMake Make; FCityWork Sum; float Idle = 9, Settle = 0, HeldT = 0; int32 Left = 0; bool bHush = false;
+	FCityOdd Odd;
 	bool Is(ECityThing K) const { return Kind == K; }
 };
 struct FCityShopItem { TFunction<FString()> Name, Note, Price; TFunction<bool()> Can, Shown; TFunction<void()> Buy; int32 Column = 0; };
@@ -123,7 +128,7 @@ public:
 	FCityLot Tray{InPlace, 0.}, Bins{InPlace, 0.}, Seen{InPlace, 0.}; bool Known[wc::kRounds] = {}; double Sorted = 0, Sold = 0, Overboard = 0; double InTray() const { double n = 0; for (double v : Tray) n += v; return n; }
 	double CrawlT[2] = {}; bool bMouth = false; double TrayMax() const { return bMouth ? 4800 : 3000; } bool Mouthful(double Y, double Slack) const { return FMath::Abs(FMath::Abs(Y) - ShoeY) < ShoeHalf + Slack || (bMouth && FMath::Abs(Y) < ShoeHalf + Slack); } double SortRate() const; bool bShoesUp = false, bHandSort = false; float Intake = 0;
 	double Money = 150, Xp = 0, MoneyFlash = -10, XpFlash = -10; int32 Kills = 0; int32 Reserve = 400; double Keep[wc::kRounds] = {}; double Stocked(wc::Round R) const { double n = Bins[int(R)]; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.R == R) n += T.N; return n; } double Spend(wc::Round R, double N) { double g = FMath::Min(N, Bins[int(R)]); Bins[int(R)] -= g; for (auto& T : Things) if (g < N && T.Is(ECityThing::Silo) && T.R == R) { const double q = FMath::Min(N - g, T.N); T.N -= q; g += q; } return g; }
-	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; uint32 Rares = 0; bool Rare(int32 k) const { return Rares >> k & 1; } void Fit(int32 k) { if (!Rare(k) && k == 3) { FuelMax += 200000; Fuel += 200000; } Rares |= 1u << k; }      // fitted to this ship, out of the towns: gearing, economy, teeth, tank, motor, till
+	double Surplus(double* Worth = nullptr) const; static double Price(wc::Round R); static constexpr double SiloMax = 12000; bool bBulk = false; uint32 Rares = 0; bool Rare(int32 k) const { return Rares >> k & 1; } void Fit(int32 k) { if (!Rare(k) && k == 3) { FuelMax += 200000; Fuel += 200000; } if (!Rare(k) && k >= 12) { ++Spare[int(ECityThing::SecondHand) + k - 12]; ++Version; } Rares |= 1u << k; }      // fitted to this ship, out of the towns: gearing, economy, teeth, tank, motor, till
 	double Pays(wc::Round R) const { return (Rare(5) ? 1.2 : 1) * Price(R) * (bBulk ? 1.15 : 1) * (1 + .1 * Perk(ECityThing::Kiosk)); } void Silos(float Dt); void BigPad(); double ForSale() const { double n = 0; for (auto& T : Things) if (T.Is(ECityThing::Silo) && T.bSell) n += T.N; return n; }
 	bool CallSkiff(); ECitySkiff Skiff = ECitySkiff::Away; float SkiffT = 0; bool bStanding = true; double SkiffPay = 0, SkiffN = 0;
 
@@ -149,6 +154,10 @@ public:
 	FCitySalvage Salv; void Shelve(wc::Round R, double N, int32 V); void PutBack(wc::Round R, double N, int32 V); void Prefer(FCityThing& T, int32 V, bool bOnly); static double FineMax(const FCityThing& T); static constexpr double Port = 114; static FString LoadName(const FCityThing& T); bool OpenCrate(); bool CutPanel(); int32 DieSeats() const; int32 DiesIn() const; float PressTime() const; bool PressLot(FCityThing& T, FString* Why = nullptr); bool FitDie(FCityThing& T, FString* Why = nullptr); void Jigs(float Dt); int32 PortOf(const FCityThing& T) const; static FVector JigHead(float Down); int32 FireFine(const FCityThing& T, int32 V, const FVector& From, const FVector& To, const FVector& Dir, float Dm, float Range, FVector& End); static float FineOnRig(wc::Round R, int32 V);
 	// ---- guns the player builds. CityForge.cpp
 	int32 Frames = 0, Loose[FCityMake::Socks][6] = {}; FCityThing* MadeGun(int32 Id); void IssueFrame(); bool CanMake(int32 Sock, int32 k, FString* Why = nullptr) const; void MakeCost(const FCityMake& Was, const FCityMake& Want, double& S, double& D) const; bool Refit(FCityThing& T, const FCityMake& Want, FString* Why = nullptr); void Rebuild(FCityThing& T, const FCityMake* Show = nullptr); bool MakeReady(FCityThing& T, float Dt); void MakeShot(FCityThing& T, float& Dm, int32& Pierce, float& Noisy); int32 MakePick(const FCityThing& T, const FVector& Eye, float Range, TFunctionRef<bool(const FVector&)> Clear) const;
+	// ---- what came from the middle. CityCore.cpp
+	void PartsOfCore(FCityThing& T, USceneComponent* N, bool bGhost); void Hearts(float Dt); void NextCradle(FCityThing& T); FString CoreSay(const FCityThing& T) const; static const TCHAR* CradleName(int32 v); bool bCore = false; float CoreLoad = 0; int32 Deepest = 0;
+	// ---- eighteen guns with a job each. CityOdd.cpp
+	void PartsOfOdd(FCityThing& T, USceneComponent* N, bool bGhost); void Tend18(FCityThing& T, int32 i, float Dt, float Far); void OddShot(FCityThing& T, const FVector& From, const FVector& To, float Dm, int32 Pierce, float Extra, float Loud, float Wide = 2.4f); void Launch(const FCityThing& T, const FVector& From, const FVector& To, int32 K, float Dm, float R, float Dur, float Arc); void Shells(float Dt); void Rope(FCityThing& T, int32 n, const FVector& A, const FVector& B, float R); void Bend(FCityThing& T, int32 n, const FVector& A, const FVector& A1, const FVector& B1, const FVector& B, float R); TArray<FCityShell> Air; FString OddSay(const FCityThing& T) const; void OddUse(FCityThing& T); static int32 OddCap(const FCityThing& T); void FeedOdd(FCityThing& T, float Dt); bool OddWants(const FCityThing& T, wc::Round R) const { return CityOddOf(T.Kind) >= 0 && OddCap(T) > 0 && T.R == R && T.N < OddCap(T); }
 	// ---- upstairs, and the train on the stern. Guns up there are a list of their own: nothing on deck can bump into them
 	FCityUpstairs Attic; FCityTrain Train; UPROPERTY() TArray<FCityThing> Upper; void HangGallery(int32 k); int32 PutUp(wc::Round R, int32 Seat); void PackUp(int32 i); void Stow(FCityThing& T); void Fit(FCityThing& T, bool bOddity); void Dress(FCityThing& T, const FCityBuilt& B); void Tend(FCityThing& T, int32 i, float Dt, float Far, const TArray<FVector2D>& Smith);
 	int32 Version = 0; float Lock = 0; float Heat = 0; void Noise(float N) { Heat = FMath::Min(100.f, Heat + N * (Rare(11) ? .67f : 1.f) * (1 - Heat / 130)); }

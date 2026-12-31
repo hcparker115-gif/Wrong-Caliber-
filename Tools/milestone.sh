@@ -57,5 +57,7 @@ chk ld 130 -wccal=1 -wcland
 chk ct 330 -wccal=1 -wccities
 chk po 130 -wccal=1 -wcposts
 chk ev 420 -wccal=1 -wcevents
+chk od 620 -wccal=1 -wcfrom=16 -wcodds
+chk co 300 -wccal=1 -wcfrom=16 -wccore
 chk t 385 -wctour=1
-for k in ${ONLY:-${FIRST:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 4 5 6 7 8 9 0 pt tk dr mp ld lo ct po ev t}}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|PRESS|BUCKET|SAVE|FORGE|PAINT|OLD|TOUR|TRUCK|DRONE|MAP|LAND|LOOT|STREET|WALKERS|POSTS|WEATHER).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done
+for k in ${ONLY:-${FIRST:-s w c b o k p j q r n y x v u l f z g d e a i h m 2 3 4 5 6 7 8 9 0 pt tk dr mp ld lo ct po ev od co t}}; do f="$D/$tag$k.txt"; echo "$tag$k: ok $(grep -cE '(SHIP|WHEEL|INPUT|BELT|ORDER|CORNER|SPLICE|LANE|FENCE|TWIN|SILO|CRANE|WIDE|TOWN|STATION|RIG|TOWER|WORKS|ATTIC|PRESS|BUCKET|SAVE|FORGE|PAINT|OLD|TOUR|TRUCK|DRONE|MAP|LAND|LOOT|STREET|WALKERS|POSTS|WEATHER|ODDS|CORE).* ok' "$f") fail $(grep -c FAIL "$f") $(grep -oE 'worst [0-9.]+' "$f" | sort -k2 -n | tail -1) ms, lowest $(grep -oE '[0-9.]+ fps' "$f" | sort -n | head -1)"; grep FAIL "$f" | cut -c1-200; done

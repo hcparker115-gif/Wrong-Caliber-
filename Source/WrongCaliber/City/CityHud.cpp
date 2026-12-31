@@ -260,7 +260,7 @@ struct FDials
 		Box(X+12,Y+60,250,1.5f,Rule);
 
 		const Dye Fuel = City.Fuel < 3500 ? Red : Amber;
-		Print(FString::Printf(TEXT("Fuel  %.0f m"),City.Fuel/100),X+12,Y+74,12,City.Fuel < 3500 ? Red : Cream,107);
+		Print(City.bCore ? FString::Printf(TEXT("Core  %.0f%%"),City.CoreLoad*100) : FString::Printf(TEXT("Fuel  %.0f m"),City.Fuel/100),X+12,Y+74,12,City.Fuel < 3500 && !City.bCore ? Red : Cream,107);
 		static const TCHAR* const States[] = { TEXT("Rolling"), TEXT("No route"), TEXT("Holding"), TEXT("Waiting for you"),
 			TEXT("Blocked"), TEXT("Out of fuel"), TEXT("Locked down"), TEXT("Reversing"), TEXT("Crane is out") };
 		static_assert(UE_ARRAY_COUNT(States) == int32(ECityHold::Crane)+1);
@@ -270,7 +270,7 @@ struct FDials
 		const int32 Legs = FMath::Max(1,FMath::RoundToInt32(City.FuelMax/AWCCity::FuelLeg));
 		const float Pitch = 114.f/Legs;
 		for (int32 I=0; I<Legs; ++I)
-			Gauge(X+12+I*Pitch,Y+90,Pitch-3,6,City.Fuel/AWCCity::FuelLeg-I,Fuel);
+			Gauge(X+12+I*Pitch,Y+90,Pitch-3,6,City.bCore ? City.CoreLoad*Legs-I : City.Fuel/AWCCity::FuelLeg-I,City.bCore ? Mint : Fuel);
 		Print(TEXT("Tray"),X+135,Y+93,12,Soft,38);
 		const float T = Cache.Needle, Start = X+178;
 		Gauge(Start,Y+92,83,3,T,City.bShoesUp ? Red : T>.6f ? Amber : Mint);
@@ -358,7 +358,7 @@ struct FDials
 		Print(Roadway.Heavy > 50 ? FString::Printf(TEXT("%s of them heavy"),*N(Roadway.Heavy)) :
 			FString(TEXT("Nothing heavy. Look for deeper ground.")),X+466,Y+46,12,
 			Roadway.Heavy > 50 ? WCA::RoundColor(Round::R762).ToFColorSRGB() : Soft,262,1,false);
-		Print(FString::Printf(TEXT("Fuel left after: %.0f m"),FMath::Max(0.,City.Fuel-Roadway.Length)/100),
+		Print(City.bCore ? FString(TEXT("No fuel needed")) : FString::Printf(TEXT("Fuel left after: %.0f m"),FMath::Max(0.,City.Fuel-Roadway.Length)/100),
 			X+15,Y+68,12,Roadway.bDry ? Red : Soft,218);
 		Print(FString::Printf(TEXT("%d of %d beacons set"),FMath::Max(0,City.Beacons()),City.BeaconMax()),X+466,Y+68,12,Soft,218,1);
 		Strip(TEXT("[Mouse] Move     [Wheel] Turn     [Shift + Wheel] Height     [Left mouse] Set beacon     [X] Remove last     [F] Roll out     [Right mouse] Done"),
@@ -508,7 +508,7 @@ struct FDials
 		// Bearings, for whoever has read the warm rounds.
 		for (const auto& Q : City.Bearings) { const FVector2D D = CityTurn(FVector2D(1,0),Q.Yaw); for (double s = 0; s < 1500000; s += Z*17) Line(To(Q.From+D*s),To(Q.From+D*(s+Z*10)),2,Dye(20,110,92)); }
 		// The ship, how far it gets on what is in the tank, and the beacons in front of it.
-		const auto& F = City.Frame(); const V Sh = To(F.P); if (City.Fuel > 2000) Dashes(F.P,City.Fuel,2,Dye(20,62,66,190),7,6); { V Was = Sh; for (int32 i = City.Drive.Leg; i < City.Route.Num(); ++i) { const V q = To(City.Route[i].P); Line(Was,q,2.4f,Rust); Was = q; if (Inside(q,4)) Box(q.X-3,q.Y-3,6,6,Rust); } }
+		const auto& F = City.Frame(); const V Sh = To(F.P); if (City.Fuel > 2000 && !City.bCore) Dashes(F.P,City.Fuel,2,Dye(20,62,66,190),7,6); { V Was = Sh; for (int32 i = City.Drive.Leg; i < City.Route.Num(); ++i) { const V q = To(City.Route[i].P); Line(Was,q,2.4f,Rust); Was = q; if (Inside(q,4)) Box(q.X-3,q.Y-3,6,6,Rust); } }
 		auto Arrow = [&](V p, float Yaw, float S, Dye C) { if (!Inside(p,S)) return; const FVector2D f = CityTurn(FVector2D(S,0),Yaw), s = CityTurn(FVector2D(0,S*.7),Yaw); const V a(f), b(s); Quad(p+a,p-a*.8f+b,p-a*.45f,p-a*.8f-b,C); };
 		for (int32 k = 0; k < 2; ++k) if (const auto& R = Mode.Rigs->R[k]; R.Lives() && FVector2D::Distance(R.P,F.P) < 60000) { const V p = To(R.P); Arrow(p,R.Yaw,9,k ? Rust : Dye(30,96,58)); if (Inside(p,30)) Name(k ? TEXT("Free Delivery") : TEXT("Honest Weight"),p,11,k ? Rust : Dye(30,96,58),false); }
 		Arrow(Sh,F.Yaw,15,Dye(246,236,208)); Arrow(Sh,F.Yaw,12,Sea); const FVector2D Me(Pawn.Feet()); if (!Pawn.Rides()) { const V p = To(Me); if (Inside(p,6)) { Dashes(Me,8*Z,2,Rust,60,1); Name(Pawn.Where == ECityWhere::Cart ? TEXT("you, in the truck") : TEXT("you"),p,12,Rust,true); } }
@@ -517,7 +517,7 @@ struct FDials
 		const int32 U = M.Under(M.Zoom*14); const int32 R = CityLand::Ring(M.At); const float Deep = CityLand::Height(M.At.X,M.At.Y); const double Away = FVector2D::Distance(M.At,F.P)/100; const float Bx = X0+14, By = Y1-112; Sheet(Bx,By,430,98,Dye(16,30,33,244));
 		Print(U >= 0 ? (M.Knows(U) ? L[U].Name : FString(TEXT("Something is there"))) : FString(TEXT("Open country")),Bx+16,By+20,17,Cream,286); Print(U >= 0 && M.Knows(U) ? FCityMap::Kind(L[U].Kind) : TEXT(""),Bx+414,By+20,12,Amber,120,1); Box(Bx+16,By+36,398,1.5f,Rule);
 		Print(FString::Printf(TEXT("%s from the ship, %s at a steady roll"),*(Away < 1000 ? FString::Printf(TEXT("%.0f m"),Away) : FString::Printf(TEXT("%.1f km"),Away/1000)),*(Away/1.5 < 3600 ? FString::Printf(TEXT("%.0f min"),Away/90) : FString::Printf(TEXT("%.1f hours"),Away/5400))),Bx+16,By+52,12,Away*100 > City.Fuel ? Amber : Cream,398);
-		Print(Deep > 90 ? FString::Printf(TEXT("%.1f m of ammunition"),Deep/100) : FString::Printf(TEXT("%.0f cm of ammunition"),Deep),Bx+16,By+70,12,Soft,200); Print(Away*100 > City.Fuel ? TEXT("further than this tank") : TEXT("in reach of this tank"),Bx+414,By+70,12,Away*100 > City.Fuel ? Red : Mint,200,1); FString Note = FCityMap::RingNote(R); if (U >= 0 && M.Knows(U)) { static int32 Was = -1, Of = 0, Done = 0; static double At = 0; if (const double T = Mode.GetWorld()->GetTimeSeconds(); Was != U || T-At > 1 || T < At) { Was = U; At = T; TArray<int32> Rm; Mode.RoomsNear(L[U].P,L[U].R+3000,Rm); Of = Rm.Num(); Done = 0; for (int32 r : Rm) Done += Mode.Searched.Contains(r); } if (Of) Note = Done >= Of ? FString(TEXT("Searched, all of it")) : FString::Printf(TEXT("%d of %d places searched"),Done,Of); } Print(Note,Bx+16,By+87,11,Soft,398,0,false);
+		Print(Deep > 90 ? FString::Printf(TEXT("%.1f m of ammunition"),Deep/100) : FString::Printf(TEXT("%.0f cm of ammunition"),Deep),Bx+16,By+70,12,Soft,200); Print(Away*100 > City.Fuel && !City.bCore ? TEXT("further than this tank") : TEXT("in reach of this tank"),Bx+414,By+70,12,Away*100 > City.Fuel ? Red : Mint,200,1); FString Note = FCityMap::RingNote(R); if (U >= 0 && M.Knows(U)) { static int32 Was = -1, Of = 0, Done = 0; static double At = 0; if (const double T = Mode.GetWorld()->GetTimeSeconds(); Was != U || T-At > 1 || T < At) { Was = U; At = T; TArray<int32> Rm; Mode.RoomsNear(L[U].P,L[U].R+3000,Rm); Of = Rm.Num(); Done = 0; for (int32 r : Rm) Done += Mode.Searched.Contains(r); } if (Of) Note = Done >= Of ? FString(TEXT("Searched, all of it")) : FString::Printf(TEXT("%d of %d places searched"),Done,Of); } Print(Note,Bx+16,By+87,11,Soft,398,0,false);
 		// Title block and scale.
 		const float Tx = X1-342, Ty = Y0+14; Sheet(Tx,Ty,328,58,Dye(16,30,33,244)); Print(TEXT("SURVEY SHEET 9"),Tx+16,Ty+19,16,Cream,220); Print(TEXT("Revised once. Everything since is your problem."),Tx+16,Ty+41,11,Soft,300,0,false);
 		const double Bar = Z > 1300 ? 200000 : Z > 500 ? 100000 : Z > 220 ? 50000 : 20000; const float Bl = float(Bar/Z), Sx = X1-24-Bl, Sy = Y1-22; Box(Sx-10,Sy-20,Bl+20,32,Dye(226,212,176,215)); Box(Sx,Sy,Bl*.5f,5,Pen); Box(Sx+Bl*.5f,Sy,Bl*.5f,5,Rust); Print(FString::Printf(TEXT("%g km"),Bar/100000),Sx+Bl*.5f,Sy-9,12,Pen,90,.5f);

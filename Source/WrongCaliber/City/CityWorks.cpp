@@ -16,12 +16,12 @@ static constexpr double Bite = 2.6, Kept = .75, OreMax = 120;      // dollars of
 bool AWCCity::Paired(const FVector2D& P) const { return Bolted(P - FVector2D(250, 0)) && Bolted(P + FVector2D(250, 0)); }
 bool AWCCity::StandsOn(const FCityThing& T, const FVector2D& Plot) const
 {
-	if (T.Is(ECityThing::Press)) return FMath::Abs(FMath::Abs(T.P.X - Plot.X) - 250) < 1 && FMath::Abs(T.P.Y - Plot.Y) < 1;
+	if (CityPaired(T.Kind)) return FMath::Abs(FMath::Abs(T.P.X - Plot.X) - 250) < 1 && FMath::Abs(T.P.Y - Plot.Y) < 1;
 	return (FCityCrane::Liftable(T.Kind) || CityPlotted(T.Kind)) && FVector2D::Distance(T.P, Plot) < 1;
 }
 FVector2D AWCCity::SnapPlot(ECityThing K, const FVector2D& P) const
 {
-	FVector2D Best = P; double Bd = 260; for (auto& Q : Plots) { const FVector2D C = Q.P + FVector2D(K == ECityThing::Press ? 250 : 0, 0); if (K == ECityThing::Press && !Paired(C)) continue; if (const double d = FVector2D::Distance(C, P); d < Bd) { Bd = d; Best = C; } } return Best;
+	FVector2D Best = P; double Bd = 260; for (auto& Q : Plots) { const FVector2D C = Q.P + FVector2D(CityPaired(K) ? 250 : 0, 0); if (CityPaired(K) && !Paired(C)) continue; if (const double d = FVector2D::Distance(C, P); d < Bd) { Bd = d; Best = C; } } return Best;
 }
 
 // ---------------------------------------------------------------- the press hall

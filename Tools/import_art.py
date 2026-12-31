@@ -9,7 +9,9 @@ EXP = ROOT + 'Art/Export/'
 PACK = ROOT + 'Intermediate/Packed/'
 # Names listed in Art/match.txt come from the set that was redone to match the guns. The first versions stay where they are.
 MATCH = set(open(ROOT + 'Art/match.txt').read().split()) if os.path.exists(ROOT + 'Art/match.txt') else set()
-def src_of(d): return (ROOT + 'Art/ExportMatch/' if d in MATCH else EXP) + d
+# The eighteen guns and the finale have folders of their own.
+KITS = {'GN_': ROOT + 'Art/ExportGuns18/', **{k: ROOT + 'Art/ExportFinale/' for k in ('FN_', 'FS_', 'FL_', 'FP_', 'FG_', 'FW_')}}
+def src_of(d): return (KITS[d[:3]] if d[:3] in KITS else ROOT + 'Art/ExportMatch/' if d in MATCH else EXP) + d
 args = os.environ.get('WC_IMPORT', '').split()
 FORCE = 'force' in args
 WANT = [a for a in args if a != 'force']
@@ -348,6 +350,9 @@ float3 tex = lerp(C, C2, .4); float l = dot(tex, float3(.3, .5, .2)); tex = lerp
 
 
 GLOW = {'Beacon_Lens': ((1, .35, .08), 14), 'Courier_Skiff_Lens': ((1, .8, .5), 9), 'Fuel_Pump_Lens': ((1, .5, .15), 10), 'Parts_Crate_Lens': ((.35, .8, 1), 12), 'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7), 'TK_LampBar_Lens': ((1, .8, .5), 14)}
+for K in set(KITS.values()):
+    for d in os.listdir(K) if os.path.isdir(K) else []:
+        if d.endswith('_Lens') and d not in GLOW: GLOW[d] = ((.45, 1, .85), 10) if d[:3] in ('FN_', 'FL_', 'FP_', 'FG_', 'FW_') or 'Ring_Lens' in d else ((.6, .75, 1), 9) if 'Camera_Lens' in d else ((1, .5, .15), 9)
 
 
 def parent_of(base): return 'M_Glow' if base in GLOW else 'M_Grass' if base.startswith('Grass_') else 'M_BeltTop' if base.endswith('_Surface') else 'M_WC'
@@ -404,7 +409,7 @@ WALKED_AROUND = r'^(Bay|AmmoHopper|ScrapBin|Belt|BeltCorner|BeltIncline|Hopper|S
 
 
 def meshes():
-    names = sorted({d for d in os.listdir(EXP) if os.path.exists(f'{EXP}{d}/SM_{d}.fbx')} | {d for d in MATCH if os.path.exists(f'{src_of(d)}/SM_{d}.fbx')})
+    names = sorted({d for d in os.listdir(EXP) if os.path.exists(f'{EXP}{d}/SM_{d}.fbx')} | {d for d in MATCH if os.path.exists(f'{src_of(d)}/SM_{d}.fbx')} | {d for K in set(KITS.values()) if os.path.isdir(K) for d in os.listdir(K) if d[:3] in KITS and os.path.exists(f'{K}{d}/SM_{d}.fbx')})
     o = static_options()
     for d in names:
         p = '/Game/WC/Meshes/SM_' + d

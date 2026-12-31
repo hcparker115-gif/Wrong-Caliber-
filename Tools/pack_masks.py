@@ -20,4 +20,5 @@ def one(r):
 m = os.path.join(root, 'Art', 'match.txt'); match = set(open(m).read().split()) if os.path.exists(m) else set()
 files = [f for f in glob.glob(os.path.join(root, 'Art', 'Export', '**', 'T_*_Roughness.png'), recursive=True) if os.path.basename(os.path.dirname(f)) not in match]
 files += [os.path.join(root, 'Art', 'ExportMatch', n, f'T_{n}_Roughness.png') for n in sorted(match)]
+files += [f for k in ('ExportGuns18', 'ExportFinale') for f in glob.glob(os.path.join(root, 'Art', k, '*', 'T_*_Roughness.png'))]
 with ThreadPoolExecutor(6) as ex: print('packed', sum(ex.map(one, files)), 'of', len(files))

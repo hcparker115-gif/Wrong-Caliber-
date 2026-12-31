@@ -151,7 +151,8 @@ void AWCMobs::Shove(int32 i, const FVector2D& Way, float Far_)
 {
 	if (!Live(i)) return; FMob& m = M[i]; if (m.S == Climb) { LetGo(i); return; } if (m.S != Walk) { Slow(i, 1, .2f); return; } const FVector2D Q = FVector2D(m.P) + Way.GetSafeNormal() * Far_; if (const int32 c = CellAt(Q); c >= 0 && !Shut[c]) m.P = FVector(Q, Field->DriveAt(Q.X, Q.Y)); m.Since = FMath::Max(m.Since, float(Now) + .5f);
 }
-void AWCMobs::Lure(const FVector& P, float Sec) { LureAt = P; TArray<int32> No; for (int32 n = 0; n < 40 && No.Num() < 40; ++n) { const int32 i = Nearest(P, 900, No); if (i < 0) break; No.Add(i); } int32 k = 0; for (auto& m : M) m.LureT = 0; for (int32 i : No) if (M[i].S == Walk && k < 8) { ++k; M[i].LureT = float(Now) + Sec; } }
+void AWCMobs::PutBack(int32 i, const FVector2D& P) { if (!OnFoot(i)) return; const int32 c = CellAt(P); if (c < 0 || Shut[c]) return; M[i].P = FVector(P, Field->DriveAt(P.X, P.Y)); M[i].Go = FVector::ZeroVector; M[i].Since = float(Now) + .8f; }
+void AWCMobs::Lure(const FVector& P, float Sec, int32 Most) { LureAt = P; TArray<int32> No; for (int32 n = 0; n < 40 && No.Num() < 40; ++n) { const int32 i = Nearest(P, 900, No); if (i < 0) break; No.Add(i); } int32 k = 0; for (auto& m : M) m.LureT = 0; for (int32 i : No) if (M[i].S == Walk && k < Most) { ++k; M[i].LureT = float(Now) + Sec; } }
 void AWCMobs::Evict(float R)
 {
 	const FCityFrame& F = City->Frame(); for (int32 i = 0; i < Max; ++i)

@@ -1,5 +1,6 @@
 #include "City/CityPlaces.h"
 #include "City/CityField.h"
+#include "City/CityLand.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -28,6 +29,12 @@ namespace
 FVector2D FPlot::In(const FVector2D& W) const { return CityTurn(W - P, -Yaw); } FVector2D FPlot::Out(const FVector2D& L) const { return P + CityTurn(L, Yaw); }
 FVector FStore::Door(double Off) const { return FVector(P + CityTurn(FVector2D(Off, 0), Yaw), 0); } FVector FStore::Inside() const { return FVector(P + CityTurn(FVector2D(-88, 0), Yaw), 0); }
 const TArray<FPlot>& CityPlaces::Plots() { return GPlots; } TArray<FPiece>& CityPlaces::Pieces() { return GPieces; } const TArray<FStore>& CityPlaces::Stores() { return GStores; }
+int32 CityPlaces::Second(int32 Store)
+{
+	// The further in, the stranger. Counted from the outside: the fifth, the eighth and the eleventh.
+	static TArray<int32> L; if (L.Num() != GStores.Num()) { L.Reset(); for (int32 i = 0; i < GStores.Num(); ++i) L.Add(i); auto D = [](int32 i) { return -FVector2D::Distance(GStores[i].P, CityLand::Source()); }; L.StableSort([&](int32 a, int32 b) { return D(a) < D(b); }); }
+	const int32 n = L.Num(), k = L.IndexOfByKey(Store); return k < 0 ? -1 : k == n * 5 / 12 ? 12 : k == n * 8 / 12 ? 13 : k == n - 1 ? 14 : -1;
+}
 const FPlot* CityPlaces::At(const FVector2D& P, double Grow) { for (auto& T : GPlots) if (T.bPut && FVector2D::DistSquared(P, T.P) < FMath::Square(T.H.Size() + Grow * 1.5)) { const FVector2D L = T.In(P); if (FMath::Abs(L.X) < T.H.X + Grow && FMath::Abs(L.Y) < T.H.Y + Grow) return &T; } return nullptr; }
 bool CityPlaces::Taken(const FVector2D& P, double Grow) { if (At(P, Grow)) return true; for (auto& T : GPlots) if (T.bPut && FVector2D::DistSquared(P, T.P) < 4e8) { const FVector2D L = T.In(P); if (FMath::Abs(L.X - T.Gate) < 600 + Grow && L.Y < 0 && L.Y > -T.H.Y - T.Road - 600) return true; } return false; }
 

@@ -218,6 +218,7 @@ void AWCCityPlayer::Use(float Dt)
 	if (BoxV && (T.Is(ECityThing::Gun) || CityBig(T.Kind))) { const bool bFit = T.R == Box; Say(bFit ? FString::Printf(TEXT("[E] Load %d %s"), BoxN, FCitySalvage::Of(Box, BoxV).Name) : FString::Printf(TEXT("This one fires %s"), *Rn(T.R)), !bFit); if (bE && bFit) { if (T.Pref != BoxV) C->Prefer(T, BoxV, false); const int32 n = FMath::Min(BoxN, int32(AWCCity::FineMax(T) - T.Fine)); if (n > 0) { T.Fine += n; BoxN -= n; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } else Snd(false); } return; }
 	// What a gun would like to be fed. Three things the press can do, or nothing at all.
 	if ((T.Is(ECityThing::Gun) || CityBig(T.Kind)) && BoxN == 0) { if (Pressed(EKeys::One)) { C->Prefer(T, (T.Pref + 1) % 4, false); Snd(true); } if (Pressed(EKeys::Two) && T.Pref) { C->Prefer(T, T.Pref, !T.bOnly); Snd(true); } }
+	if (CityOddOf(T.Kind) >= 0) { Say(C->OddSay(T), T.bDry); if (bE) { C->OddUse(T); Snd(true); } return; }
 	switch (T.Kind)
 	{
 	case ECityThing::Jig:
@@ -258,6 +259,7 @@ void AWCCityPlayer::Use(float Dt)
 		int32 Tn = 0, On = 0; for (int32 k = 1; k < int32(ECityTrigger::Count); ++k) Tn += C->Triggers[k]; for (int32 k = 1; k < int32(ECityOddity::Count); ++k) On += C->Oddities[k]; if (T.Make.On()) Tn = On = 0;
 		FString S = FString::Printf(TEXT("%s turret  %d kills     %s"), *AWCCity::Built(T).Name(), T.Kills, h >= 0 ? *(FString(C->TriggerName(T.Trigger)) + TEXT(", ") + FString(C->OddityName(T.Oddity)).ToLower()) : C->FeedCell(T) >= 0 ? *FString::Printf(TEXT("On the edge lane, %d waiting"), int32(T.N)) : TEXT("Nothing feeds this one. Edge lane, hopper or bucket")); if (Tn || int(T.Trigger)) S += TEXT("     [T] Trigger"); if (On || int(T.Oddity)) S += TEXT("     [G] Muzzle"); S += TEXT("     [1] ") + AWCCity::LoadName(T); if (T.Pref) S += T.bOnly ? TEXT("     [2] Plain is fine too") : TEXT("     [2] Nothing else"); if (T.Make.On()) { S += TEXT("     [E] Open it up"); if (bE && BoxN == 0) { SetOpen(T.Make.Id); return; } } Say(S, T.Fine < 1 && (T.bOnly || (h < 0 && T.Mag < 1 && T.N < 1))); if (Pressed(EKeys::T)) C->Fit(LookAt, false); if (Pressed(EKeys::G)) C->Fit(LookAt, true); break;
 	}
+	case ECityThing::Core: Say(C->CoreSay(T)); if (bE) { C->NextCradle(T); Snd(true); } break;
 	case ECityThing::Press:
 	{
 		const Round To = C->Pressing(T); if (BoxN > 0) { const bool bFit = Box != To; Say(bFit ? FString::Printf(TEXT("[E] Tip %d %s into the hopper"), BoxN, *Rn(Box)) : FString(TEXT("That is what it is making. Try another bucket")), !bFit); if (bE && bFit && C->Press(T, Box, BoxN)) { BoxN = 0; GM->Fx->Play(TEXT("Rounds_Pour"), 4, Feet(), .6f, .2f, 1500); } break; }
@@ -494,7 +496,12 @@ void AWCCityPlayer::Build(float Dt)
 	const FVector E = F.In(Camera->GetComponentLocation()), D = F.DirIn(Camera->GetForwardVector()); const float DZ = C->Body().DeckZ; FVector G = D.Z < -.02 ? E + D * FMath::Min((DZ - E.Z) / D.Z, 900.) : E + D * 900; PutAt = FVector2D(G); if (!Down(EKeys::LeftShift)) { PutAt.X = FMath::RoundToDouble(PutAt.X / 25) * 25; PutAt.Y = FMath::RoundToDouble(PutAt.Y / 25) * 25; }
 	SetGhost(); if (!bNone && Held < 0 && (Kit[Slot].Kind == ECityThing::Belt || Kit[Slot].Kind == ECityThing::Edge || Kit[Slot].Kind == ECityThing::Picker)) { BuildLine(Dt, FVector2D(G)); return; }
 	if (!bNone) { const ECityThing K = Held >= 0 ? C->Things[Held].Kind : Kit[Slot].Kind; if (K == ECityThing::Silo || K == ECityThing::Jig || K == ECityThing::Returns) { Turn = FMath::RoundToFloat(Turn / 90) * 90; const FVector2D Lip = CityTurn(FVector2D(K == ECityThing::Jig ? AWCCity::Port : K == ECityThing::Returns ? 109 : 0, 0), Turn); PutAt += Lip; PutAt = FVector2D(FMath::RoundToDouble((PutAt.X + 50) / 100) * 100 - 50, FMath::RoundToDouble(PutAt.Y / 100) * 100) - Lip; }      // so the chute lands on a belt square
-		if (CityPlotted(K)) { PutAt = C->SnapPlot(K, PutAt); const float Step = K == ECityThing::Press ? 180 : 90; Turn = Norm(FMath::RoundToFloat(Turn / Step) * Step); }
+		if (CityPlotted(K)) { PutAt = C->SnapPlot(K, PutAt); const float Step = CityPaired(K) ? 180 : 90; Turn = Norm(FMath::RoundToFloat(Turn / Step) * Step + (CityOddOf(K) >= 0 ? PutAt.Y > 0 ? 90 : -90 : 0)); }
+		if (CityRim(K))
+		{
+			// The ones that reach over the side stand with their face against the rail, whichever rail is nearest.
+			const float ex = C->Body().HalfL - FMath::Abs(float(PutAt.X)), ey = C->Body().HalfW - FMath::Abs(float(PutAt.Y)), In = float(kCityThings[int(K)].Half.X) + 8; if (ex < ey) { PutAt.X = FMath::Sign(PutAt.X) * (C->Body().HalfL - In); Turn = PutAt.X > 0 ? 0 : 180; } else { PutAt.Y = FMath::Sign(PutAt.Y) * (C->Body().HalfW - In); Turn = PutAt.Y > 0 ? 90 : -90; }
+		}
 		// Guns step up to the rail and face the street by themselves.
 		bool bTop = false; if (FVector2D Cn; K == ECityThing::Gun && C->bCorner)
 		{
