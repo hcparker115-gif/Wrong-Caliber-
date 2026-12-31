@@ -3,6 +3,9 @@
 #include "City/CityMobs.h"
 #include "Game/WCAssets.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
 
 AWCScene::AWCScene() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
@@ -77,6 +80,13 @@ void AWCScene::Advance(const TArray<FVector2D>& Eyes, AWCCity* City, AWCMobs* Mo
 }
 void AWCScene::Squash(FSolid& S) { S.bFlat = true; FTransform T = Xf[S.Set][S.At]; T.SetScale3D(FVector(1.06f, 1.12f, .14f) * S.Size); Xf[S.Set][S.At] = T; Sets[S.Set]->UpdateInstanceTransform(S.At, T, true, true, true); }
 bool AWCScene::Crushed(int32 Wall) { for (auto It = Up.CreateIterator(); It; ++It) if (FSolid& S = Solid[*It]; S.Wall == Wall) { Squash(S); Spare.Add(Wall); S.Wall = -1; It.RemoveCurrent(); return true; } return false; }
+void AWCScene::Glow(const FVector& Eye)
+{
+	const FVector At(CityLand::Source(), 1500); if (!Light) { auto* M = WCA::Mat(TEXT("M_SourceGlow")); if (!M) return; Light = NewObject<UStaticMeshComponent>(this); Light->SetMobility(EComponentMobility::Movable); Light->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Light->SetupAttachment(RootComponent); Light->RegisterComponent(); Light->SetCollisionEnabled(ECollisionEnabled::NoCollision); Light->SetCastShadow(false); LightMat = UMaterialInstanceDynamic::Create(M, this); Light->SetMaterial(0, LightMat); }
+	// It breathes, slowly, and now and then it stops for a moment, as if it had heard something.
+	const double T = GetWorld()->GetTimeSeconds(), D = FVector::Dist2D(Eye, At); const float Skip = float(FMath::SmoothStep(.965, .985, FMath::Sin(T * .11) * .5 + .5 + .02 * FMath::Sin(T * 7))); const float Pow = (.82f + .18f * float(FMath::Sin(T * .55))) * (1 - .85f * Skip) * float(FMath::GetMappedRangeValueClamped(FVector2d(120000, 900000), FVector2d(.5, 1.), D)); LightMat->SetScalarParameterValue(TEXT("Power"), Pow);
+	const FVector To = (Eye - At).GetSafeNormal2D(); Light->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(To, FVector::CrossProduct(FVector::UpVector, To)).ToQuat(), At, FVector(2600, 2600, 1)));
+}
 void AWCScene::Keep(FArchive& A)
 {
 	int32 Of = CityLand::Seed(); TArray<int32> F; if (!A.IsLoading()) for (int32 i = 0; i < Solid.Num(); ++i) if (Solid[i].bFlat) F.Add(i); A << Of; A << F; if (A.IsLoading() && Of == CityLand::Seed()) for (int32 i : F) if (Solid.IsValidIndex(i) && !Solid[i].bFlat && Solid[i].B.High < 400) Squash(Solid[i]);

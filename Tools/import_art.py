@@ -272,6 +272,13 @@ def masters():
         k = ex(m, mel.MaterialExpressionMultiply, -350, 0, const_b=.9); L.connect_material_expressions(cl, 'RGB', k, 'A'); o = ex(m, mel.MaterialExpressionMultiply, -350, 200); L.connect_material_expressions(cl, 'A', o, 'A'); L.connect_material_expressions(fr, '', o, 'B')
         o2 = ex(m, mel.MaterialExpressionMultiply, -200, 200, const_b=1.8); L.connect_material_expressions(o, '', o2, 'A'); L.connect_material_property(k, '', MP.MP_EMISSIVE_COLOR); L.connect_material_property(o2, '', MP.MP_OPACITY); done(m, 'M_Ghost')
 
+    if FORCE and wanted('M_SourceGlow') or not have('/Game/WC/Materials/M_SourceGlow'):
+        m = base('M_SourceGlow', nanite=False); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE); m.set_editor_property('two_sided', True)
+        try: m.set_editor_property('use_translucency_vertex_fog', False)
+        except Exception as e: problems.append(f'glow fog: {e}')
+        uv = ex(m, mel.MaterialExpressionTextureCoordinate, -900, 0); s = ex(m, mel.MaterialExpressionScalarParameter, -900, 200, parameter_name='Power', default_value=1.0)
+        c = custom(m, -500, 0, 'float2 p = (UV - .5) * 2; float edge = saturate(1 - dot(p, p)); float halo = exp(-dot(p * float2(2.4, 2.9), p * float2(2.4, 2.9))); float core = exp(-abs(p.x) * 70) * exp(-abs(p.y) * 2.1); return (float3(.36, .80, .74) * halo * .55 + float3(.85, 1, .92) * core) * edge * edge * S;', [('UV', uv, ''), ('S', s, '')], F3); L.connect_material_property(c, '', MP.MP_EMISSIVE_COLOR); done(m, 'M_SourceGlow')
+
     if FORCE and wanted('M_RotorBlur') or not have('/Game/WC/Materials/M_RotorBlur'):
         m = base('M_RotorBlur', nanite=False); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True)
         c = ex(m, mel.MaterialExpressionConstant3Vector, -400, 0, constant=unreal.LinearColor(.045, .046, .042, 0)); o = ex(m, mel.MaterialExpressionScalarParameter, -400, 200, parameter_name='Fade', default_value=0.0); L.connect_material_property(c, '', MP.MP_EMISSIVE_COLOR); L.connect_material_property(o, '', MP.MP_OPACITY); done(m, 'M_RotorBlur')

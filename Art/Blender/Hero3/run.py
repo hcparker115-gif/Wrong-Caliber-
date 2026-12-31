@@ -4,7 +4,7 @@ h=Path(__file__).resolve().parent
 os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='2',MKL_NUM_THREADS='1',PYTHONDONTWRITEBYTECODE='1')
 exe=Path(os.environ['ProgramFiles'])/'Blender Foundation/Blender 5.3/blender.exe'
 for job in sys.argv[1:]:
- if job.startswith(('maps','count','diagnose','clearance','presswork','surface','trimtest')):
+ if job.startswith(('maps','count','diagnose','clearance','presswork','surface')):
   cmd=[sys.executable,'-B',str(h/(job.split('_')[0]+'.py')),job]
  else:
   while b'blender.exe' in sp.check_output(['tasklist','/FI','IMAGENAME eq blender.exe','/FO','CSV'],creationflags=sp.CREATE_NO_WINDOW).lower():time.sleep(5)

@@ -10,9 +10,11 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 //                                       5.56  9mm   slug  7.62  .50   40mm  rail    junk
-const float AWCField::Mixes[2][3][wc::kRounds] = {{{.37f, .35f, .18f, 0, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}},
-	{{.29f, .27f, .15f, .17f, .03f, 0, 0, .09f}, {.09f, .07f, .06f, .45f, .23f, .03f, 0, .07f}, {.05f, .02f, .03f, .21f, .35f, .27f, .01f, .06f}}};
-static constexpr float GDeeps[2][2] = {{110, 320}, {75, 230}};              // where the second and third layers begin, below the original surface
+const float AWCField::Mixes[4][3][wc::kRounds] = {{{.37f, .35f, .18f, 0, 0, 0, 0, .10f}, {.13f, .11f, .09f, .55f, .05f, 0, 0, .07f}, {.09f, .03f, .04f, .30f, .32f, .15f, .002f, .068f}},
+	{{.29f, .27f, .15f, .17f, .03f, 0, 0, .09f}, {.09f, .07f, .06f, .45f, .23f, .03f, 0, .07f}, {.05f, .02f, .03f, .21f, .35f, .27f, .01f, .06f}},
+	{{.19f, .16f, .12f, .28f, .12f, .03f, 0, .10f}, {.06f, .04f, .05f, .34f, .34f, .10f, .004f, .066f}, {.03f, .01f, .03f, .15f, .36f, .33f, .03f, .06f}},
+	{{.11f, .08f, .09f, .29f, .22f, .09f, .01f, .11f}, {.04f, .02f, .04f, .23f, .38f, .19f, .03f, .07f}, {.02f, .01f, .02f, .11f, .33f, .36f, .09f, .06f}}};
+static constexpr float GDeeps[4][2] = {{110, 320}, {75, 230}, {65, 200}, {55, 170}};              // where the second and third layers begin, below the original surface
 
 FVector2D CityTurn(const FVector2D& V, float Deg) { float S, C; FMath::SinCos(&S, &C, FMath::DegreesToRadians(Deg)); return FVector2D(V.X * C - V.Y * S, V.X * S + V.Y * C); }
 bool CityOverlap(const FCityBlock& A, const FCityBlock& B)
@@ -133,7 +135,7 @@ void AWCField::Touch(int32 x, int32 y)
 		if ((a < 0 && x % Chunk > 1) || (b < 0 && y % Chunk > 1) || (a > 0 && x % Chunk < Chunk - 1) || (b > 0 && y % Chunk < Chunk - 1)) continue; const int32 cx = tx + a, cy = ty + b; if (FMath::Abs(cx - Mid0.X) > View / 2 || FMath::Abs(cy - Mid0.Y) > View / 2) continue; uint8& D = Slots[SlotOf(cx, cy)].Dirty; D = FMath::Max<uint8>(D, 1);
 	}
 }
-int32 AWCField::Rich(const FVector2D& P) { return CityLand::Boulevard(P) || CityLand::Ring(P) > 0; }
+int32 AWCField::Rich(const FVector2D& P) { return CityLand::Boulevard(P) ? 1 : CityLand::Ring(P); }
 int32 AWCField::LayerOf(int32 x, int32 y) const { x = FMath::Clamp(x, 0, NX - 1); y = FMath::Clamp(y, 0, NY - 1); const FTile& T = Need(y / Chunk * CX + x / Chunk); const int32 i = y % Chunk * Chunk + x % Chunk; const float d = T.Top[i] - T.H[i]; const int32 q = Rich(Mid(x, y)); return d > GDeeps[q][1] - 6 ? 2 : d > GDeeps[q][0] - 6 ? 1 : 0; }
 
 double AWCField::Take(int32 x, int32 y, float Most, FCityLot* Out)

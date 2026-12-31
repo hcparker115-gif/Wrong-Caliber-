@@ -941,13 +941,13 @@ void AWCCity::BuildShop()
 	{
 		auto C = [=, this] { return Cost * FMath::Pow(Grow, double(Level[k])); }; auto X = [=, this] { return double(Xp0) * Level[k] * (Level[k] + 1) / 2; }; FCityShopItem I; I.Column = Col; I.Shown = Yes;
 		I.Name = [=, this] { return FString::Printf(TEXT("%s  %d/%d"), N, Level[k], Max); }; I.Note = [=] { return FString(Note); }; I.Price = [=, this] { return Level[k] >= Max ? FString(TEXT("Fitted")) : Xp < X() ? FText::AsNumber(int64(X())).ToString() + TEXT(" XP") : Cash(C()); }; I.Can = [=, this] { return Level[k] < Max && Xp >= X() && Money >= C(); };
-		I.Buy = [=, this] { Money -= C(); ++Level[k]; if (k == 3) HouseHP = HouseMax(); if (k == 5) FuelMax += FuelLeg; if (k == 2) { for (auto& T : Things) if (T.Is(ECityThing::Gun)) { DropParts(T); MakeParts(T, RootComponent, false); } for (auto& T : Upper) { DropParts(T); MakeParts(T, RootComponent, false); } } }; Shop.Add(I);
+		I.Buy = [=, this] { Money -= C(); ++Level[k]; if (k == 3) HouseHP = HouseMax(); if (k == 5) FuelMax = FMath::Max(FuelMax, TankAt(Level[5])); if (k == 2) { for (auto& T : Things) if (T.Is(ECityThing::Gun)) { DropParts(T); MakeParts(T, RootComponent, false); } for (auto& T : Upper) { DropParts(T); MakeParts(T, RootComponent, false); } } }; Shop.Add(I);
 	};
 	auto Item = [&](int32 Col, const FString& N, const TCHAR* Note, double Cost, int32 NeedXp, TFunction<bool()> Show, TFunction<void()> Do)
 	{
 		FCityShopItem I; I.Column = Col; I.Shown = Show; I.Name = [=] { return N; }; I.Note = [=] { return FString(Note); }; I.Price = [=, this] { return Xp < NeedXp ? FText::AsNumber(NeedXp).ToString() + TEXT(" XP") : Cash(Cost); }; I.Can = [=, this] { return Money >= Cost && Xp >= NeedXp; }; I.Buy = [=, this] { Money -= Cost; Do(); }; Shop.Add(I);
 	};
-	Lvl(0, 0, 6, 220, 1.7, 900, TEXT("Sorting machine"), TEXT("Sorts half as fast again")); Lvl(0, 1, 4, 320, 1.8, 1500, TEXT("Scoop motors"), TEXT("Bigger bites, faster city")); Lvl(0, 3, 4, 260, 1.8, 1200, TEXT("Armour"), TEXT("Tougher panels and control house")); Lvl(0, 5, 3, 300, 1.6, 1000, TEXT("Fuel tank"), TEXT("Room for one more leg"));
+	Lvl(0, 0, 6, 220, 1.7, 900, TEXT("Sorting machine"), TEXT("Sorts half as fast again")); Lvl(0, 1, 4, 320, 1.8, 1500, TEXT("Scoop motors"), TEXT("Bigger bites, faster city")); Lvl(0, 3, 4, 260, 1.8, 1200, TEXT("Armour"), TEXT("Tougher panels and control house")); Lvl(0, 5, 5, 300, 1.6, 1000, TEXT("Fuel tank"), TEXT("Further between drums. Six kilometres when it is all fitted"));
 	{
 		FCityShopItem I; I.Column = 0; I.Shown = Yes; I.Name = [] { return FString(TEXT("Fuel drum, delivered")); }; I.Note = [] { return FString(TEXT("One leg. The courier charges for carriage")); }; I.Price = [this] { return Fuel > FuelMax - 100 ? FString(TEXT("Tank full")) : Fuel <= 0 && Money < 260 ? FString(TEXT("On account")) : Cash(260); };
 		I.Can = [this] { return Fuel <= FuelMax - 100 && (Money >= 260 || Fuel <= 0); }; I.Buy = [this] { Money = FMath::Max(0., Money - 260); GiveFuel(FuelLeg); }; Shop.Add(I);

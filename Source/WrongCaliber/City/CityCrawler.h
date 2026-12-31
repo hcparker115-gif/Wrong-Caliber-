@@ -93,7 +93,7 @@ public:
 	void Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArray<FCityBlock>& InBlocks, int32 Caliber);
 	void Advance(float Dt); void Enter(const TArray<FCityBlock>& InBlocks, const FVector2D& P);      // a new district
 	const FCityChassis& Body() const { return kChassis[Ship::Tier]; }
-	static constexpr float ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 50000, FeedReach = 650;
+	static constexpr float ShoeY = 440, ShoeHalf = 200, Reach = 420, FuelLeg = 50000,  FeedReach = 650;
 
 	// ---- driving
 	FCityDrive Drive; TArray<FCityStake> Route; bool bGo = false, bBiteOk = false, bBack = false, bGarageOpen = false, bHand = false; float Gas = 0, Wheel = 0, Swing = 0; ECityHold Hold = ECityHold::NoOrder; double Fuel = 2 * FuelLeg, FuelMax = 3 * FuelLeg;
@@ -101,7 +101,7 @@ public:
 	bool AddStake(const FCityStake& S); void DropStake(); void ToggleGo(); bool Moving() const { return FMath::Abs(Drive.V) > 5; } float LaneHigh() const;
 	void Preview(const FCityStake* Extra, FCityPreview& Out) const;
 	FVector2D Tail() const { return Route.Num() ? Route.Last().P : Drive.F.P; }
-	double Range() const { return Fuel; } float BackSpeed() const { return bRear ? 250 : 130; }
+	double Range() const { return Fuel; } static double TankAt(int32 Lv) { static constexpr double Add[] = {50000, 75000, 100000, 100000, 125000}; double n = 3 * FuelLeg; for (int32 i = 0; i < FMath::Min(Lv, 5); ++i) n += Add[i]; return n; } /* six kilometres when everything is fitted */ float BackSpeed() const { return bRear ? 250 : 130; }
 	int32 Beacons() const { int32 n = 0; for (int32 i = Drive.Leg; i < Route.Num(); ++i) n += !Route[i].bAuto; return n; }
 	// ---- the corners, and the guns that hang under the rim and look down
 	struct FDown { FVector2D P; float Yaw = 0, Aim = 0, Tilt = 0, Cool = 0, Think = 0; int32 Mag = 0, Target = -1, Kills = 0; USceneComponent* Yoke = nullptr; USceneComponent* Gun = nullptr; }; TArray<FDown> Downs; bool bCorner = false; int32 Manned = -1;
