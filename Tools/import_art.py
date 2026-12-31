@@ -272,6 +272,10 @@ def masters():
         k = ex(m, mel.MaterialExpressionMultiply, -350, 0, const_b=.9); L.connect_material_expressions(cl, 'RGB', k, 'A'); o = ex(m, mel.MaterialExpressionMultiply, -350, 200); L.connect_material_expressions(cl, 'A', o, 'A'); L.connect_material_expressions(fr, '', o, 'B')
         o2 = ex(m, mel.MaterialExpressionMultiply, -200, 200, const_b=1.8); L.connect_material_expressions(o, '', o2, 'A'); L.connect_material_property(k, '', MP.MP_EMISSIVE_COLOR); L.connect_material_property(o2, '', MP.MP_OPACITY); done(m, 'M_Ghost')
 
+    if FORCE and wanted('M_RotorBlur') or not have('/Game/WC/Materials/M_RotorBlur'):
+        m = base('M_RotorBlur', nanite=False); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True)
+        c = ex(m, mel.MaterialExpressionConstant3Vector, -400, 0, constant=unreal.LinearColor(.045, .046, .042, 0)); o = ex(m, mel.MaterialExpressionScalarParameter, -400, 200, parameter_name='Fade', default_value=0.0); L.connect_material_property(c, '', MP.MP_EMISSIVE_COLOR); L.connect_material_property(o, '', MP.MP_OPACITY); done(m, 'M_RotorBlur')
+
     if FORCE and wanted('M_Hazard') or not have('/Game/WC/Materials/M_Hazard'):
         m = base('M_Hazard'); wp = ex(m, mel.MaterialExpressionWorldPosition, -700, 0)
         c = custom(m, -400, 0, 'float s = frac((P.x + P.z) / 26.0); float3 y = float3(.42, .27, .035), k = float3(.022, .021, .02); float g = frac(sin(dot(floor(P.xy / 3), float2(12.9, 78.2))) * 43758.5); return lerp(k, y, step(.5, s)) * (.65 + .35 * g);', [('P', wp, '')], F3)
@@ -326,17 +330,17 @@ float3 tex = lerp(C, C2, .4); float l = dot(tex, float3(.3, .5, .2)); tex = lerp
             a = ex(m, unreal.MaterialExpressionLinearInterpolate, -350, k * 750); b = ex(m, unreal.MaterialExpressionLinearInterpolate, -200, k * 750)
             L.connect_material_expressions(s[0], 'RGB', a, 'A'); L.connect_material_expressions(s[1], 'RGB', a, 'B'); L.connect_material_expressions(vc, 'R', a, 'Alpha'); L.connect_material_expressions(a, '', b, 'A'); L.connect_material_expressions(s[2], 'RGB', b, 'B'); L.connect_material_expressions(vc, 'G', b, 'Alpha')
             if kind == 'BaseColor':
-                wp = ex(m, unreal.MaterialExpressionWorldPosition, -900, 200); b = custom_node(m, -50, -200, NOISE + 'float a = f.n(P / 160), d = f.n(P / 34), e = f.n(P / 90 + 7), l = dot(C, float3(.3, .5, .2)); C = lerp(float3(l, l, l), C, .84); C *= lerp(.58, 1.12, smoothstep(.03, .22, l)); C = lerp(C, l * float3(.62, .66, .52), .55 * smoothstep(.56, .74, e)); float far = smoothstep(2500, 14000, D), g = f.n(P / 1900 + 3), h = f.n(P / 620); C = lerp(C, float3(.185, .046, .013) * (.6 + .5 * g + .35 * h), .78 * far); return C * lerp(.62 + .5 * a + .28 * d, 1, far) * lerp(float3(1.08, .98, .84), float3(.92, 1.0, 1.06), a * (1 - far));', [('C', b, ''), ('P', wp, ''), ('D', ex(m, unreal.MaterialExpressionPixelDepth, -250, 0), '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+                wp = ex(m, unreal.MaterialExpressionWorldPosition, -900, 200); b = custom_node(m, -50, -200, NOISE + 'float a = f.n(P / 160), d = f.n(P / 34), e = f.n(P / 90 + 7), l = dot(C, float3(.3, .5, .2)); C = lerp(float3(l, l, l), C, .84); C *= lerp(.58, 1.12, smoothstep(.03, .22, l)); C = lerp(C, l * float3(.62, .66, .52), .55 * smoothstep(.56, .74, e)); float far = smoothstep(2500, 14000, D), g = f.n(P / 1900 + 3), h = f.n(P / 620); float s = f.n(P / 75), t = f.n(P / 260 + 9); C = lerp(C, float3(.150, .024, .012) * (.62 + .45 * g + .3 * h) * lerp(1, .55 + .55 * s + .35 * t, 1 - .7 * smoothstep(20000, 60000, D)), .9 * far); return C * lerp(.62 + .5 * a + .28 * d, 1, far) * lerp(float3(1.08, .98, .84), float3(.92, 1.0, 1.06), a * (1 - far));', [('C', b, ''), ('P', wp, ''), ('D', ex(m, unreal.MaterialExpressionPixelDepth, -250, 0), '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
             if kind == 'Normal': b = custom_node(m, -50, k * 750, 'return normalize(lerp(N, float3(0, 0, 1), .9 * smoothstep(1500, 9000, D)));', [('N', b, ''), ('D', ex(m, unreal.MaterialExpressionPixelDepth, -250, k * 750 + 200), '')], unreal.CustomMaterialOutputType.CMOT_FLOAT3)      # no tiling furrows in the distance
             if prop: L.connect_material_property(b, '', prop)
             else:
                 for ch, p in (('r', MP.MP_ROUGHNESS), ('g', MP.MP_METALLIC)):
                     q = ex(m, unreal.MaterialExpressionComponentMask, -50, k * 750 + (0 if ch == 'r' else 100), r=ch == 'r', g=ch == 'g', b=False, a=False); L.connect_material_expressions(b, '', q, '')
-                    pd = ex(m, unreal.MaterialExpressionPixelDepth, -250, k * 750 + 200); q = custom_node(m, 60, k * 750 + (0 if ch == 'r' else 100), 'float far = smoothstep(500, 3200, D); return ' + ('lerp(V, .72, far * .8);' if ch == 'r' else 'V * (1 - .45 * far);'), [('V', q, ''), ('D', pd, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT1); L.connect_material_property(q, '', p)      # single glints average out with distance
+                    pd = ex(m, unreal.MaterialExpressionPixelDepth, -250, k * 750 + 200); q = custom_node(m, 60, k * 750 + (0 if ch == 'r' else 100), 'float far = smoothstep(500, 3200, D); return ' + ('lerp(lerp(V, .72, far * .8), .93, smoothstep(6000, 16000, D));' if ch == 'r' else 'V * (1 - .45 * far) * (1 - .9 * smoothstep(6000, 16000, D));'), [('V', q, ''), ('D', pd, '')], unreal.CustomMaterialOutputType.CMOT_FLOAT1); L.connect_material_property(q, '', p)      # single glints average out with distance
         done(m, 'M_Pile')
 
 
-GLOW = {'Beacon_Lens': ((1, .35, .08), 14), 'Courier_Skiff_Lens': ((1, .8, .5), 9), 'Fuel_Pump_Lens': ((1, .5, .15), 10), 'Parts_Crate_Lens': ((.35, .8, 1), 12), 'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7)}
+GLOW = {'Beacon_Lens': ((1, .35, .08), 14), 'Courier_Skiff_Lens': ((1, .8, .5), 9), 'Fuel_Pump_Lens': ((1, .5, .15), 10), 'Parts_Crate_Lens': ((.35, .8, 1), 12), 'BeltGate_Lens': ((1, 1, 1), 5), 'Shed_Glass': ((1, .62, .28), 1.1), 'LightMast_Lens': ((1, .8, .5), 18), 'Terminal_Screen': ((.25, 1, .45), 5), 'Sorter_Beacon': ((1, .42, .05), 9), 'Rail_Coils': ((.25, .7, 1), 7), 'TK_LampBar_Lens': ((1, .8, .5), 14)}
 
 
 def parent_of(base): return 'M_Glow' if base in GLOW else 'M_Grass' if base.startswith('Grass_') else 'M_BeltTop' if base.endswith('_Surface') else 'M_WC'
@@ -393,7 +397,7 @@ WALKED_AROUND = r'^(Bay|AmmoHopper|ScrapBin|Belt|BeltCorner|BeltIncline|Hopper|S
 
 
 def meshes():
-    names = sorted(d for d in os.listdir(EXP) if os.path.exists(f'{EXP}{d}/SM_{d}.fbx'))
+    names = sorted({d for d in os.listdir(EXP) if os.path.exists(f'{EXP}{d}/SM_{d}.fbx')} | {d for d in MATCH if os.path.exists(f'{src_of(d)}/SM_{d}.fbx')})
     o = static_options()
     for d in names:
         p = '/Game/WC/Meshes/SM_' + d

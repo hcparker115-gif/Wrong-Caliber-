@@ -168,6 +168,8 @@ void AWCCityMode::Pack(FArchive& Ar)
 	});
 	Box(TEXT("Forge"), [&](FKeep& K) { K(C->Frames); for (auto& Row : C->Loose) K.Row(Row, 6); int32 n = C->Rack.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityMake M; if (!bIn) M = C->Rack[i].Make; Made(K, M); if (bIn && C->Rack.IsValidIndex(i)) C->Rack[i].Make = M; } });
 	Box(TEXT("Country"), [&](FKeep& K) { Scene->Keep(K.A); });
+	Box(TEXT("Drone"), [&](FKeep& K) { auto& Q = C->Drone; bool b = Q.S != FCityDrone::None; uint8 h = uint8(Q.Head); K(b); K(h); K(Q.Rounds); K.Round(Q.Kind); K(Q.Charge); if (bIn) { Q.S = b ? FCityDrone::Packed : FCityDrone::None; Q.Head = EDroneHead(FMath::Min<uint8>(h, 2)); } });
+	if (Pl) Box(TEXT("Truck"), [&](FKeep& K) { auto& Q = Pl->Truck; for (uint8* b : {&Q.Frame, &Q.Cab, &Q.Motor, &Q.Bed, &Q.Wheel, &Q.Blade}) K(*b); K.Row(Q.Load.GetData(), kRounds, &K.Rounds); if (bIn) { Q.Frame = FMath::Min<uint8>(Q.Frame, 2); Q.Cab = FMath::Min<uint8>(Q.Cab, 2); Q.Motor = FMath::Min<uint8>(Q.Motor, 2); Q.Bed = FMath::Min<uint8>(Q.Bed, 3); Q.Wheel = FMath::Min<uint8>(Q.Wheel, 4); Q.Blade = FMath::Min<uint8>(Q.Blade, 1); } });
 	Box(TEXT("Survey"), [&](FKeep& K) { Map.Keep(K.A); });
 	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
@@ -194,7 +196,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 	if (bIn && Pl) Pl->Start();
 	Box(TEXT("You"), [&](FKeep& K)
 	{
-		if (!Pl) return; if (!bIn) { C->Train.Owed(Owed, Scrap); Owed.Append(Pl->Cargo); } K(Owed); K(Scrap); bool bAboard = Pl->Where == ECityWhere::Aboard && Pl->Rung < 0 && !Pl->bAir; FVector L = Pl->L; float Yaw = Pl->Yaw() - C->Frame().Yaw, Pitch = Pl->GetController() ? float(FRotator::NormalizeAxis(Pl->GetController()->GetControlRotation().Pitch)) : 0; int32 Mag = Pl->Mag, Pocket = Pl->Pocket, BoxN = Pl->BoxN; Round Bx = Pl->Box; K(bAboard); K(L); K(Yaw); K(Pitch); K(Mag); K(Pocket); K.Round(Bx); K(BoxN); K(Pl->BoxV); if (!bIn) return;
+		if (!Pl) return; if (!bIn) { C->Train.Owed(Owed, Scrap); Owed.Append(Pl->Cargo); if (C->Drone.Carry >= 0) Owed.Add(C->Drone.Carry); } K(Owed); K(Scrap); bool bAboard = Pl->Where == ECityWhere::Aboard && Pl->Rung < 0 && !Pl->bAir; FVector L = Pl->L; float Yaw = Pl->Yaw() - C->Frame().Yaw, Pitch = Pl->GetController() ? float(FRotator::NormalizeAxis(Pl->GetController()->GetControlRotation().Pitch)) : 0; int32 Mag = Pl->Mag, Pocket = Pl->Pocket, BoxN = Pl->BoxN; Round Bx = Pl->Box; K(bAboard); K(L); K(Yaw); K(Pitch); K(Mag); K(Pocket); K.Round(Bx); K(BoxN); K(Pl->BoxV); if (!bIn) return;
 		if (bAboard) { Pl->L = L; Pl->Look(C->Frame().Yaw + Yaw, Pitch); } else Pl->Look(C->Frame().Yaw + 160, -4); Pl->Mag = Mag; Pl->Pocket = Pocket; Pl->Box = Bx; Pl->BoxN = Bx == Round::Count ? 0 : BoxN; Pl->Arrive();
 	});
 	if (bIn) { O.Parts += Scrap; if (Owed.Num()) Bring(Owed); for (auto& Q : Owed) Q = 0; } else Ar << Boxes;

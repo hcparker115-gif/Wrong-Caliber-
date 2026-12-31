@@ -8,7 +8,8 @@ def hood():
   for k,f in enumerate([1498,1517,1538,1558,1584,1604]):
    v=z-f-13*sin(2*a+k*.49)-7*sin(a-.57*k)
    amp+=(6.8*gauss(v,6.1)-3.1*gauss(v-8,7.2))*(.73+.26*cos(3*a-k))
-  amp+=h*5.3*sin(5*a+z*.083)+3*sin(8*a+.03*z)*gauss(z-1635,49)+4.2*sin(5*a-.065*z)*gauss(z-1609,46)
+  amp+=h*7.4*sin(5*a+z*.083)+6.5*sin(8*a+.03*z)*gauss(z-1635,49)+4.2*sin(5*a-.065*z)*gauss(z-1609,46)
+  amp+=gauss(z-1600,57)*gauss(abs(a)-1.24,.55)*(4.1*sin(17*a+.06*z)+3.7*sin(11*a+.088*z))
   return p+V((cos(a),sin(a),0))*amp+Z*(3*sin(2*a+z*.021)*h)
  spec=[(1443,-6,76,83),(1463,-3,79,82),(1481,-4,78,78),(1501,-1,74,73),(1516,-3,73,71),(1534,-2,76,74),(1555,4,85,78),(1577,6,92,81),(1600,3,99,84),(1626,0,103,85),(1656,-1,104,86),(1681,-3,103,85),(1706,-3,99,82),(1732,-4,83,69),(1750,-4,54,41),(1758,-4,23,21)]
  def row(z):
@@ -46,17 +47,17 @@ def hat():
  for s in signs:
   box((96,45*s,1732),(14,10,47),5,B,3,Matrix.Rotation(-.2,3,'Y'))
   bolt((107,45*s,1716),X,3.7)
- for p in mesh.vs:p.z+=.077*p.x
+ for p in mesh.vs:p.z+=.077*p.x;p.y*=1.046
  close('HardHat',B,(0,0,1682))
 def lamp():
  begin()
  c=V((116,0,1752))
- lathe(c,X,[(-32,23),(-27,32),(-10,38),(9,39),(13,38),(15,36)],5,ns=56)
+ lathe(c,X,[(-32,23),(-27,32),(-10,38),(9,39),(13,38),(15,36),(15,34),(5,32),(-6,21),(-9,6)],5,ns=56)
  lathe(c,X,[(7,40),(9,41),(20,41),(22,39),(22,35),(20,34),(7,35)],6,ns=64,ring=True)
  lathe(c,X,[(18,35),(21,35.8),(22,35.5),(22,33.8),(18,33.2)],13,ns=64,ring=True)
  # A recessed spun reflector, luminous filament capsule and convex cover glass.
- lathe(c,X,[(15,5),(15.4,15),(16.1,23),(17.6,29),(19.4,34),(17,34),(14,24),(13.8,6)],13,ns=56,ring=True)
- lathe(c,X,[(13,7),(17,7.2),(19,5),(20,2)],13,ns=32,slot='LampGlow')
+ lathe(c,X,[(-5,5),(-3,11),(.3,18),(5,23),(11,28),(18.5,33),(16,34),(8,30),(3,25),(-2,19),(-5,12),(-7,5)],13,ns=24,ring=True)
+ lathe(c,X,[(-9,3.5),(3,3.6),(5,5.3),(9,5.5),(12,4.4),(13,2)],13,ns=32,slot='LampGlow')
  lathe(c,X,[(20,32),(20.5,34),(22,34),(23,31),(24.8,24),(25.9,14),(26.5,5)],7,ns=64,slot='LampGlass')
  for s in signs:
   box((95,s*40,1731),(32,8,53),3,B,3,Matrix.Rotation(-.21,3,'Y'))
@@ -90,6 +91,7 @@ def goggles():
   for v in (-6,6):tube([(x,y*s,z+v) for x,y,z in p],.92,3,B,4)
  path=[(111,y,1654+4.5*cos(y*.118)) for y in range(-14,15,2)]
  stripe(path,9,6,B,Z,3)
+ tube([(119,-14,1659),(120,-8,1663),(120,0,1665),(120,8,1663),(119,14,1659)],3.8,6,B,10)
  for s in signs:bolt((113,10*s,1656),X,2)
  close('Goggles',B,(98,0,1651))
 def mask():
@@ -139,6 +141,8 @@ def filterpiece(s):
   k=64+j*10;inside=[put(cc+(p-cc)*.83,33.43) for p in pts[k:k+10]]
   wall(top[k:k+10],inside,10);wall(inside,bottom[k:k+10],5)
  for a in (0,2.094,4.188):bolt(c+n*35+u*29.6*cos(a)+v*29.6*sin(a),n,1.6,tag=5)
+ for pt in mesh.vs:
+  rr=pt-c*.001;pt+=rr*.125+n*.004
  close('Filter'+side(s),B,c)
 def build():
  hood();hat();lamp();goggles();mask()

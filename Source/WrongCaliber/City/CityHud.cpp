@@ -82,7 +82,7 @@ TSharedRef<SWidget> SWCCityHud::ShopPanel()
 	for (int32 c = 0; c < 4; ++c)
 	{
 		TSharedRef<SVerticalBox> V = SNew(SVerticalBox); V->AddSlot().AutoHeight().Padding(4, 0, 4, 10)[Label(Heads[c], 13, true, Focus)];
-		if (c == 3) V->AddSlot().AutoHeight().Padding(4, 0, 4, 10)[SNew(SBox).WidthOverride(300).Visibility_Lambda([this] { return GM.IsValid() && GM->City && !GM->City->Found ? EVisibility::Visible : EVisibility::Collapsed; })[Label(TEXT("Nothing yet. Bring a crate of parts home in the cart and the bench can copy it."), 11, false, Dim * 1.25f)]];
+		if (c == 3) V->AddSlot().AutoHeight().Padding(4, 0, 4, 10)[SNew(SBox).WidthOverride(300).Visibility_Lambda([this] { return GM.IsValid() && GM->City && !GM->City->Found ? EVisibility::Visible : EVisibility::Collapsed; })[Label(TEXT("Nothing yet. Bring a crate of parts home in the truck and the bench can copy it."), 11, false, Dim * 1.25f)]];
 		for (int32 i = 0; i < GM->City->Shop.Num(); ++i)
 		{
 			if (GM->City->Shop[i].Column != c) continue; auto Item = [this, i]() -> const FCityShopItem* { return GM.IsValid() && GM->City && GM->City->Shop.IsValidIndex(i) ? &GM->City->Shop[i] : nullptr; }; auto Can = [Item] { auto* S = Item(); return S && S->Can(); };
@@ -470,7 +470,7 @@ struct FDials
 		for (int32 r = 1; r < 4; ++r) { const double R = r == 1 ? 600000 : r == 2 ? 400000 : 200000; Dashes(CityLand::Source(),R,1.6f,Dye(150,44,20,150),14,10); const V p = To(CityLand::Source()+CityTurn(FVector2D(R-Z*22,0),180-24)); if (Inside(p,70)) Print(FCityMap::RingName(r),p.X,p.Y,12,Rust,200,.5f); }
 		for (int32 k = 0; k < 2; ++k) for (const auto& Rd : CityLand::Roads()) if (Rd.bMain == (k == 1)) for (int32 i = 1; i < Rd.P.Num(); ++i) { const V a = To(Rd.P[i-1]), b = To(Rd.P[i]); if (!Rd.bMain) { if (Z < 1900) Line(a,b,1.3f,Pale); } else { Line(a,b,4.6f,Pen); Line(a,b,2.4f,Dye(226,178,92)); } }
 		// Places. The small ones are a box until somebody has been to look.
-		TArray<FVector4f,TInlineAllocator<64>> Taken; auto Name = [&](const FString& S, V p, int32 Size, Dye C, bool bMust) { const float w = Span(S,Size); for (V o : {V(10,0),V(-10-w,0),V(-w*.5f,-15),V(-w*.5f,15)}) { const V q = p+o; bool b = q.X > X0+6 && q.X+w < X1-6 && q.Y > Y0+10 && q.Y < Y1-10; for (auto& t : Taken) b &= q.X+w < t.X-3 || q.X > t.X+t.Z+3 || FMath::Abs(q.Y-t.Y) > 15; if (!b) continue; Taken.Add(FVector4f(q.X,q.Y,w,0)); Print(S,q.X,q.Y,Size,C,w+4); return; } if (bMust && Inside(p,20)) Print(S,p.X+10,p.Y,Size,C,w+4); };
+		TArray<FVector4f,TInlineAllocator<64>> Taken; auto Name = [&](const FString& S, V p, int32 Size, Dye C, bool bMust) { const float w = Span(S,Size); for (V o : {V(10,0),V(-10-w,0),V(-w*.5f,-15),V(-w*.5f,15),V(-4,-29),V(-4,29),V(-w,-29),V(-w,29)}) { const V q = p+o; bool b = q.X > X0+6 && q.X+w < X1-6 && q.Y > Y0+10 && q.Y < Y1-10; for (auto& t : Taken) b &= q.X+w < t.X-3 || q.X > t.X+t.Z+3 || FMath::Abs(q.Y-t.Y) > 15; if (!b) continue; Taken.Add(FVector4f(q.X,q.Y,w,0)); Print(S,q.X,q.Y,Size,C,w+4); return; } if (bMust && Inside(p,20)) Print(S,p.X+10,p.Y,Size,C,w+4); };
 		const auto& L = CityLand::Places(); for (int32 Pass = 0; Pass < 2; ++Pass) for (int32 i = 0; i < L.Num(); ++i)
 		{
 			const auto& Q = L[i]; const bool Big = Q.Kind > EPlace::Outpost; if (Big == (Pass == 1)) continue; const V p = To(Q.P); if (!Inside(p,8)) continue; const bool bKnown = M.Knows(i);
@@ -484,7 +484,7 @@ struct FDials
 		const auto& F = City.Frame(); const V Sh = To(F.P); if (City.Fuel > 2000) Dashes(F.P,City.Fuel,2,Dye(20,62,66,190),7,6); { V Was = Sh; for (int32 i = City.Drive.Leg; i < City.Route.Num(); ++i) { const V q = To(City.Route[i].P); Line(Was,q,2.4f,Rust); Was = q; if (Inside(q,4)) Box(q.X-3,q.Y-3,6,6,Rust); } }
 		auto Arrow = [&](V p, float Yaw, float S, Dye C) { if (!Inside(p,S)) return; const FVector2D f = CityTurn(FVector2D(S,0),Yaw), s = CityTurn(FVector2D(0,S*.7),Yaw); const V a(f), b(s); Quad(p+a,p-a*.8f+b,p-a*.45f,p-a*.8f-b,C); };
 		for (int32 k = 0; k < 2; ++k) if (const auto& R = Mode.Rigs->R[k]; R.Lives() && FVector2D::Distance(R.P,F.P) < 60000) { const V p = To(R.P); Arrow(p,R.Yaw,9,k ? Rust : Dye(30,96,58)); if (Inside(p,30)) Name(k ? TEXT("Free Delivery") : TEXT("Honest Weight"),p,11,k ? Rust : Dye(30,96,58),false); }
-		Arrow(Sh,F.Yaw,15,Dye(246,236,208)); Arrow(Sh,F.Yaw,12,Sea); const FVector2D Me(Pawn.Feet()); if (!Pawn.Rides()) { const V p = To(Me); if (Inside(p,6)) { Dashes(Me,8*Z,2,Rust,60,1); Name(Pawn.Where == ECityWhere::Cart ? TEXT("you, in the cart") : TEXT("you"),p,12,Rust,true); } }
+		Arrow(Sh,F.Yaw,15,Dye(246,236,208)); Arrow(Sh,F.Yaw,12,Sea); const FVector2D Me(Pawn.Feet()); if (!Pawn.Rides()) { const V p = To(Me); if (Inside(p,6)) { Dashes(Me,8*Z,2,Rust,60,1); Name(Pawn.Where == ECityWhere::Cart ? TEXT("you, in the truck") : TEXT("you"),p,12,Rust,true); } }
 		if (M.bPin) { const V p = To(M.Pin); Line(Sh,p,1.4f,Dye(150,44,20,120)); if (Inside(p,10)) { Stroke(p,p+V(7,-24),2.4f,Pen); Box(p.X+1,p.Y-33,12,12,Rust); Box(p.X+3,p.Y-31,4,4,Dye(255,190,150)); } }
 		// What is under the middle of the sheet.
 		const int32 U = M.Under(M.Zoom*14); const int32 R = CityLand::Ring(M.At); const float Deep = CityLand::Height(M.At.X,M.At.Y); const double Away = FVector2D::Distance(M.At,F.P)/100; const float Bx = X0+14, By = Y1-112; Sheet(Bx,By,430,98,Dye(16,30,33,244));
@@ -509,19 +509,27 @@ struct FDials
 		const bool Cart = Pawn.Where == ECityWhere::Cart, Helm = Pawn.Where == ECityWhere::Helm, Gun = Pawn.Where == ECityWhere::Gun, Hook = Pawn.Where == ECityWhere::Crane;
 		const float X = Width-Margin-218, Y = Height-Margin-70;
 		Sheet(X,Y,218,70);
-		if (Cart || Helm)
+		if (Pawn.bFly)
+		{
+			const FCityDrone& Q = City.Drone; Print(FCityDrone::Name(Q.Head),X+12,Y+15,12,Cream,140); Print(FString::Printf(TEXT("%.0f%%"),Q.Charge*100),X+206,Y+15,12,Q.Charge < .3f ? Amber : Mint,60,1); Box(X+12,Y+28,194,1.5f,Rule); Box(X+12,Y+28,194*FMath::Clamp(Q.Charge,0.f,1.f),1.5f,Q.Charge < .3f ? Amber : Mint);
+			Print(FString::Printf(TEXT("%.0f"),FMath::Max(0.f,Q.High())/100),X+12,Y+48,20,Cream,48); Print(TEXT("m up"),X+56,Y+50,11,Soft,58); Print(Q.Carry == 0 ? FString(TEXT("Fuel drum")) : Q.Carry > 0 ? FString(TEXT("Crate of parts")) : Q.Rounds > 0 ? FString::Printf(TEXT("%d rounds"),Q.Rounds) : FString::Printf(TEXT("%.0f m from you"),FVector::Dist2D(Q.P,Pawn.Feet())/100),X+206,Y+50,11,Q.Loaded() ? Amber : Soft,110,1);
+		}
+		else if (Cart || Helm)
 		{
 			const int32 Beacons = FMath::Max(0,City.Beacons());
 			const int32 Drums = Cart ? Pawn.Drums() : 0;
-			Print(Cart ? TEXT("CART") : City.bHand ? TEXT("BY HAND") : City.bGo ? TEXT("AUTOPILOT") : TEXT("AUTOPILOT, HOLDING"),
+			Print(Cart ? TEXT("TRUCK") : City.bHand ? TEXT("BY HAND") : City.bGo ? TEXT("AUTOPILOT") : TEXT("AUTOPILOT, HOLDING"),
 				X+12,Y+15,12,Cart ? Cream : City.bHand ? Amber : Mint,190);
 			Box(X+12,Y+28,194,1.5f,Rule);
 			Print(Cart ? FString::Printf(TEXT("%.0f"),FMath::Abs(Pawn.CartV)*.036) : FString::Printf(TEXT("%.1f"),FMath::Abs(City.Drive.V)/100),
 				X+12,Y+48,20,Cream,48);
 			Print(Cart ? TEXT("km/h") : City.Drive.V < -5 ? TEXT("m/s back") : TEXT("m/s"),X+64,Y+50,11,Soft,58);
 			if (Cart)
-				Print(Pawn.Cargo.IsEmpty() ? FString(TEXT("Empty")) : FString::Printf(TEXT("%d drum, %d crates"),Drums,Pawn.Cargo.Num()-Drums),
-					X+206,Y+50,11,Pawn.Cargo.IsEmpty() ? Soft : Amber,99,1);
+				{
+				const double Has = Pawn.Truck.In(); const bool bNone = Pawn.Cargo.IsEmpty() && Has < 1;
+				if (!Pawn.Cargo.IsEmpty()) Print(FString::Printf(TEXT("%d drum, %d crates"),Drums,Pawn.Cargo.Num()-Drums),X+206,Y+15,11,Amber,120,1);
+				Print(bNone ? FString(TEXT("Empty")) : FString::Printf(TEXT("%.0f of %.0f"),Has,Pawn.Truck.Most()),X+206,Y+50,11,bNone ? Soft : Has >= Pawn.Truck.Most() - 1 ? Amber : Cream,110,1);
+			}
 			else
 				Print(Beacons ? FString::Printf(TEXT("%d beacon%s"),Beacons,Beacons == 1 ? TEXT("") : TEXT("s")) : FString(TEXT("No beacons")),
 					X+206,Y+50,11,Beacons ? Cream : Soft,80,1);
@@ -571,14 +579,16 @@ struct FDials
 					Quad({Mid+A*4,Horizon+B*6},{Mid+A*6,Horizon+B*4},{Mid+A*14,Horizon+B*12},{Mid+A*12,Horizon+B*14},Hit);
 		}
 		const float Room = X-Margin-12;
-		if (Helm) Strip(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"),
+		if (Pawn.bFly) Strip(TEXT("[W A S D] Fly     [Space] Up     [C] Down     [E] Pick up or let go     [V] Nose camera     [N] Send it home"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (Helm) Strip(TEXT("[W S] Drive     [A D] Turn     [F] Autopilot     [Q] Set beacons     [Scroll] Bridge or outside view     [E] Leave the wheel"),
 			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 		else if (Hook) Strip(City.Crane.bGrab ? TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [E] Jaws     [R] Home and back     [Q] Change head     [Scroll] Zoom     [X] Leave") : City.Crane.Load < 0 ? TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [E] Hook on     [Q] Change head     [Scroll] Zoom     [X] Leave") : TEXT("[W A S D] Travel     [Space] Up     [Left mouse or C] Down     [Q R] Turn the load     [Scroll] Zoom     [E] Let go     [X] Leave"),
 			Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 		else if (Pawn.Where == ECityWhere::Aboard)
 			Strip(FString::Printf(TEXT("[Q] Route     [F] %s     [V] Reverse     [B] Build     [M] Map     [Tab] Requisitions"),City.bGo ? TEXT("Hold") : TEXT("Roll out")),
 				Margin,Height-Margin-15,Room,Cream,Rule,12,false);
-		else if (!Gun) Strip(TEXT("[M] Map     [Hold R] Winch home, without the cargo"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (Cart) Strip(TEXT("[W A S D] Drive     [Shift] Faster     [Space] Brake     [Left mouse] Shovel     [E] Get out     [N] Drone     [M] Map     [Hold R] Winch home, without the cargo"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
+		else if (!Gun) Strip(TEXT("[N] Drone     [M] Map     [Hold R] Winch home, without the cargo"),Margin,Height-Margin-15,Room,Cream,Rule,12,false);
 	}
 	void Sights()
 	{

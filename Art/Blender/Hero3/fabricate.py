@@ -1,7 +1,7 @@
 """Closed manufacturing primitives on the 53-bone millimetre block."""
 import os,json,sys
 from pathlib import Path
-import mesh,numpy as np
+import mesh,numpy as np,fibre
 from mesh import *
 here=Path(__file__).resolve().parent
 root=here.parents[1];out=root/'ExportHero3';proof=root/'Concepts/Hero';temp=Path(os.environ['TEMP'])/'wc3'
@@ -20,19 +20,37 @@ def mat(group,slot='Surface'):
   if k<3:link(node.outputs[0],sh.inputs[['Base Color','Roughness','Metallic'][k]])
   if k==3:
    nn=n.new('ShaderNodeNormalMap');nn.location=(-340,-160);nn.inputs[0].default_value=.84;link(node.outputs[0],nn.inputs[1]);link(nn.outputs[0],sh.inputs['Normal'])
+ if slot=='Surface':fibre.nodes(m,sh,nn,out)
  if group=='Drill':sh.inputs['Specular IOR Level'].default_value=.145
  if group=='Leather':sh.inputs['Specular IOR Level'].default_value=.31
  if slot in ('LampGlass','SmokeGlass'):
-  sh.inputs['Transmission Weight'].default_value=.7 if slot=='LampGlass' else .045;sh.inputs['IOR'].default_value=1.46
-  sh.inputs['Coat Weight'].default_value=.075
+  sh.inputs['Transmission Weight'].default_value=.80 if slot=='LampGlass' else .045;sh.inputs['IOR'].default_value=1.46
+  sh.inputs['Coat Weight'].default_value=.022
   if slot=='SmokeGlass':
-   m.node_tree.links.remove(sh.inputs['Base Color'].links[0]);sh.inputs['Base Color'].default_value=(.011,.008,.007,1);sh.inputs['Specular IOR Level'].default_value=.12
+   dim=n.new('ShaderNodeVectorMath');dim.operation='SCALE';dim.inputs['Scale'].default_value=.168;link(sh.inputs['Base Color'].links[0].from_socket,dim.inputs[0]);link(dim.outputs[0],sh.inputs['Base Color']);sh.inputs['Specular IOR Level'].default_value=.052;sh.inputs['Coat Weight'].default_value=.006
   else:
-   sh.inputs['Emission Color'].default_value=(1,.61,.26,1);sh.inputs['Emission Strength'].default_value=.18
+   m.node_tree.links.remove(sh.inputs['Base Color'].links[0]);sh.inputs['Base Color'].default_value=(.94,.83,.62,1)
+   sh.inputs['Emission Color'].default_value=(1,.61,.26,1);sh.inputs['Emission Strength'].default_value=.07
+ if slot=='LampGlass':
+  for key0 in ('Roughness','Normal','Metallic'):
+   for lk in list(sh.inputs[key0].links):m.node_tree.links.remove(lk)
+  sh.inputs['Emission Strength'].default_value=0
+  sh.inputs['Transmission Weight'].default_value=1
+  sh.inputs['Roughness'].default_value=.036
+  sh.inputs['Base Color'].default_value=(.985,.972,.94,1)
+  sh.inputs['IOR'].default_value=1.47
+  # Thin clear window. Most rays reach the reflector, the rest see the curved cover.
+  thin=n.new('ShaderNodeBsdfTransparent');mix=n.new('ShaderNodeMixShader');mix.inputs[0].default_value=.235
+  link(thin.outputs[0],mix.inputs[1]);link(sh.outputs[0],mix.inputs[2]);link(mix.outputs[0],next(a for a in n if a.type=='OUTPUT_MATERIAL').inputs[0])
+ if slot=='SmokeGlass':
+  sh.inputs['Specular IOR Level'].default_value=.135;sh.inputs['Coat Weight'].default_value=.11;sh.inputs['Coat Roughness'].default_value=.07
  if slot=='LampGlow':
-  sh.inputs['Emission Color'].default_value=(1,.63,.24,1);sh.inputs['Emission Strength'].default_value=10.0
+  sh.inputs['Emission Color'].default_value=(1,.63,.24,1);sh.inputs['Emission Strength'].default_value=2.65
  return m
-def signed(bm,fix=False):
+def determinant(f,origin):
+ (a,b,c),(d,e,g),(h,i,j)=[tuple(v.co[k]-origin[k] for k in range(3)) for v in f.verts]
+ return a*(e*j-g*i)+b*(g*h-d*j)+c*(d*i-e*h)
+def signed(bm,fix=False,drop=False):
  bm.normal_update();bm.faces.index_update();todo=set(bm.faces);neg=0;total=0
  while todo:
   f=todo.pop();q=[f];island=[]
@@ -42,7 +60,11 @@ def signed(bm,fix=False):
     for g in e.link_faces:
      if g in todo:todo.remove(g);q.append(g)
   total+=1;origin=island[0].verts[0].co
-  if sum((f.verts[0].co-origin).dot(f.normal)*f.calc_area() for f in island)<0:
+  volume=fsum(determinant(f,origin) for f in island)
+  if drop and abs(volume)<1e-16:
+   bmesh.ops.delete(bm,geom=list({v for face0 in island for v in face0.verts}),context='VERTS')
+   continue
+  if volume<0:
    neg+=1
    if fix:bmesh.ops.reverse_faces(bm,faces=island)
  bm.normal_update()
@@ -53,6 +75,44 @@ def close(name,bone,socket,group='Head'):
  for k in mslots:me.materials.append(mat(group,k))
  for j,k in indexes.items():me.polygons[j].material_index=mslots.index(k)
  lay=me.uv_layers.new(name='UVMap');lay.data.foreach_set('uv',[x for pair in mesh.coords for x in pair])
+ if name in ('Belt','Cup','Pouch','Glove_r','Glove_l','Boot_l','Boot_r','Sling','FP_Hide','Boiler'):
+  # Orthogonal hide and tin cuts, measured in metres, so long thin parts keep uniform grain.
+  for f in me.polygons:
+   idx=f.loop_start;u,v=lay.data[idx].uv;tile=int(u*4)+4*(3-int(v*4))
+   if name=='Boiler':
+    if tile!=15:continue
+   elif tile not in (0,1,2,3,4,5,8,10,12,13):continue
+   axis=max(range(3),key=lambda k:abs(f.normal[k]));a,b=[k for k in range(3) if k!=axis]
+   span=.188 if name in ('Pouch','Cup') else .142 if tile else .109
+   def wrap(x):return .04+.92*abs((x/span+1.31)%2-1)
+   for i in f.loop_indices:
+    p=me.vertices[me.loops[i].vertex_index].co;lay.data[i].uv=uv(tile,wrap(p[a]),wrap(p[b]))
+ if group=='Head':
+  # Stamp the return lips at a constant scale. Meridional UVs elongate
+  # tiny enamel chips along long, narrow turned edges.
+  for f in me.polygons:
+   u,v=lay.data[f.loop_start].uv;tile=int(4*u)+4*(3-int(4*v))
+   if tile not in (1,2,5,6,8,10,13,15) or (name=='HardHat' and f.center.z>1.714 and tile==1):continue
+   a=max(range(3),key=lambda k:abs(f.normal[k]));j0,j1=[k for k in range(3) if k!=a]
+   span=.105 if tile in (1,2,8,15) else .089
+   def tap(t):return .06+.88*abs((t/span+1.48)%2-1)
+   for li in f.loop_indices:
+    p=me.vertices[me.loops[li].vertex_index].co
+    lay.data[li].uv=uv(tile,tap(p[j0]),tap(p[j1]))
+ for j,slot in indexes.items():
+  if slot not in ('LampGlass','SmokeGlass'):continue
+  for i in me.polygons[j].loop_indices:
+   p=me.vertices[me.loops[i].vertex_index].co*1000
+   u,v=((p.y/71,(p.z-1761)/71) if slot=='LampGlass' else ((p.y-copysign(42,p.y))/66,(p.z-1651)/66))
+   lay.data[i].uv=uv(7,.5+u,.5+v)
+ if name.startswith('Boot'):
+  for f in me.polygons:
+   x,y=lay.data[f.loop_start].uv;tile=int(x*4)+4*(3-int(y*4))
+   if tile in (1,3,4,8):
+    for i in f.loop_indices:
+     p=me.vertices[me.loops[i].vertex_index].co*1000
+     lay.data[i].uv=uv(10,sat((p.x+100)/307),sat(p.z/184))
+ fibre.assign(me,name,group)
  ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob)
  gs={b:ob.vertex_groups.new(name=b) for b in set(k for w in mesh.ws for k in w)}
  for i,w in enumerate(mesh.ws):
@@ -60,7 +120,10 @@ def close(name,bone,socket,group='Head'):
    if v>.000001:gs[k].add([i],v,'REPLACE')
  bm=bmesh.new();bm.from_mesh(me)
  bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
- for f in bm.faces:f.smooth=len(f.verts)<7
+ for f in bm.faces:
+  f.smooth=len(f.verts)<7
+  if name=='Lamp' and f.material_index==0 and .111<f.calc_center_median().x<.135 and abs(f.normal.x)>.23:f.smooth=False
+  if name.startswith('Filter') and len(f.verts)==3:f.smooth=False
  for e in bm.edges:
   if e.is_manifold and e.calc_face_angle()>1.06:e.smooth=False
  bmesh.ops.triangulate(bm,faces=list(bm.faces));signed(bm,True)

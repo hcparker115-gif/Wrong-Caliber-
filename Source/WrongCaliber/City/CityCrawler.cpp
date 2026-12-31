@@ -14,7 +14,7 @@
 using namespace wc;
 
 const FCityThingDef kCityThings[int(ECityThing::Count)] = {{TEXT("Turret"), {42, 42}, 190}, {TEXT("Ammo hopper"), {98, 98}, 130}, {TEXT("Armour panel"), {17, 150}, 145}, {TEXT("Water-cooled gun"), {62, 62}, 120},
-	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}, {TEXT("Sale skip"), {72, 62}, 84}, {TEXT("Loading dock"), {150, 60}, 108}, {TEXT("Silo"), {126, 126}, 560}, {TEXT("Newsagent's"), {130, 180}, 285}, {TEXT("Gunsmith's"), {150, 200}, 285}, {TEXT("Signal cabin"), {150, 150}, 285}, {TEXT("Chemist's"), {150, 200}, 285}, {TEXT("Welder's"), {150, 200}, 285}, {TEXT("Pawnbroker's"), {150, 200}, 285}, {TEXT("Wrecked car"), {210, 90}, 140}, {TEXT("Wrecked bus"), {550, 140}, 260}, {TEXT("Four-barrel station"), {190, 190}, 430}, {TEXT("Twin forty station"), {190, 190}, 430}, {TEXT("Press hall"), {440, 200}, 520}, {TEXT("Assembly shop"), {190, 190}, 445}, {TEXT("Hand press"), {63, 68}, 120}, {TEXT("Return bin"), {56, 56}, 60}, {TEXT("Drop hopper"), {110, 110}, 126}, {TEXT("Belt"), {48, 44}, 50}, {TEXT("Caliber picker"), {50, 50}, 130}, {TEXT("Edge belt"), {48, 44}, 50}};
+	{TEXT("Receiving depot"), {250, 250}, 260}, {TEXT("Control house"), {200, 160}, 300}, {TEXT("Gun bench"), {45, 110}, 190}, {TEXT("Courier pad"), {330, 220}, 0}, {TEXT("Sale skip"), {72, 62}, 84}, {TEXT("Loading dock"), {150, 60}, 108}, {TEXT("Silo"), {126, 126}, 560}, {TEXT("Newsagent's"), {130, 180}, 285}, {TEXT("Gunsmith's"), {150, 200}, 285}, {TEXT("Signal cabin"), {150, 150}, 285}, {TEXT("Chemist's"), {150, 200}, 285}, {TEXT("Welder's"), {150, 200}, 285}, {TEXT("Pawnbroker's"), {150, 200}, 285}, {TEXT("Wrecked car"), {210, 90}, 140}, {TEXT("Wrecked bus"), {550, 140}, 260}, {TEXT("Four-barrel station"), {190, 190}, 430}, {TEXT("Twin forty station"), {190, 190}, 430}, {TEXT("Press hall"), {440, 200}, 520}, {TEXT("Assembly shop"), {190, 190}, 445}, {TEXT("Hand press"), {63, 68}, 120}, {TEXT("Return bin"), {56, 56}, 60}, {TEXT("Drop hopper"), {110, 110}, 126}, {TEXT("Drone cradle"), {134, 118}, 120}, {TEXT("Belt"), {48, 44}, 50}, {TEXT("Caliber picker"), {50, 50}, 130}, {TEXT("Edge belt"), {48, 44}, 50}};
 static const TCHAR* Txt(ECityTrigger T) { static const TCHAR* N[] = {TEXT("Direct trigger"), TEXT("Line-up trigger"), TEXT("Two-beat trigger")}; return N[int(T)]; }
 static const TCHAR* Txt(ECityOddity T) { static const TCHAR* N[] = {TEXT("Plain muzzle"), TEXT("Arc coil"), TEXT("Long glass")}; return N[int(T)]; }
 // Centreline of the starboard intake tread, from the art. Port is its mirror.
@@ -144,7 +144,7 @@ void AWCCity::Setup(AWCField* InField, AWCMobs* InMobs, AWCFx* InFx, const TArra
 	TrayMix = WCA::AddInstanced(this, RootComponent, WCA::Mesh(TEXT("Pile_L0")), false, false); { TArray<FTransform> H; H.Init(GNo, 26); TrayMix->AddInstances(H, false, false, false); }
 
 	// The courier: an unmanned freight drone with two bulk bins.
-	SkiffRoot = Node(RootComponent, FVector::ZeroVector);
+	Drone.Begin(this); SkiffRoot = Node(RootComponent, FVector::ZeroVector);
 	if (WCA::Mesh(TEXT("Courier_Skiff"))) { Mesh(TEXT("Courier_Skiff"), SkiffRoot, FVector::ZeroVector); Mesh(TEXT("Courier_Skiff_Lens"), SkiffRoot, FVector::ZeroVector); }
 	else { Box(SkiffRoot, FVector(0, 0, 60), R0, FVector(420, 180, 50), TEXT("M_Metal")); for (float X : {-220.f, 220.f}) for (float Y : {-130.f, 130.f}) Box(SkiffRoot, FVector(X, Y, 90), R0, FVector(140, 140, 30), TEXT("M_Hazard")); }
 	for (const FVector& At : {FVector(220, 100, 112), FVector(220, -100, 112), FVector(-220, 100, 112), FVector(-220, -100, 112)}) if (WCA::Mesh(TEXT("Courier_Fan"))) Fans.Add(Mesh(TEXT("Courier_Fan"), SkiffRoot, At));
@@ -420,6 +420,7 @@ void AWCCity::MakeParts(FCityThing& T, USceneComponent* Parent, bool bGhost)
 		if (bJig) { auto* H = WCA::Mesh(TEXT("SV_DieHead")) ? WCA::AddMesh(this, N, TEXT("SV_DieHead"), FTransform(JigHead(0))) : WCA::AddBox(this, N, JigHead(0), FRotator::ZeroRotator, FVector(50, 60, 24), TEXT("M_Metal"), true, false); T.Parts.Add(H); if (!bGhost) T.Moves.Add(H); if (T.R == Round::Count) T.R = Round(Caliber); } if (bGhost) break;
 		T.Sign = NewObject<UTextRenderComponent>(this); T.Sign->SetupAttachment(N); T.Sign->SetRelativeLocationAndRotation(bJig ? FVector(-20.6f, 0, 109) : FVector(0, 59.5, 27), FRotator(0, bJig ? 180 : 90, 0)); T.Sign->SetWorldSize(bJig ? 6 : 10); T.Sign->SetHorizontalAlignment(EHTA_Center); T.Sign->SetVerticalAlignment(EVRTA_TextCenter); T.Sign->SetTextRenderColor(FColor(235, 214, 160)); T.Sign->RegisterComponent(); AddInstanceComponent(T.Sign); break;
 	}
+	case ECityThing::Cradle: if (!Add(TEXT("DR_Pad"))) Box(FVector(0, 0, 4), FVector(240, 220, 8)); break;
 	case ECityThing::DropBin: if (!Add(TEXT("SV_Grab_Hopper"))) Box(FVector(0, 0, 62), FVector(220, 220, 124)); break;
 	case ECityThing::Hopper:
 		Add(TEXT("AmmoHopper")); if (bGhost) break;
@@ -925,7 +926,7 @@ void AWCCity::Advance(float Dt)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(WCCity_Advance);
 	Time += Dt; if (Lock > 0) Lock -= Dt; Heat = FMath::Max(0.f, Heat - Dt * (1.1f + Heat * .022f)); const float Mend = 1 + 3 * Perk(ECityThing::Welder); if (Lock <= 0) HouseHP = FMath::Min(HouseMax(), HouseHP + Dt * 2.5f); for (auto& T : Things) if (T.Is(ECityThing::Panel)) T.HP = FMath::Min(PanelMax(), T.HP + Dt * 1.5f * Mend);
-	Works(Dt); Tower.Advance(Dt); Attic.Advance(Dt); Crane.Advance(Dt); ShowPlots(); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } Ladder(Dt); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); Draw(Dt); Train.Advance(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
+	Works(Dt); Tower.Advance(Dt); Attic.Advance(Dt); Crane.Advance(Dt); Drone.Advance(Dt); ShowPlots(); Roll(Dt); Scoop(Dt); Sort(Dt); Feed(Dt); Guns(Dt); FlySkiff(Dt); Orders.Advance(Dt); if (Sorted >= NextMark) { NextMark += 9000; ++Marks; Sound(TEXT("Unlock_Chime")); if (Toast) Toast(TEXT("One round in the tray is warm, and belongs in no bin. It has been put on the bench.")); } Ladder(Dt); for (auto& L : BackLamps) L->SetVisibility(Drive.V < -5); Draw(Dt); Train.Advance(Dt); if (Drive.V > 5) Fx->Play(TEXT("Wall_Hit"), 3, Frame().Out(FVector(900 + Ship::Sx, 0, 100)), .10f, .55f, 5000);
 }
 
 // ---------------------------------------------------------------- requisitions

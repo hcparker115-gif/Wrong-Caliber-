@@ -105,7 +105,7 @@ void AWCRigs::Die(FCityRig& Q)
 	for (int32 k = 0; k < 6; ++k) { const FVector2D o = CityTurn(FVector2D(-560 + k * 220, Rng.FRandRange(-260.f, 260.f)), Q.Yaw); Fx->Explosion(FVector(Q.P + o, Q.Z + 180 + 60 * (k & 1)), 420); } Fx->Play(TEXT("Wall_Breach"), 1, FVector(Q.P, 300), 1.f, .1f, 20000);
 	// What it had collected goes back on the road.
 	for (int32 k = 0; k < 90; ++k) { const FVector2D o = CityTurn(FVector2D(Rng.FRandRange(860.f, 1350.f), 0), Rng.FRandRange(0.f, 360.f)); Field->Pour(AWCField::IX(Q.P.X + o.X), AWCField::IY(Q.P.Y + o.Y), 45); }
-	City->Money += 1800; City->MoneyFlash = City->Time; City->Xp += 900; City->XpFlash = City->Time; Say(TEXT("RETURNED TO SENDER"), TEXT("$1,800, and their spare parts are all over the road. Take the cart.")); if (OnWreck) OnWreck(Q.P, Q.Yaw);
+	City->Money += 1800; City->MoneyFlash = City->Time; City->Xp += 900; City->XpFlash = City->Time; Say(TEXT("RETURNED TO SENDER"), TEXT("$1,800, and their spare parts are all over the road. Take the truck.")); if (OnWreck) OnWreck(Q.P, Q.Yaw);
 }
 
 void AWCRigs::Crushed(int32 W)

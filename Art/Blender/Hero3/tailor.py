@@ -1,5 +1,6 @@
 """Pattern pieces fitted on collision forms and pressed in the bind pose."""
 from fabricate import *
+from seams import smooth,dense,sew_yoke
 def fold(x,w):
  return gauss(x,w)-.76*gauss(x+w*1.49,w*1.22)
 def grid(spec,n,form):
@@ -99,22 +100,22 @@ def press():
  (out/'drape.json').write_text(json.dumps(stats,indent=1))
 
 def panels():
- with np.load(temp/'panels.npz') as f:return {int(k):[[V(p) for p in r] for r in f[k]] for k in f.files}
+ with np.load(temp/'cut.npz') as f:return {int(k):[[V(p) for p in r] for r in f[k]] for k in f.files}
 def lookup(rows,j,u,off=0):
  i=min(int(j),len(rows)-2);n=len(rows[0]);k=floor(u);p=rows[i][k%n].lerp(rows[i][(k+1)%n],u-k);q=rows[i+1][k%n].lerp(rows[i+1][(k+1)%n],u-k)
  return p.lerp(q,j-i)+off*radial(tau*u/n-pi)
 def hem(rows,a,e,b):
  w=len(rows[0]);vals=[a,.65*a+.35*e,.35*a+.65*e,e]
- rr=[[lookup(rows,t,u,1.85) for u in range(w)] for t in vals]+[[lookup(rows,t,u,-.85) for u in range(w)] for t in vals[::-1]]
+ rr=[[lookup(rows,t,u,3.55) for u in range(w)] for t in vals]+[[lookup(rows,t,u,-.85) for u in range(w)] for t in vals[::-1]]
  connect(rr,[1,11,1,1,1,1,1,1],b)
 def chest(rows):
  b=trunk
- skin(rows,0,b)
- for i in (12,36):tube([r[i] for r in rows],1.95,2,b,5)
- for j in (4,6,24):wire(rows[j],1.79,2,b,5)
+ # The yoke and sleeves are a single cut surface.
+ for i in (12,36):tube([r[i] for r in rows[:21]],1.95,2,b,5)
+ for j in (3,4):wire(smooth(rows[j]),1.65,2,b,5)
  for s in signs:
   def p(u,v,dx=0):
-   ang=24+s*(2.03+u*5.4+.28*sin(3*v));j=13.45+v*8.45-u*(.58+1.39*v)-s*.23
+   ang=24+s*(1.49+u*4.35+.19*sin(3*v));j=13.45+v*8.45-u*(.58+1.39*v)-s*.23
    return lookup(rows,j,ang,2.4+dx+9.6*sin(pi*u)*sin(pi*v)+v*5+1.81*sin(u*8+v*3))
   grid=[[p(i/8,k/8) for i in range(9)] for k in range(9)]
   rim=sheet(grid,-X*3.2,2,b)
@@ -128,9 +129,11 @@ def chest(rows):
   flap=[]
   for x,y,z,dx,dy,dz in [(-7,82,1520,6,19,-26),(31,76,1517,8,29,-24),(68,57,1504,7,38,-24),(91,34,1474,17,57,-23),(99,26,1432,13,39,-16),(122,6,1386,2,9,-7)]:
    flap.append([V((x+t*dx+6*sin(pi*t),s*(y+t*dy),z+t*dz+3.5*sin(pi*t))) for t in (0,.22,.55,.83,1)])
-  edge=sheet(flap,V((-4,-2*s,-4)),0,b);wire(edge,2.48,2,b,6)
-  sewing([r[3]+X*1.4 for r in flap],.82,7,b,8.7)
-  stud(flap[3][2]+X*3,5.2,6,b,X,12)
+  flap=[smooth(r,False) for r in flap]
+  for _ in range(2):flap=[list(r) for r in zip(*[smooth(col,False) for col in zip(*flap)])]
+  edge=sheet(flap,V((-6,-3*s,-5)),0,b);wire(edge,3.25,2,b,8)
+  sewing([r[6]+X*1.7 for r in flap],.8,7,b,8.7)
+  stud(flap[12][4]+X*3,5.2,6,b,X,12)
   # Rear patch pockets double turned at the opening.
   rear=[[lookup(rows,15+j*.69,.1+s*(1.21+k*.81),2.92+3.3*sin(j*.5)) for k in range(9)] for j in range(8)]
   tube(rear[0],1.89,2,b,4)
@@ -144,24 +147,32 @@ def chest(rows):
  path=[row[24]+X*4.1 for row in rows[:25]]
  stripe(path,25,2,b,Y,5)
  for s in signs:tube([p+X*2+Y*s*10.3 for p in path],1.6,2,b,4)
- for z in (7,13,16,19,22,24):stud(path[z]+X*3,5,6,b,X,10)
+ for z in (13,16,19,22,24):stud(path[z]+X*3,5,6,b,X,10)
 def trouser(rows,s):
- b=leg(s);skin(rows,12+int(s>0),b)
+ from mathutils.bvhtree import BVHTree
+ b=leg(s);outer=[smooth(r) for r in rows];skin(outer,12+int(s>0),b)
+ def surface(grid,wrap):
+  m=len(grid[0]);return BVHTree.FromPolygons([p for r in grid for p in r],[(j*m+i,j*m+(i+1)%m,(j+1)*m+(i+1)%m,(j+1)*m+i) for j in range(len(grid)-1) for i in range(m-1+int(wrap))])
+ twill=surface(outer,True)
  tube([r[16+s*8]+Y*s*1.25 for r in rows],2.16,2,b,5)
  for j in (1,2):wire(rows[j],1.75,2,b,5)
- hem(rows,13.4,16.7,b)
+ hem([smooth(r) for r in rows],11.9,15.05,b)
  def repair(u,v):
   k=16+(.31 if s<0 else -.24)+u*((5.12 if s<0 else 4.72)-.71*abs(v)**5)+.23*sin(v*3+s)
-  j=22.21+s*.55+v*((5.74 if s<0 else 5.21)-.43*abs(u)**4)+.39*u*s
+  j=22.82+s*.31+v*((5.74 if s<0 else 5.21)-.43*abs(u)**4)+.39*u*s
   return lookup(rows,j,k,4.27+1.13*sin(4*u+2*v)+.72*sin(v*8))
  grid=[[repair(k/6-1,j/6-1) for k in range(13)] for j in range(13)]
+ leather=surface(grid,False)
  border=sheet(grid,lambda p:-V((p.x-9,p.y-113*s,0)).normalized()*4,3 if s<0 else 8,b)
  wire(border,1.65,8,b,5)
  for i,p in enumerate(border):
   if i%17==2:continue
   q=border[(i+1)%len(border)];n=V((p.x-9,p.y-113*s,0)).normalized();t=(q-p).normalized();perp=n.cross(t)
-  a=p.lerp(q,.53);skew=perp*(5+sin(i*3))*1.15+t*(1.75+1.6*sin(i*1.379+s))
-  tube([a-skew-n*2,a+n*3.5,a+skew-n*2],1.18,7,b,4)
+  a=p.lerp(q,.53);skew=perp*(3.85+.54*sin(i*3))+t*(1.03+.85*sin(i*1.379+s))
+  if skew.dot(grid[6][6]-a)<0:skew=-skew
+  inside=leather.find_nearest(a+skew)[0]
+  outside=twill.find_nearest(a-skew)[0]
+  tube([inside-n*2.9,inside+n*.42,a+n*1.84,outside+n*.38,outside-n*3.2],.9,7,b,5)
  if s<0:
   tube([p+X*1.5 for p in grid[6]],1.52,8,b,4)
   sewing([p+X*2.8 for p in grid[6]],.7,7,b,9)
@@ -179,10 +190,22 @@ def trouser(rows,s):
   line=sheet(lid,-n*4,2,b);wire(line,1.4,2,b,4)
   for p in [lid[1][1],lid[1][-2]]:stud(p+n*1.55,4,6,b,n,8)
 def sleeve(rows,s):
- b=arm(s);skin(rows,9+int(s>0),b)
+ b=arm(s)
+ # Underlay the set-in sleeve. This closed return follows the humeral socket
+ # while the outer cloth interpolates into the yoke above it.
+ aft='upperarm'+side(s)
+ # Mobile internal gusset lives inside the continuous armscye.
+ oval((0,s*196,1413),(36,34,30),9+int(s>0),aft,18,10)
+ if s<0:
+  # Concealed elbow return, attached to the upper sleeve at the armature hinge.
+  def elbow_return(q):
+   groups=b(q)
+   return {key:.87*w+(.13 if key==aft else 0) for key,w in groups.items()}
+  oval((0,-294,1167),(29,29,40),9,elbow_return,18,10)
+ # Armscye sewn into the torso in seams.sew_yoke.
  hem(rows,17.25,20.68,b)
- wire(rows[23],1.87,2,b,5)
- tube([r[16+8*s] for r in rows[:25]],1.51,2,b,5)
+ # A stitched set-in seam replaces the circumferential shoulder band.
+ tube([r[16+8*s] for r in rows[:29]],1.51,2,b,5)
  # Rolled hem has a turned inner wall. The fold winds slightly towards the outside.
  cuff=[]
  for j,(z,r) in enumerate([(1009,48),(1010,55),(1015,61),(1026,66),(1041,68),(1052,65),(1059,69),(1068,68),(1076,63),(1076,56),(1061,51),(1023,44)]):
@@ -192,7 +215,7 @@ def sleeve(rows,s):
    p=V((36-.232*(z-1020)+rr*cos(a),s*(326-.204*(z-1020))+rr*.965*sin(a),z+7.7*sin(a)*s+4.3*cos(2*a+s)+3*sin(a*3+.2*j)))
    row.append(p)
   cuff.append(row)
- connect(cuff,8,b)
+ connect([smooth(r) for r in cuff],8,b)
  for k in (2,6):wire(cuff[k],1.9,2,b,5)
  sewing(cuff[3]+[cuff[3][0]],.8,7,b,9)
  for k in range(8,25,3):
@@ -201,7 +224,7 @@ def sleeve(rows,s):
  loft([(z,x,y*s,r,w) for z,x,y,r,w in fore],14,b,28,.94,lambda p,j,a:p+radial(a)*(1.06*cos(3*a+.021*p.z)+1.2*gauss(a-1*s,.22)))
 def build():
  q=panels()
- begin();chest(q[0])
+ begin();sew_yoke(q);chest(q[0])
  for s in signs:sleeve(q[9+int(s>0)],s)
  close('Boiler','spine_03',(0,0,1416),'Drill')
  begin()

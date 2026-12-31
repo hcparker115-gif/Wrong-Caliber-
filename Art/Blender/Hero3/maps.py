@@ -88,10 +88,12 @@ def bake(atlas):
    if j==5 and not head:
     rust=sat(.54*d+.33*e+.22*b-.21);color=mix(color,rgb('774428'),rust*.69);height+=rust*.25
   if head and j==7:
-   color[:]=rgb('B7B4AB');scratch=np.zeros_like(f)
+   color[:]=rgb('423B30');scratch=np.zeros_like(f)
    for _ in range(56):
     q,k,r=rng.random(3);scratch+=g((v-q)-(u-k)*(r-.5)*1.3,.00089)*g(u-k,.054)
-   rough=.22+.024*f+.53*scratch;height=.016*f+.14*scratch;soil*=0
+   scratch+=sat(.52*d+.63*e+.57*f-.96)*.68
+   color+=scratch[...,None]*rgb('B3966F')
+   rough=.205+.04*b+.024*f+.72*scratch;height=.071*f+.46*scratch;soil*=0
   if head and j==9:
    mesh=(cos(178*pi*u)+cos(178*pi*v))*.5;height+=.37*mesh;color+=mesh[...,None]*16
   if (suit and j in [0,1,2,7,8,9,10,11,12,13,15]) or (atlas=='Leather' and j in [0,7,9,11]):
@@ -115,7 +117,7 @@ def bake(atlas):
      clean=np.clip(.40*fine+.61*mottled,-14,18)
      color+=clean[...,None]*.64
      oil=sat(.34*b+.28*a+.14*d+.09*e-.51)*(g(v-.71,.24) if j>=12 else g(v-.21,.24))
-     dust=sat(.47*b+.46*d+.57*e+.54*f-1.02)*(.99 if j>=12 else .72)
+     dust=sat(.47*b+.46*d+.57*e+.54*f-1.02)*(.65 if j>=12 else .58)
      color=mix(color,rgb('201D17'),oil*.82);color=mix(color,rgb('B09670'),dust*.74)
      height+=dust*.13-.095*oil;soil+=oil
      if (tmp/'panels.npz').exists():
@@ -128,22 +130,44 @@ def bake(atlas):
       seam=g(abs(u-.5)-.25,.0027);stitch=seam*(sin(v*316*pi)>.18)
       height+=2.8*fold+.47*seam+.54*stitch
       color*=1+(.14*fold+.12*seam+.17*stitch)[...,None]
-   if suit and j==1:tag=1
+   if suit and j==1:tag=None # protected visibility tape
    if suit and j==11:rough-=.23;metal+=.31
    if atlas=='Leather' and j==11:
     color*=1-.53*(g(u-.18,.011)+g(u-.224,.005)+g(u-.83,.009))[...,None];color[:,:,0]+=29*g(u-.18,.012)
   if suit and j==14:
    skin=sample(ref,462+15*u,438+32*v);color=mix(color,remove_light(skin,base),.53+0*a)
    height=.051*f+.022*e;rough-=.08
+  if atlas=='Leather' and j in (0,1,2,3,4,8,10,12,13):
+   rub=sat(.74*g(edge,.059)+.23*b+.25*e+.32*d-.34)
+   color*=rgb('978F9B')/255
+   color+=rub[...,None]*rgb('594434')
+   height+=.28*rub
+  if atlas=='Leather' and j==5:color+=rgb('463D2D')
   if head and j in (0,3,4,5,6,11,12):color*=.73;rough+=.06
   if suit and j in (0,2,9,10,12,13):
    color*=rgb('B59C87')/255
    color+=sat(.75*e+.62*f+.53*d+.4*b-1.75)[...,None]*rgb('54422B')
-  if suit and j in (3,8,15):color*=.69
-  if suit and j in (1,11):color*=.89
+  if suit and j in (3,8,15):
+   color*=.6
+   color+=sat(.59*d+.62*e+.42*f+.3*b-.88)[...,None]*rgb('574834')
+  if suit and j in (1,11):color*=.78
   if head and j in (5,6,10,13):
    color+=sat(.57*d+.72*e+.33*f-1.24)[...,None]*rgb('726F65')
    color*=1-.28*sat(.42*a+.5*b+.3*d)[...,None]
+  if head and j in (1,2,4,5,6,8,11,15):
+   wear=sat(.65*e+.47*d+.49*b+.34*f+.85*g(edge,.054)-1.1)
+   color+=wear[...,None]*rgb('735735')
+   if j==11:color*=rgb('938A87')/255
+   if j==2:
+    color*=rgb('B1BB7C')/255
+    color[:,:,0]+=7
+   if j==8:color+=rgb('231400')
+   height+=wear*.43
+  if atlas=='Leather' and j==0:
+   ribbing=cos(96*pi*u+sin(v*21)*.62)*sin(408*pi*v)
+   color=rgb('624C36')+(ribbing*17+e*8+d*6+b*4)[...,None];height=.4*ribbing+.13*d
+  if suit and j==14:color*=.80;color+=((e*4+d*6+b*5+a*5)+sat(e+.45*f-1.47)*14)[...,None]
+  if suit and j==15:color*=.84
   soil=sat(soil)
   color*=1-.47*soil[...,None];metal*=1-.74*soil
   gy,gx=np.gradient(height);n=np.stack([-gx,gy,np.ones_like(gy)],2);n/=np.linalg.norm(n,axis=-1,keepdims=True)

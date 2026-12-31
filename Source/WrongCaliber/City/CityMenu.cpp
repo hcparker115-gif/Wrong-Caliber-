@@ -651,7 +651,7 @@ void Shop(Press& P, AWCCity& City, const TArray<int32>& Items, int32 Dept, int32
 	if (Items.IsEmpty())
 	{
 		P.Text(TEXT("BENCH EMPTY"),180,413,25,Gold);
-		P.Text(TEXT("Bring a crate of parts home in the cart."),180,474,19,Paper,false);
+		P.Text(TEXT("Bring a crate of parts home in the truck."),180,474,19,Paper,false);
 		P.Text(TEXT("The bench can copy what you find."),180,512,19,Paper,false);
 	}
 	P.Sheet(1062,334,698,528,30,Paper);

@@ -6,7 +6,7 @@ import glob, json, os, re, sys
 import cv2, numpy as np
 cv2.setNumThreads(4)
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); out = os.path.join(root, 'Intermediate', 'Packed'); os.makedirs(out, exist_ok=True)
-SHIP = re.compile(r'(BW\d?_|BT_|City_|SV_|UP_|WK_|Cart_Body|Cart_Steer)'); NOT = re.compile(r'.*(_Lens|_Surface\w*|_Window|_Fill|BigSkiff.*|PostBox|ToolRoll|PacketFlag|BlankingPlate)$'); SIGN = re.compile(r'(UP_|WK_|SV_|BW_Board)')      # cream on these is lettering
+SHIP = re.compile(r'(BW\d?_|BT_|City_|SV_|UP_|WK_|TK_|DR_|Cart_Body|Cart_Steer)'); NOT = re.compile(r'.*(_Lens|_Glass|Blur|_Surface\w*|_Window|_Fill|BigSkiff.*|PostBox|ToolRoll|PacketFlag|BlankingPlate)$'); SIGN = re.compile(r'(UP_|WK_|SV_|BW_Board)')      # cream on these is lettering
 FACTORY = {'main': (.031, .155, .150), 'trim': (.604, .258, .011), 'panel': (.72, .66, .44)}
 
 
