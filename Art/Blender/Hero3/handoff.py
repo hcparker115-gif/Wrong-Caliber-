@@ -56,6 +56,13 @@ def inspect():
    f=art/('Hero3_0'+str(i)+'_'+key+'.png');assert f.stat().st_size>10000
   assert (base.parent/'Blender/Scenes'/('Hero3_0'+str(i)+'.blend')).is_file()
  assert (art/'Hero3_Mix.png').is_file() and (art/'Hero3_Silhouette.png').is_file()
+ readback=json.loads((deck/'SceneReadback.json').read_text())
+ assert set(readback)==set(labels[1:])
+ assert all(r['actions']==19 and not r['missing_images'] for r in readback.values())
+ assert all(readback[c]['frames']==998 and not readback[c]['errors'] for c in ('02','04'))
+ assert readback['05']['bones']==['upperarm_l','upperarm_r']
+ assert sum(r.get('values',0) for r in readback.values())==19960
+ print('scene readback',len(readback),'scenes, 19960 driven values')
  jacket=json.loads((deck/'02/ApronSweep.json').read_text())
  assert len(jacket)==998 and not any(p['contacts'] for p in jacket)
  for c,f,n in [('02','Apron',19),('04','Hose',1)]:

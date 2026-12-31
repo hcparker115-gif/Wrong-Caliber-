@@ -102,7 +102,7 @@ void FCityDrone::Show(float Dt)
 
 // ---------------------------------------------------------------- the handset
 void AWCCityPlayer::SetFly(bool b)
-{
+{ if (b) SelfYaw = GetControlRotation().Yaw - (Rides() ? GM->City->Frame().Yaw : 0);
 	auto& Q = GM->City->Drone; if (b == bFly) return; if (b) { FString Why; if (Where == ECityWhere::Crane || Where == ECityWhere::Gun || Where == ECityWhere::Helm || (Where == ECityWhere::Cart && FMath::Abs(CartV) > 120) || BoxN > 0 || Rung >= 0) Why = TEXT("Both hands, please"); if (Q.S == FCityDrone::Parked && Q.Rounds <= 0) Q.Kind = Mine(); if (Why.IsEmpty()) Q.Start(Why); if (!Why.IsEmpty()) { GM->Toast(Why); GM->Fx->PlayUI(TEXT("Error_Buzz"), .2f); return; } SetPlan(false); SetBuild(false); SetMap(false); CartV = 0; FlyBody = GetController() ? GetController()->GetControlRotation() : FRotator::ZeroRotator; Look(Q.PadYaw(), -12); FlyCam = Q.P; FlyHP = HP; }
 	else { Q.Home(); Look(FlyBody.Yaw, float(FRotator::NormalizeAxis(FlyBody.Pitch))); } bFly = b; GM->Fx->PlayUI(TEXT("Purchase_Clunk"), .35f);
 }

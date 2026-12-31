@@ -84,7 +84,7 @@ def publish():
  (dst/'Geometry.json').write_text(json.dumps({k:v for k,v in report.items() if k not in ('Yoke','Sleeves')},indent=1))
  (dst/'Kit.json').write_text(json.dumps(dict(slots=dock.slots,requires=({"04_AirLine":["04_DemandValve","04_AirBank"]} if number=="04" else {}),files=files,sockets=anchors,first_person=[k for k in files if 'FP_' in k],lods=lods),indent=1))
  print('LOD',lods,flush=True)
-if mode in ('rear','poster','trim','touch','all','model','proof'):save()
+if mode in ('rear','poster','trim','touch','all','model','proof','tracks'):save()
 if mode=='poster':
  front();nolights();dock.cleanpose(arm);light(1.28)
  for j in [2,8]:

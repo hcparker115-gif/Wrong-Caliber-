@@ -472,7 +472,7 @@ struct FDials
 		Print(FK::Of(Sel,Set).Does,X+16,Ry+16,12,Cream,W-32,0,false); Box(X+12,Ry+38,W-24,1,Rule); Print(FK::SetName(Set),X+16,Ry+54,13,Q.Whole(Set) ? Mint : Amber,240); Print(FString::Printf(TEXT("%d of 5 on"),FMath::Min(5,Q.Worn(Set))),X+W-16,Ry+54,12,Q.Whole(Set) ? Mint : Soft,90,1); Print(FK::SetDoes(Set),X+16,Ry+76,11,Soft,W-32,0,false);
 		int32 n = 0; for (int32 k = 1; k < FK::Stats; ++k) n += Q.Sum(k) > 0; const float Vx = Width-Margin-280, Vy = Y; Sheet(Vx,Vy,280,60+FMath::Max(1,n)*26); Print(TEXT("WHAT IT ALL DOES"),Vx+14,Vy+18,12,Soft,250); Box(Vx+12,Vy+36,256,1.5f,Rule); float Sy = Vy+54; if (!n) Print(TEXT("Keeps you decent"),Vx+14,Sy,13,Cream,250);
 		for (int32 k = 1; k < FK::Stats; ++k) if (const float v = Q.Sum(k); v > 0) { Print(FK::StatName(k),Vx+14,Sy,13,Cream,180); Print(FString::Printf(TEXT("%.0f%%"),v*100),Vx+266,Sy,14,Mint,60,1); Sy += 26; }
-		Strip(TEXT("[W S] Where     [A D] What     [X] As much of this set as you have     [E] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
+		Strip(TEXT("[W S] Where     [A D] What     [X] As much of this set as you have     [Mouse] Turn round     [Wheel] Closer     [E] Done"),Mid,Height-Margin-15,Width-2*Margin,Cream,Amber,12);
 	}
 	void Stroke(V A, V B, float Wide, Dye Pigment) { V D = B-A; const float L = D.Size(); if (L < .01f) return; D *= Wide*.5f/L; const V S(-D.Y,D.X); Quad(A+S,B+S,B-S,A-S,Pigment); }
 	void Chart()

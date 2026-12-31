@@ -6,6 +6,7 @@
 #include "City/CityCrawler.h"
 #include "City/CityTruck.h"
 #include "City/CityKit.h"
+#include "CityFigure.h"
 #include "CityPlayer.generated.h"
 class UCameraComponent; class AWCCityMode; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UInstancedStaticMeshComponent;
 
@@ -36,7 +37,7 @@ public:
 	// ---- rearranging the deck
 	bool bBuild = false; TArray<FCityPick> Kit; int32 Slot = 0; int32 Held = -1; float Turn = 0; FVector2D PutAt = FVector2D::ZeroVector; bool bPutOk = false, bTubTurn = false; FString PutWhy; void SetBuild(bool b); void ListKit(); bool Place();
 	int32 Open = 0, OpenRow = 0; FCityMake Want; FString OpenWhy; void SetOpen(int32 Id); void Forge(float Dt);      // a gun of the player's own, opened up. Open is its number
-	bool bPaint = false; int32 PaintRow = 0; FCityPaint PaintWas; float PaintFar = 1, PaintHeld = 0; void SetPaint(bool b); void Painting(float Dt); UPointLightComponent* Lantern = nullptr; /* owned by the actor, which keeps it */ int32 Panel = 0, PanelRow = 0; float PanelFar = 1; FString PanelWhy; FCityKit Wear; FCityTruck Try; void SetPanel(int32 k); void Panels(float Dt); void YardCost(double& S, double& M, bool& bCan) const; /* Panel: 1 the truck, 2 the wardrobe, CityKit.cpp */ bool Busy() const { return Panel || Open || bPaint || bMap || bFly; } bool bFly = false, bNose = false; FRotator FlyBody; FVector FlyCam = FVector::ZeroVector; float FlyHP = 0; void SetFly(bool b); void Fly(float Dt); bool bMap = false; void SetMap(bool b); void ReadMap(float Dt);      // choosing the ship's colors
+	bool bPaint = false; int32 PaintRow = 0; FCityPaint PaintWas; float PaintFar = 1, PaintHeld = 0; void SetPaint(bool b); void Painting(float Dt); FCityFigure Self; float SelfYaw = 0, Mirror = 0, MirrorFar = 1; void ShowSelf(float Dt); UPointLightComponent* Lantern = nullptr; /* owned by the actor, which keeps it */ int32 Panel = 0, PanelRow = 0; float PanelFar = 1; FString PanelWhy; FCityKit Wear; FCityTruck Try; void SetPanel(int32 k); void Panels(float Dt); void YardCost(double& S, double& M, bool& bCan) const; /* Panel: 1 the truck, 2 the wardrobe, CityKit.cpp */ bool Busy() const { return Panel || Open || bPaint || bMap || bFly; } bool bFly = false, bNose = false; FRotator FlyBody; FVector FlyCam = FVector::ZeroVector; float FlyHP = 0; void SetFly(bool b); void Fly(float Dt); bool bMap = false; void SetMap(bool b); void ReadMap(float Dt);      // choosing the ship's colors
 	int32 LookAt = -1;                                                        // the thing under the crosshair
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera; bool Aiming() const { return Aim > .5f; }
 	void Walk(float Dt); int32 Rung = -1; bool bClimbUp = false, bOnRung = false; void Grab(int32 k); void Climb(float Dt);

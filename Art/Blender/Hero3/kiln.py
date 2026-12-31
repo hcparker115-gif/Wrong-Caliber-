@@ -16,7 +16,8 @@ if job=='kit02first':
  shot('02_First',(40,0,1633),-44,-8,715,719,403,4)
  shot('02_FirstBib',(50,0,1279),-35,3,700,716,630,4)
 
-if job.startswith('mixkit'):exec(compile((h/'mixtures.py').read_text(),'mixtures','exec'))
+if job=='kitbindscan':exec(compile((h/'savedcheck.py').read_text(),'savedcheck','exec'))
+elif job.startswith('mixkit'):exec(compile((h/'mixtures.py').read_text(),'mixtures','exec'))
 elif job!='kit02first' and job!='kitbase':
  import importlib
  number=job[3:5];mode=job[5:];tag=number+'_';dst=modules/number;dst.mkdir(exist_ok=True)
@@ -27,7 +28,7 @@ elif job!='kit02first' and job!='kitbase':
  design=importlib.import_module({'02':'welder','03':'lookout','04':'duster','05':'loader'}[number])
  design.build();dock.finish()
  if number=='04':hose.setup(arm,mode in ('all','model','proof','poster','rear'))
- if number=='02':apron.setup(arm,mode in ('model','all','proof','rear','poster'))
+ if number=='02':apron.setup(arm,mode in ('model','all','proof','rear','poster','tracks'))
  exec(compile((h/'stage.py').read_text(),'stage.py','exec'))
  def present():
   motion.pose(arm,'Idle',.25)

@@ -25,7 +25,9 @@ def values(clip,t):
    break
   prev=angle
  w[-1]=sat((max(abs(row[1]),abs(row[7]))-146)/110)
- return w
+ # Blender snaps very small driver weights to zero. Store exactly the same
+ # inactive samples in the exported curves and the source action.
+ return [v if round(v,7)>.0001 else 0. for v in w]
 def pose(arm,name,t):
  if 'Hide_Splay' not in arm:return
  for k,v in zip(names,values(name,t)):arm[k]=float(v)
