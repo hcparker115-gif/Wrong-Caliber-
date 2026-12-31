@@ -29,7 +29,7 @@ public:
 	wc::Round Box = wc::Round::Count; int32 BoxN = 0, BoxV = 0;                        // what is being carried across the deck
 
 	// ---- the cart
-	bool bDocked = true; float Dock = 0, CartV = 0, CartYaw = 0, Steer = 0; FVector CartP = FVector::ZeroVector; TArray<int32> Cargo; FCityTruck Truck; FVector2D Lean() const { return FVector2D(CartPitch, CartRoll); } void Board(); float GroundUnder(float X) const; void Stand(const FVector& At, float YawDeg, float Dt, TFunctionRef<float(const FVector&)> Z); int32 Near = -1; int32 Drums() const { int32 n = 0; for (int32 k : Cargo) n += k == 0; return n; }
+	bool bDocked = true; float Dock = 0, CartV = 0, CartYaw = 0, Steer = 0; FVector CartP = FVector::ZeroVector; TArray<int32> Cargo; FCityTruck Truck; FVector2D Lean() const { return FVector2D(CartPitch, CartRoll); } void Board(); float GroundUnder(float X) const; float Gnd(const FVector& W, float Step = 54) const; void StepOut(float Off); void Stand(const FVector& At, float YawDeg, float Dt, TFunctionRef<float(const FVector&)> Z); int32 Near = -1; int32 Drums() const { int32 n = 0; for (int32 k : Cargo) n += k == 0; return n; }
 
 	// ---- planning the route
 	bool bPlan = false; FVector2D PlanAt = FVector2D::ZeroVector; float PlanYaw = 0, PlanHigh = 3600; bool bStakeOk = false; FCityStake Stake; void SetPlan(bool b);

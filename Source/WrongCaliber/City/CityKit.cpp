@@ -42,12 +42,13 @@ bool FCityKit::Give(int32 s, int32 k) { Own[s] |= 1 << k; if (On[s] != Scarf) re
 // ---------------------------------------------------------------- buildings with something in them
 namespace
 {
-	enum { Home, Hotel, Store, Bank, Cinema, Bath, Box, Car, Coach, Hut, Sorts };
+	enum { Home, Hotel, Store, Bank, Cinema, Bath, Box, Car, Coach, Hut, Rail, Loco, Shed, Signal, Office, Ship_, Bridge, Shop, Stack, Dock, Sorts };
 	struct FRoom { const TCHAR* Name; float Sec, Steel, Drives, Cash, Gear, Part; };      // how long it takes, and what a good one holds
-	const FRoom GRooms[Sorts] = {{TEXT("Search the house"), 3.2f, 9, 3, 10, .13f, .05f}, {TEXT("Search the hotel"), 5.5f, 10, 8, 40, .30f, .04f}, {TEXT("Search the store"), 4.5f, 14, 5, 25, .26f, .10f}, {TEXT("Search the bank"), 5.5f, 8, 4, 190, .10f, .05f}, {TEXT("Search the cinema"), 5.f, 8, 9, 30, .34f, .03f}, {TEXT("Search the baths"), 4.f, 16, 2, 5, .22f, .06f}, {TEXT("Open the container"), 2.6f, 18, 2, 0, .06f, .20f}, {TEXT("Go through the car"), 1.6f, 6, 1, 3, .03f, .05f}, {TEXT("Go through the bus"), 2.4f, 9, 3, 12, .16f, .05f}, {TEXT("Search the hut"), 2.4f, 12, 4, 10, .14f, .16f}};
-	int32 SortOf(const FString& N) { static const TPair<const TCHAR*, int32> Q[] = {{TEXT("Hotel"), Hotel}, {TEXT("Store"), Store}, {TEXT("Bank"), Bank}, {TEXT("Cinema"), Cinema}, {TEXT("Baths"), Bath}, {TEXT("Container"), Box}, {TEXT("CarWreck"), Car}, {TEXT("Bus"), Coach}, {TEXT("Shed"), Hut}, {TEXT("Ruin"), Home}}; for (auto& q : Q) if (N.Contains(q.Key)) return q.Value; return -1; }
+	const FRoom GRooms[Sorts] = {{TEXT("Search the house"), 3.2f, 9, 3, 10, .13f, .05f}, {TEXT("Search the hotel"), 5.5f, 10, 8, 40, .30f, .04f}, {TEXT("Search the store"), 4.5f, 14, 5, 25, .26f, .10f}, {TEXT("Search the bank"), 5.5f, 8, 4, 190, .10f, .05f}, {TEXT("Search the cinema"), 5.f, 8, 9, 30, .34f, .03f}, {TEXT("Search the baths"), 4.f, 16, 2, 5, .22f, .06f}, {TEXT("Open the container"), 2.6f, 18, 2, 0, .06f, .20f}, {TEXT("Go through the car"), 1.6f, 6, 1, 3, .03f, .05f}, {TEXT("Go through the bus"), 2.4f, 9, 3, 12, .16f, .05f}, {TEXT("Search the hut"), 2.4f, 12, 4, 10, .14f, .16f},
+		{TEXT("Go through the boxcar"), 3.f, 26, 3, 0, .16f, .24f}, {TEXT("Search the locomotive"), 5.f, 34, 12, 0, .2f, .4f}, {TEXT("Search the workshop"), 5.5f, 30, 10, 0, .3f, .4f}, {TEXT("Search the signal room"), 4.f, 8, 16, 20, .4f, .12f}, {TEXT("Search the office"), 4.5f, 6, 10, 160, .35f, .1f}, {TEXT("Search the hold"), 5.5f, 36, 6, 40, .3f, .3f}, {TEXT("Search the bridge"), 5.f, 10, 20, 90, .5f, .15f}, {TEXT("Search the shop"), 3.4f, 9, 7, 60, .42f, .06f}, {TEXT("Open the containers"), 4.f, 28, 5, 0, .2f, .26f}, {TEXT("Search the loading dock"), 4.5f, 24, 9, 20, .26f, .24f}};
+	int32 SortOf(const FString& N) { static const TPair<const TCHAR*, int32> Q[] = {{TEXT("_StoreClosed"), -1}, {TEXT("_StoreOpen"), -1}, {TEXT("Boxcar"), Rail}, {TEXT("Derailed"), Rail}, {TEXT("Locomotive"), Loco}, {TEXT("EngineShed"), Shed}, {TEXT("Warehouse"), Shed}, {TEXT("SignalTower"), Signal}, {TEXT("HarbourOffice"), Office}, {TEXT("FreighterStern"), Bridge}, {TEXT("FreighterBow"), Ship_}, {TEXT("C3_Shop"), Shop}, {TEXT("C2_Stack"), Stack}, {TEXT("DeliveryDock"), Dock}, {TEXT("Hotel"), Hotel}, {TEXT("Store"), Store}, {TEXT("Bank"), Bank}, {TEXT("Cinema"), Cinema}, {TEXT("Baths"), Bath}, {TEXT("Container"), Box}, {TEXT("CarWreck"), Car}, {TEXT("Bus"), Coach}, {TEXT("Shed"), Hut}, {TEXT("Ruin"), Home}}; for (auto& q : Q) if (N.Contains(q.Key)) return q.Value; return -1; }
 	// How far outside its walls, cm. Negative is inside.
-	double Out(const FCityBlock& B, const FVector2D& P) { const FVector2D q = CityTurn(P - B.C, -B.Yaw); const double x = FMath::Abs(q.X) - B.Half.X, y = FMath::Abs(q.Y) - B.Half.Y; return FMath::Max(x, y) < 0 ? FMath::Max(x, y) : FVector2D(FMath::Max(0., x), FMath::Max(0., y)).Size(); }
+	double Out(const FCityBlock& B, const FVector2D& P) { const FVector2D q = CityTurn(P - B.C, -B.Yaw); const double x = FMath::Abs(q.X) - B.Half.X, y = FMath::Abs(q.Y) - B.Half.Y; return FMath::Max(x, y) < 0 ? -100000 / B.Half.Size() /* inside two of them, the smaller one is meant */ : FVector2D(FMath::Max(0., x), FMath::Max(0., y)).Size(); }
 }
 int32 AWCScene::Door(const FVector2D& P, float Far) const
 {
@@ -72,14 +73,14 @@ void AWCCityMode::RoomsNear(const FVector2D& P, double Far, TArray<int32>& Outs)
 void AWCCityMode::Stow(bool bShip)
 {
 	// Out of the bag: into the truck when it is beside you, into the ship when you are aboard.
-	auto* P = Player(); if (!P) return; FK& K = P->Wear; FT& Q = P->Truck; auto Learned = [&](int32 k) { Q.Learn(k); Announce(FString(FT::Find(k).Name).ToUpper(), TEXT("In the garage. Fit it from the driver's seat  [T]")); };
+	auto* P = Player(); if (!P) return; FK& K = P->Wear; FT& Q = P->Truck;
 	auto Board = [&](double& S, double& D, TArray<int32>& L) { City->Salv.Steel += S; City->Salv.Drives += D; if (S + D >= 1) Toast(FString::Printf(TEXT("Brought home: %.0f steel, %.0f drives"), S, D)); S = D = 0; for (int32 k : L) Learned(k); L.Reset(); };
 	if (bShip) { if (!K.Empty()) { Board(K.Steel, K.Drives, K.Finds); Fx->PlayUI(TEXT("Rounds_Pour_1"), .3f); } return; }
 	if (K.Empty() || Q.bWreck) return; double Free = Q.HoldMax() - Q.Weighs(); const double s = FMath::Clamp(Free, 0., K.Steel); K.Steel -= s; Q.Steel += s; Free -= s; const double d = FMath::Clamp(FMath::FloorToDouble(Free / 2), 0., K.Drives); K.Drives -= d; Q.Drives += d; Q.Finds.Append(K.Finds); K.Finds.Reset(); if (s + d > 0) Fx->Play(TEXT("Wall_Hit"), 3, P->CartP, .25f, .2f, 1500); if (!K.Empty() && ToastAge > 3) Toast(TEXT("The truck will not hold any more. Take it home."));
 }
 void AWCCityMode::Unload()
 {
-	auto* P = Player(); if (!P) return; FT& Q = P->Truck; if (Q.Weighs() >= .5) { City->Salv.Steel += Q.Steel; City->Salv.Drives += Q.Drives; if (Q.Steel + Q.Drives >= 1) Toast(FString::Printf(TEXT("Unloaded: %.0f steel, %.0f drives"), Q.Steel, Q.Drives)); Q.Steel = Q.Drives = 0; for (int32 k : Q.Finds) { Q.Learn(k); Announce(FString(FT::Find(k).Name).ToUpper(), TEXT("In the garage. Fit it from the driver's seat  [T]")); } Q.Finds.Reset(); Fx->PlayUI(TEXT("Unlock_Chime"), .4f); }
+	auto* P = Player(); if (!P) return; FT& Q = P->Truck; if (Q.Weighs() >= .5) { City->Salv.Steel += Q.Steel; City->Salv.Drives += Q.Drives; if (Q.Steel + Q.Drives >= 1) Toast(FString::Printf(TEXT("Unloaded: %.0f steel, %.0f drives"), Q.Steel, Q.Drives)); Q.Steel = Q.Drives = 0; for (int32 k : Q.Finds) Learned(k); Q.Finds.Reset(); Fx->PlayUI(TEXT("Unlock_Chime"), .4f); }
 }
 void AWCCityMode::Drop(const FVector& P, double& S, double& D, TArray<int32>& L)
 {
@@ -106,7 +107,7 @@ void AWCCityMode::Found(int32 i)
 	const int32 n = FMath::Min(P->PocketMax() - P->Pocket, Rng.RandRange(0, P->Hand().magazine)); if (n > 4) { P->Pocket += n; Say(FString::Printf(TEXT("%d rounds"), n)); }
 	Toast(K.Room() < 1 ? TEXT("Your bag is full. Put it in the truck.") : Got.IsEmpty() ? FString(TEXT("Nothing. Somebody has been here with better shoes.")) : Got); Fx->Play(TEXT("Wall_Hit"), 3, P->Feet(), .3f, .1f, 1500); City->Noise(1.5f);
 	// Sometimes it was occupied.
-	if (Rng.FRand() < (S.High > 400 ? .34f : .16f) + .07f * Ring) { const int32 m = Rng.RandRange(2, 4 + Ring * 2); int32 Up = 0; for (int32 k = 0; k < 24 && Up < m; ++k) { const FVector2D Q = FVector2D(P->Feet()) + CityTurn(FVector2D(Rng.FRandRange(900.f, 1700.f), 0), Rng.FRandRange(0.f, 360.f)); if (Out(S, Q) > 60) Up += Mobs->Spawn(Q, true); } if (Up && !bGood) Toast(Got + TEXT(".  It was occupied.")); }
+	if (Rng.FRand() < (S.High > 400 ? .34f : .16f) + .07f * Ring) { const int32 m = Rng.RandRange(2, 4 + Ring * 2); int32 Up = 0; for (int32 k = 0; k < 24 && Up < m; ++k) { const FVector2D Q = FVector2D(P->Feet()) + CityTurn(FVector2D(Rng.FRandRange(900.f, 1700.f), 0), Rng.FRandRange(0.f, 360.f)); if (Out(S, Q) > 60 && Mobs->Open(Q)) Up += Mobs->Spawn(Q, true); } if (Up && !bGood) Toast(Got + TEXT(".  It was occupied.")); }
 }
 void AWCCityMode::Rummage(float Dt)
 {
@@ -120,7 +121,7 @@ void AWCCityMode::Rummage(float Dt)
 	}
 	// A wreck can be put right on the spot by anybody with enough steel on them.
 	if (P->Truck.bWreck && FVector::Dist2D(Me, P->CartP) < 330) { const double Has = K.Steel + P->Truck.Steel; P->Prompt = Has < 12 ? FString::Printf(TEXT("Wrecked. Twelve steel would start it. You have %.0f     Hold [R] to go home without it"), Has) : PatchT > 0 ? FString::Printf(TEXT("Patching  %d%%"), int32(PatchT / 4 * 100)) : FString(TEXT("[Hold E] Patch it up with twelve steel")); PatchT = bE && Has >= 12 ? PatchT + Dt : 0; if (PatchT > 4) { double n = 12; const double a = FMath::Min(n, P->Truck.Steel); P->Truck.Steel -= a; K.Steel -= n - a; P->Truck.HP = 45; P->Truck.bWreck = false; PatchT = 0; Toast(TEXT("It starts. Neither of you is proud of it.")); Fx->PlayUI(TEXT("Unlock_Chime"), .4f); } return; }
-	if (P->bShop || P->Busy() || P->bPlan || !P->Prompt.IsEmpty()) { SearchT = 0; return; } const int32 i = RoomDoor(Me2, 210); if (i != SearchAt) { SearchAt = i; SearchT = 0; } if (i < 0) return; const FRoom& R = GRooms[RoomSort(i)];
+	if (P->bShop || P->Busy() || P->bPlan || !P->Prompt.IsEmpty()) { SearchT = 0; return; } if (Locked(Dt, bE)) { SearchT = 0; return; } const int32 i = RoomDoor(Me2, 210); if (i != SearchAt) { SearchAt = i; SearchT = 0; } if (i < 0) return; const FRoom& R = GRooms[RoomSort(i)];
 	if (Searched.Contains(i)) { P->Prompt = TEXT("You have been through this one"); P->PromptColor = FLinearColor(.4f, .42f, .4f); return; } const float Sec = R.Sec * (1 - K.Sum(FK::Search)); SearchT = bE ? SearchT + Dt : 0; P->Prompt = SearchT > 0 ? FString::Printf(TEXT("Searching  %d%%"), int32(FMath::Min(1.f, SearchT / Sec) * 100)) : FString::Printf(TEXT("[Hold E] %s"), R.Name); P->PromptColor = FLinearColor(.86f, .82f, .72f);
 	if (SearchT > 0 && FMath::Fmod(SearchT, .7f) < Dt) { Fx->Play(TEXT("Wall_Hit"), 3, Me, .16f, .3f, 1200); P->Jolt(); } if (SearchT >= Sec) { SearchT = 0; Found(i); }
 }

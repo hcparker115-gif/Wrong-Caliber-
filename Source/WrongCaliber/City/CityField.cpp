@@ -1,4 +1,5 @@
 #include "City/CityField.h"
+#include "City/CityPlaces.h"
 #include "City/CityLand.h"
 #include "Game/WCAssets.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -160,10 +161,10 @@ void AWCField::Settle(int32 x0, int32 y0, int32 x1, int32 y1)
 	}
 }
 
-bool AWCField::Trace(const FVector& From, const FVector& Dir, float Range, FVector& Hit) const
+bool AWCField::Trace(const FVector& From, const FVector& Dir, float Most, FVector& Hit) const
 {
-	for (float t = 30; t < Range; t += FMath::Clamp(t * .02f, 15.f, 80.f)) { const FVector P = From + Dir * t; const float Z = HeightAt(P.X, P.Y); if (P.Z <= Z) { Hit = FVector(P.X, P.Y, Z); return true; } }
-	return false;
+	const float Range = CityPlaces::Ray(From, Dir, Most); 	for (float t = 30; t < Range; t += FMath::Clamp(t * .02f, 15.f, 80.f)) { const FVector P = From + Dir * t; const float Z = HeightAt(P.X, P.Y); if (P.Z <= Z) { Hit = FVector(P.X, P.Y, Z); return true; } }
+	if (Range < Most) { Hit = From + Dir * Range; return true; } return false;
 }
 
 void AWCField::Advance(float Dt, const FVector& Eye)

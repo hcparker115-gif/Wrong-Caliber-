@@ -9,7 +9,7 @@
 class UProceduralMeshComponent; class UInstancedStaticMeshComponent; class UStaticMeshComponent;
 
 // A box standing on the ground that nothing drives through.
-struct FCityBlock { FVector2D C, Half; float Yaw = 0, High = 900; };
+struct FCityBlock { FVector2D C, Half; float Yaw = 0, High = 900; bool bHollow = false; };       // bHollow: only an outline. What is solid inside it is in CityPlaces, for anything smaller than a ship
 bool CityOverlap(const FCityBlock& A, const FCityBlock& B);
 FVector2D CityTurn(const FVector2D& V, float Deg);
 

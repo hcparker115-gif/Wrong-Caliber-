@@ -1,4 +1,5 @@
 #include "City/CityScene.h"
+#include "City/CityPlaces.h"
 #include "City/CityCrawler.h"
 #include "City/CityMobs.h"
 #include "Game/WCAssets.h"
@@ -22,9 +23,10 @@ bool AWCScene::Stand(const TCHAR* N, const FVector2D& P, float Yaw, float Size, 
 	if (FMath::Abs(P.X - 14000) < 24000 && FMath::Abs(P.Y) < 14000) return false;        // the first street has its own
 	if (!bRoad) for (double a : {-1., -.5, 0., .5, 1.}) for (double b : {-1., -.5, 0., .5, 1.}) { bool bMain = false; const double d = CityLand::ToRoad(Mid + CityTurn(FVector2D(H.X * a, H.Y * b), Yaw), &bMain); if (d < (bMain ? 2350 : 1500)) return false; }
 	const FCityBlock Q{B.C, B.Half + FVector2D(Clear, Clear), B.Yaw, B.High}; const FIntPoint S = Sq(Mid); for (int32 y = -1; y <= 1; ++y) for (int32 x = -1; x <= 1; ++x) if (auto* L = Grid.Find(S + FIntPoint(x, y))) for (int32 i : *L) if (CityOverlap(Q, Solid[i].B)) return false;
-	const int32 i = Solid.Num(); FSolid& T = Solid.AddDefaulted_GetRef(); T.B = B; T.Set = K; T.Size = Size; T.At = Xf[K].Add(FTransform(FRotator(0, Yaw, 0), FVector(P, B.High < 400 ? FMath::Max(0.f, CityLand::Height(P.X, P.Y) - 45) : 0.f), FVector(Size))); Grid.FindOrAdd(S).Add(i); return true;
+	const int32 i = Solid.Num(); FSolid& T = Solid.AddDefaulted_GetRef(); T.B = B; T.Set = K; T.Size = Size; Grid.FindOrAdd(S).Add(i); if (CityPlaces::Taken(Mid, H.Size2D() + 200)) { T.At = -1; T.bFlat = true; return true; }        // keeps its number and gives up its place: a drawn town goes here
+	T.At = Xf[K].Add(FTransform(FRotator(0, Yaw, 0), FVector(P, B.High < 400 ? FMath::Max(0.f, CityLand::Height(P.X, P.Y) - 45) : 0.f), FVector(Size))); return true;
 }
-void AWCScene::Bit(const TCHAR* N, const FVector2D& P, const FRotator& R, float Size, float Sink) { const int32 K = Kind(N, 90000, false); if (K < 0 || !CityLand::Open(P, 4000)) return; Xf[K].Add(FTransform(R, FVector(P, CityLand::Height(P.X, P.Y) - Sink * Size), FVector(Size))); ++Small; }
+void AWCScene::Bit(const TCHAR* N, const FVector2D& P, const FRotator& R, float Size, float Sink) { const int32 K = Kind(N, 90000, false); if (K < 0 || !CityLand::Open(P, 4000)) return; if (CityPlaces::Taken(P, 200)) { ++Small; return; } Xf[K].Add(FTransform(R, FVector(P, CityLand::Height(P.X, P.Y) - Sink * Size), FVector(Size))); ++Small; }
 
 void AWCScene::Town(const FLandPlace& Q)
 {
@@ -65,6 +67,12 @@ void AWCScene::Build(AWCField*)
 	if (Sets.Num()) return; CityLand::Make(); FRandomStream R(CityLand::Seed() + 5); for (auto& Q : CityLand::Places()) Town(Q); for (auto& W : CityLand::Roads()) Roadside(W, R);
 	// And open country, where things simply are.
 	for (int32 i = 0; i < 9000; ++i) { const double x = CityLand::X0 + R.FRand() * CityLand::Side, y = CityLand::Y0 + R.FRand() * CityLand::Side; const float u = R.FRand(), w = R.FRandRange(0.f, 360.f), z = R.FRandRange(1.f, 2.6f); const FVector2D P(x, y); if (CityLand::ToRoad(P) < 3000 || (FMath::Abs(x - 14000) < 24000 && FMath::Abs(y) < 14000)) continue; Bit(u < .3f ? TEXT("Rock_A") : u < .6f ? TEXT("Rock_B") : u < .8f ? TEXT("DeadTree_A") : TEXT("DeadTree_B"), P, FRotator(0, w, 0), z, 30); }
+	// The drawn towns go last, so that everything else keeps the number it had. Outlines for ships, boxes for people.
+	auto& Pc = CityPlaces::Pieces(); for (int32 p = 0; p < Pc.Num(); ++p)
+	{
+		auto& Q = Pc[p]; const int32 i = Solid.Num(); FSolid& T = Solid.AddDefaulted_GetRef(); Drawn.Add(i); T.B = {FVector2D(-1e6, -1e6), FVector2D(1, 1), 0, 0}; T.bFlat = true; T.At = -1; const int32 K = CityPlaces::Plots()[Q.Plot].bPut ? Kind(*Q.Mesh, 260000, true) : -1; if (K < 0) continue; const FBox Bx = Kinds[K]->GetBoundingBox(); CityPlaces::Solid(p, Bx); const FVector C = Bx.GetCenter(), H = Bx.GetExtent();
+		const FVector2D Mid = FVector2D(Q.P) + CityTurn(FVector2D(C.X, C.Y), Q.Yaw); T.B = {Mid, FVector2D(H.X * .94, H.Y * .94), Q.Yaw, float(Q.P.Z + Bx.Max.Z), true}; T.Set = K; T.bFlat = Q.bOff || T.B.High < 100 || Q.P.Z > 200; T.At = Xf[K].Add(FTransform(FRotator(0, Q.Yaw, 0), Q.P, FVector(Q.bOff ? .001 : 1.))); Grid.FindOrAdd(Sq(Mid)).Add(i);
+	}
 	for (int32 k = 0; k < Sets.Num(); ++k) Sets[k]->AddInstances(Xf[k], false, true, false);
 }
 int32 AWCScene::In(const FLandPlace& P) const { int32 n = 0; for (auto& S : Solid) n += S.B.High > 400 && FVector2D::Distance(S.B.C, P.P) < P.R * 1.2; return n; }
@@ -78,7 +86,8 @@ void AWCScene::Advance(const TArray<FVector2D>& Eyes, AWCCity* City, AWCMobs* Mo
 	for (auto& E : Eyes) { const FIntPoint A = Sq(E - FVector2D(On, On)), B = Sq(E + FVector2D(On, On)); for (int32 y = A.Y; y <= B.Y; ++y) for (int32 x = A.X; x <= B.X; ++x) if (auto* L = Grid.Find(FIntPoint(x, y))) for (int32 i : *L) { FSolid& S = Solid[i]; if (S.Wall >= 0 || S.bFlat || FMath::Abs(E.X - S.B.C.X) > On || FMath::Abs(E.Y - S.B.C.Y) > On) continue; S.Wall = City->Wall(Spare.Num() ? Spare.Pop() : -1, S.B); Up.Add(i); bAny = true; } }
 	if (bAny && Mobs) Mobs->Rewall(FVector2D::ZeroVector);
 }
-void AWCScene::Squash(FSolid& S) { S.bFlat = true; FTransform T = Xf[S.Set][S.At]; T.SetScale3D(FVector(1.06f, 1.12f, .14f) * S.Size); Xf[S.Set][S.At] = T; Sets[S.Set]->UpdateInstanceTransform(S.At, T, true, true, true); }
+void AWCScene::Show(int32 p, bool bOn) { CityPlaces::Pieces()[p].bOff = !bOn; if (!Drawn.IsValidIndex(p)) return; FSolid& S = Solid[Drawn[p]]; if (S.At < 0) return; S.bFlat = !bOn; FTransform T = Xf[S.Set][S.At]; T.SetScale3D(FVector(bOn ? 1. : .001)); Xf[S.Set][S.At] = T; Sets[S.Set]->UpdateInstanceTransform(S.At, T, true, true, true); }
+void AWCScene::Squash(FSolid& S) { S.bFlat = true; if (S.At < 0) return; for (int32 p = 0; p < Drawn.Num(); ++p) if (&Solid[Drawn[p]] == &S) CityPlaces::Pieces()[p].bOff = true; FTransform T = Xf[S.Set][S.At]; T.SetScale3D(FVector(1.06f, 1.12f, .14f) * S.Size); Xf[S.Set][S.At] = T; Sets[S.Set]->UpdateInstanceTransform(S.At, T, true, true, true); }
 bool AWCScene::Crushed(int32 Wall) { for (auto It = Up.CreateIterator(); It; ++It) if (FSolid& S = Solid[*It]; S.Wall == Wall) { Squash(S); Spare.Add(Wall); S.Wall = -1; It.RemoveCurrent(); return true; } return false; }
 void AWCScene::Glow(const FVector& Eye)
 {

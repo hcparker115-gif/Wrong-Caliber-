@@ -1,4 +1,5 @@
 #include "City/CityCrawler.h"
+#include "City/CityTruck.h"
 #include "City/CityLand.h"
 #include "City/CityRigs.h"
 #include "City/CityMobs.h"
@@ -41,7 +42,7 @@ bool FCityDrive::Step(const TArray<FCityStake>& Route, float Cap, float Dt)
 AWCCity::AWCCity() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); Rng.Initialize(7); }
 wc::Round AWCCity::BinRound(int32 k) { static const Round R[] = {Round::R556, Round::R9mm, Round::Slug, Round::R762, Round::R50}; return R[k]; }
 double AWCCity::Price(Round R) { static const double P[] = {.045, .035, .06, .13, .42, .55, 25, .012}; return P[int(R)]; }
-double AWCCity::SortRate() const { return (bMouth ? 105 : 70) * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
+double AWCCity::SortRate() const { return (Rare(4) ? 1.33 : 1) * (bMouth ? 105 : 70) * FMath::Pow(1.55, double(Level[0])) + (bHandSort ? 160 : 0); }
 const TCHAR* AWCCity::TriggerName(ECityTrigger T) const { return Txt(T); }
 const TCHAR* AWCCity::OddityName(ECityOddity T) const { return Txt(T); }
 
@@ -215,7 +216,7 @@ void AWCCity::Roll(float Dt)
 	}
 	// The scoops can only swallow so much a second, so deep ground is slow ground.
 	double Deep = 0; int32 n = 0; for (float X = 1450; X < 1700; X += 80) for (float Y = -750 - Ship::Sy; Y <= 750 + Ship::Sy; Y += 100) { const FVector P = Drive.F.Out(FVector(X + Ship::Sx, Y, 0)); Deep += Field->HeightAt(P.X, P.Y); ++n; } Deep /= n;
-	const double Bite = (bMouth ? 2300 : 1600) * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]));
+	const double Bite = (Rare(2) ? 1.35 : 1) * (bMouth ? 2300 : 1600) * (1 + .3 * Level[1]); const float Cap = FMath::Clamp(float(Bite / FMath::Max(1., Deep * .16)), 16.f, Body().Speed * (1 + .15f * Level[1]) * (Rare(0) ? 1.2f : 1.f));
 	// Learned taste: linger while the tray cannot keep up, hurry where there is nothing to eat. Hands are always a little quicker.
 	const bool bBare = Deep < 7; const float Drive1 = bHand ? 1.1f * (bBare ? 1.35f : 1) : !bTaste ? 1 : InTray() > TrayMax() * .85 ? .55f : bBare ? 1.35f : 1;
 	if (bHand)
@@ -225,7 +226,7 @@ void AWCCity::Roll(float Dt)
 		D.F.Yaw += Swing * Body().Turn * Dt; D.F.P += CityTurn(FVector2D(1, 0), D.F.Yaw) * D.V * Dt; D.Gone += FMath::Max(0.f, D.V) * Dt; Drive.bFacing = D.bFacing = FMath::Abs(Swing) > .05f; bool bHit = !CityLand::Open(D.F.P, 5000);
 		Flatten(HullBlock(D.F)); for (auto& B : Blocks) if (CityOverlap(HullBlock(D.F), B) && !CityOverlap(HullBlock(Drive.F), B)) bHit = true;
 		if (bHit) { if (FMath::Abs(Drive.V) > 60) Fx->Play(TEXT("Wall_Hit"), 3, Drive.F.Out(FVector(Ship::HalfL, 0, 200)), .9f, .1f, 9000); if (Hold != ECityHold::Corner && Toast) Toast(TEXT("Up against something. Back off, or turn away from it.")); Hold = ECityHold::Corner; Drive.V = 0; Swing = 0; return; }
-		Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; if (Gas != 0 || Swing != 0 || Hold != ECityHold::Corner) Hold = ECityHold::None; if (Moving() || Drive.bFacing) Noise(Dt * 2.3f); return;
+		Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone) * (Rare(1) ? .75 : 1)); Drive = D; if (Gas != 0 || Swing != 0 || Hold != ECityHold::Corner) Hold = ECityHold::None; if (Moving() || Drive.bFacing) Noise(Dt * 2.3f); return;
 	}
 	FCityDrive D = Drive; D.Step(Route, Cap * Drive1, Dt); const FCityBlock Hull = HullBlock(D.F, 6);
 	Flatten(Hull); for (int32 k = 0; k < 2; ++k) if (Rigs && Rigs->R[k].Lives() && CityOverlap(Hull, Rigs->R[k].Box()))
@@ -234,7 +235,7 @@ void AWCCity::Roll(float Dt)
 		if (Hold != ECityHold::Waiting && Toast) Toast(k ? TEXT("They are parked in the road. Give them a moment.") : TEXT("The guild is parked there. Plan a way round  [Q]")); Hold = ECityHold::Waiting; Drive.V = 0; return;
 	}
 	/* the wall of a rig that moves is a step behind it, and the rig itself was asked above */ for (int32 i = 0; i < Blocks.Num(); ++i) if (const FCityBlock& B = Blocks[i]; !(Rigs && ((Rigs->R[0].Lives() && Rigs->R[0].Wall == i) || (Rigs->R[1].Lives() && Rigs->R[1].Wall == i))) && CityOverlap(Hull, B)) { UE_LOG(LogWC, Display, TEXT("corner blocked by %d at %.0f %.0f half %.0f %.0f high %.0f, rig walls %d %d"), i, B.C.X, B.C.Y, B.Half.X, B.Half.Y, B.High, Rigs ? Rigs->R[0].Wall : -1, Rigs ? Rigs->R[1].Wall : -1); if (Announce) Announce(TEXT("CORNER BLOCKED"), TEXT("That building was here first. Hold V to back out, then plan again.")); Hold = ECityHold::Corner; Drive.V = 0; bGo = false; Route.SetNum(Drive.Leg); return; }
-	Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone)); Drive = D; Hold = ECityHold::None; Noise(Dt * 2.3f);
+	Fuel = FMath::Max(0., Fuel - (D.Gone - Drive.Gone) * (Rare(1) ? .75 : 1)); Drive = D; Hold = ECityHold::None; Noise(Dt * 2.3f);
 }
 
 void AWCCity::Enter(const TArray<FCityBlock>& InBlocks, const FVector2D& P)
@@ -945,7 +946,7 @@ void AWCCity::BuildShop()
 	{
 		auto C = [=, this] { return Cost * FMath::Pow(Grow, double(Level[k])); }; auto X = [=, this] { return double(Xp0) * Level[k] * (Level[k] + 1) / 2; }; FCityShopItem I; I.Column = Col; I.Shown = Yes;
 		I.Name = [=, this] { return FString::Printf(TEXT("%s  %d/%d"), N, Level[k], Max); }; I.Note = [=] { return FString(Note); }; I.Price = [=, this] { return Level[k] >= Max ? FString(TEXT("Fitted")) : Xp < X() ? FText::AsNumber(int64(X())).ToString() + TEXT(" XP") : Cash(C()); }; I.Can = [=, this] { return Level[k] < Max && Xp >= X() && Money >= C(); };
-		I.Buy = [=, this] { Money -= C(); ++Level[k]; if (k == 3) HouseHP = HouseMax(); if (k == 5) FuelMax = FMath::Max(FuelMax, TankAt(Level[5])); if (k == 2) { for (auto& T : Things) if (T.Is(ECityThing::Gun)) { DropParts(T); MakeParts(T, RootComponent, false); } for (auto& T : Upper) { DropParts(T); MakeParts(T, RootComponent, false); } } }; Shop.Add(I);
+		I.Buy = [=, this] { Money -= C(); ++Level[k]; if (k == 3) HouseHP = HouseMax(); if (k == 5) FuelMax = FMath::Max(FuelMax, TankAt(Level[5]) + (Rare(3) ? 200000 : 0)); if (k == 2) { for (auto& T : Things) if (T.Is(ECityThing::Gun)) { DropParts(T); MakeParts(T, RootComponent, false); } for (auto& T : Upper) { DropParts(T); MakeParts(T, RootComponent, false); } } }; Shop.Add(I);
 	};
 	auto Item = [&](int32 Col, const FString& N, const TCHAR* Note, double Cost, int32 NeedXp, TFunction<bool()> Show, TFunction<void()> Do)
 	{
@@ -955,6 +956,11 @@ void AWCCity::BuildShop()
 	{
 		FCityShopItem I; I.Column = 0; I.Shown = Yes; I.Name = [] { return FString(TEXT("Fuel drum, delivered")); }; I.Note = [] { return FString(TEXT("One leg. The courier charges for carriage")); }; I.Price = [this] { return Fuel > FuelMax - 100 ? FString(TEXT("Tank full")) : Fuel <= 0 && Money < 260 ? FString(TEXT("On account")) : Cash(260); };
 		I.Can = [this] { return Fuel <= FuelMax - 100 && (Money >= 260 || Fuel <= 0); }; I.Buy = [this] { Money = FMath::Max(0., Money - 260); GiveFuel(FuelLeg); }; Shop.Add(I);
+	}
+	for (int32 k = 0; k < 6; ++k)
+	{
+		// Nobody sells these. They are only on the list once they are on the ship.
+		FCityShopItem I; I.Column = 0; I.Shown = [this, k] { return Rare(k); }; I.Name = [k] { return FString(FCityTruck::Find(128 + k).Name); }; I.Note = [k] { return FString(FCityTruck::Find(128 + k).Does); }; I.Price = [] { return FString(TEXT("Found, fitted")); }; I.Can = [] { return false; }; I.Buy = [] {}; Shop.Add(I);
 	}
 	static const double GC[] = {240, 200, 280, 700, 1900}; static const int32 GXp[] = {0, 0, 0, 1500, 9000}; static const TCHAR* GN[] = {TEXT("Long, steady, one at a time"), TEXT("Quick and quiet, short reach"), TEXT("Goes through three of them"), TEXT("A machine gun with nobody behind it"), TEXT("Through people and their plans")};
 	for (int32 r = 0; r < 5; ++r) Item(1, WCA::RoundName(Round(r)).ToString() + TEXT(" turret"), GN[r], GC[r], GXp[r], [this, r] { return Known[r]; }, [this, r] { ++SpareGun[r]; });

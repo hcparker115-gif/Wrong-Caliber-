@@ -1,4 +1,5 @@
 #include "City/CityMobs.h"
+#include "City/CityPlaces.h"
 #include "City/CityCrawler.h"
 #include "Game/WCAssets.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -35,12 +36,15 @@ void AWCMobs::Aim(bool bNow)
 }
 void AWCMobs::Walls()
 {
-	Solid.Init(0, GX * GY); for (auto& B : City->Walls())
+	Solid.Init(0, GX * GY); Lift.Init(0, GX * GY); if (CityPlaces::At(O + FVector2D(GX, GY) * Cell / 2, GX * Cell * .75)) for (int32 y = 0; y < GY; ++y) for (int32 x = 0; x < GX; ++x) { const FVector2D P = CellMid(x, y); if (!CityPlaces::At(P, 1000)) continue; bool b = false; const int32 c = y * GX + x; Lift[c] = CityPlaces::Raise(P, 0, b); Solid[c] = b; }
+	for (auto& B : City->Walls())
 	{
-		if (B.High <= 0) continue; const double R = B.Half.Size() + 100; const int32 x0 = FMath::Max(0, FMath::FloorToInt32((B.C.X - R - O.X) / Cell)), x1 = FMath::Min(GX - 1, FMath::FloorToInt32((B.C.X + R - O.X) / Cell)), y0 = FMath::Max(0, FMath::FloorToInt32((B.C.Y - R - O.Y) / Cell)), y1 = FMath::Min(GY - 1, FMath::FloorToInt32((B.C.Y + R - O.Y) / Cell));
+		if (B.High <= 0 || B.bHollow) continue; const double R = B.Half.Size() + 100; const int32 x0 = FMath::Max(0, FMath::FloorToInt32((B.C.X - R - O.X) / Cell)), x1 = FMath::Min(GX - 1, FMath::FloorToInt32((B.C.X + R - O.X) / Cell)), y0 = FMath::Max(0, FMath::FloorToInt32((B.C.Y - R - O.Y) / Cell)), y1 = FMath::Min(GY - 1, FMath::FloorToInt32((B.C.Y + R - O.Y) / Cell));
 		for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) if (!Solid[y * GX + x] && CityOverlap({CellMid(x, y), FVector2D(70, 70), 0}, B)) Solid[y * GX + x] = 1;
 	}
 }
+float AWCMobs::Gnd(const FVector2D& P, double Z) const { return FMath::Max(Field->DriveAt(P.X, P.Y), CityPlaces::Floor(FVector(P, Z), 125)); }
+void AWCMobs::Wake(const FVector2D& P, float R) { for (FMob& m : M) if (m.S == Walk && m.bSleep && FVector2D::DistSquared(FVector2D(m.P), P) < R * R) { m.bSleep = false; m.Since = float(Now) + m.Phase * 2; } }
 void AWCMobs::Rewall(const FVector2D&) { if (Solid.Num()) Walls(); }
 void AWCMobs::Vanish(int32 i) { FMob& m = M[i]; m.S = Free; Undress(m); m.P = FVector(0, 0, -5000); Idle.Add(i); --NumAlive; }
 
@@ -51,7 +55,7 @@ void AWCMobs::Map()
 	static TArray<int32> Q; Q.Reset(); const FCityFrame& F = City->Frame(); Aim(false); const int32 fx = AWCField::IX(O.X + 1), fy = AWCField::IY(O.Y + 1); if (Out()) if (const int32 c = CellAt(FVector2D(PlayerAt)); c >= 0) Q.Add(c);
 	for (int32 y = 0; y < GY; ++y) for (int32 x = 0; x < GX; ++x)
 	{
-		const int32 c = y * GX + x, a = fx + x * 2, b = fy + y * 2; Far[c] = 65535; Shut[c] = Solid[c] || (Field->Raw(a, b) + Field->Raw(a + 1, b) + Field->Raw(a, b + 1) + Field->Raw(a + 1, b + 1)) / 4 > AWCField::Tall;
+		const int32 c = y * GX + x, a = fx + x * 2, b = fy + y * 2; Far[c] = 65535; Shut[c] = Solid[c] || (Field->Raw(a, b) + Field->Raw(a + 1, b) + Field->Raw(a, b + 1) + Field->Raw(a + 1, b + 1)) / 4 > FMath::Max(AWCField::Tall, Lift[c]);
 		const FVector L = F.In(FVector(CellMid(x, y), 0)); if (FMath::Abs(L.X) < 1450 && FMath::Abs(L.Y) < FMath::Max(1050.f, Ship::HalfW + 50)) { Shut[c] = 0; Far[c] = 0; Q.Add(c); }
 	}
 	for (int32 c : Q) { Far[c] = 0; Shut[c] = 0; }
@@ -60,7 +64,7 @@ void AWCMobs::Map()
 		const int32 c = Q[h], x = c % GX, y = c / GX; for (int32 k = 0; k < 8; ++k)
 		{
 			static const int32 X[] = {1, -1, 0, 0, 1, 1, -1, -1}, Y[] = {0, 0, 1, -1, 1, -1, 1, -1}; const int32 a = x + X[k], b = y + Y[k]; if (a < 0 || b < 0 || a >= GX || b >= GY) continue; const int32 n = b * GX + a;
-			if (Far[n] != 65535 || Shut[n] || (k > 3 && (Shut[y * GX + a] || Shut[b * GX + x]))) continue; Far[n] = Far[c] + 1; Q.Add(n);
+			if (Far[n] != 65535 || Shut[n] || FMath::Abs(Lift[n] - Lift[c]) > 140 || (k > 3 && (Shut[y * GX + a] || Shut[b * GX + x]))) continue; Far[n] = Far[c] + 1; Q.Add(n);
 		}
 	}
 }
@@ -86,7 +90,7 @@ void AWCMobs::DeckMap()
 
 bool AWCMobs::Spawn(const FVector2D& P, bool bRise, bool bSleep)
 {
-	if (Idle.IsEmpty()) return false; FMob& m = M[Idle.Pop(EAllowShrinking::No)]; m = FMob(); m.S = Walk; m.P = FVector(P, Field->DriveAt(P.X, P.Y)); const bool bRun = Rng.FRand() < .22f; m.Speed = bRun ? Rng.FRandRange(235.f, 285.f) : Rng.FRandRange(110.f, 170.f);
+	if (Idle.IsEmpty()) return false; FMob& m = M[Idle.Pop(EAllowShrinking::No)]; m = FMob(); m.S = Walk; m.P = FVector(P, Gnd(P, 40)); const bool bRun = Rng.FRand() < .22f; m.Speed = bRun ? Rng.FRandRange(235.f, 285.f) : Rng.FRandRange(110.f, 170.f);
 	m.HP = 88 * Tough * Rng.FRandRange(.85f, 1.2f) * (bRun ? .7f : 1); m.Phase = Rng.FRand(); m.Scale = Rng.FRandRange(.93f, 1.08f); m.Yaw = Rng.FRandRange(-180.f, 180.f); Rng.FRand(); m.bSide = Rng.FRand() < .5f; m.bSleep = bSleep; m.Rise = bRise ? 1.7f : 0; m.Since = float(Now); ++NumAlive; if (Kits > 0 && !bSleep) if (const float u = Rng.FRand(); u < Kits) Wear(int32(&m - M.GetData()), u < Kits * .7f ? 1 : 2); return true;
 }
 bool AWCMobs::Wear(int32 i, int32 k)
@@ -173,7 +177,7 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 	const FCityFrame& F = City->Frame(); const FVector L = F.In(m.P); const float V = City->Drive.V;
 	// In front of a hundred tonnes of anything is a poor place to stand.
 	if (L.X < 1640 + Ship::Sx && L.X > 1140 + Ship::Sx && FMath::Abs(L.Y) < Ship::HalfW && V > 20 && (L.X < 1260 + Ship::Sx || City->Mouthful(L.Y, 30))) { ++Crushed; Fall(i, true); return; }
-	if (m.Rise > 0) { m.Rise -= Dt; m.P.Z = Field->DriveAt(m.P.X, m.P.Y) - FMath::Max(0.f, m.Rise) * 105; return; }
+	if (m.Rise > 0) { m.Rise -= Dt; m.P.Z = Gnd(FVector2D(m.P), 40) - FMath::Max(0.f, m.Rise) * 105; return; }
 	const FVector2D P(m.P); const int32 c = CellAt(P); const double Dp = FVector2D::Distance(P, FVector2D(PlayerAt)); FVector2D Want = FVector2D::ZeroVector; bool bChase = PlayerWhere == 1 && Dp < (m.bSleep ? 1500 * Hush : 2500);
 	if (m.bSleep) { if (bChase || (c >= 0 && Far[c] < 34)) { m.bSleep = false; m.Since = float(Now) + m.Phase * 2; } else return; } if (Now < m.Since) return;
 	if (m.LureT > Now && !bChase) { if (FVector2D::Distance(P, FVector2D(LureAt)) > 90) Want = (FVector2D(LureAt) - P).GetSafeNormal(); }
@@ -198,8 +202,8 @@ void AWCMobs::OnGround(FMob& m, int32 i, float Dt)
 		}
 	}
 	// Feel along whatever is in the way.
-	const float Deep = Field->HeightAt(P.X, P.Y), Sp = m.Speed * Pace(m) * (Deep > 90 ? .8f : 1); const FVector2D Base = Want; for (float a : {0.f, 38.f, -38.f, 80.f, -80.f, 125.f}) { const FVector2D D = CityTurn(Base, m.bSide ? a : -a), Q = P + D * FMath::Max(70.f, Sp * Dt); const int32 q = CellAt(Q); if (q < 0 || (Shut[q] && !(c >= 0 && Shut[c]))) continue; Want = D; break; }
-	const FVector2D New = P + Want * Sp * Dt; m.P = FVector(New, FMath::FInterpTo(float(m.P.Z), Field->DriveAt(New.X, New.Y), Dt, 9)); if (!Want.IsNearlyZero()) m.Yaw += FMath::Clamp(FRotator::NormalizeAxis(Heading(Want) - m.Yaw), -300 * Dt, 300 * Dt);
+	const float Deep = Field->HeightAt(P.X, P.Y), Sp = m.Speed * Pace(m) * (Deep > 90 ? .8f : 1); const FVector2D Base = Want; for (float a : {0.f, 38.f, -38.f, 80.f, -80.f, 125.f}) { const FVector2D D = CityTurn(Base, m.bSide ? a : -a), Q = P + D * FMath::Max(70.f, Sp * Dt); const int32 q = CellAt(Q); if (q < 0 || (Shut[q] && !(c >= 0 && Shut[c])) || (c >= 0 && FMath::Abs(Lift[q] - Lift[c]) > 140) || (CityPlaces::At(Q) && CityPlaces::Stops(FVector(Q, m.P.Z), 125, 160, 24) && !CityPlaces::Stops(m.P, 125, 160, 24))) continue; Want = D; break; }
+	const FVector2D New = P + Want * Sp * Dt; m.P = FVector(New, FMath::FInterpTo(float(m.P.Z), Gnd(New, m.P.Z), Dt, 9)); if (!Want.IsNearlyZero()) m.Yaw += FMath::Clamp(FRotator::NormalizeAxis(Heading(Want) - m.Yaw), -300 * Dt, 300 * Dt);
 }
 
 void AWCMobs::OnDeck(FMob& m, int32 i, float Dt)

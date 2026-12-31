@@ -1,4 +1,5 @@
 #include "City/CityDrone.h"
+#include "City/CityPlaces.h"
 #include "City/CityCrawler.h"
 #include "City/CityMobs.h"
 #include "City/CityMode.h"
@@ -28,7 +29,7 @@ float FCityDrone::Floor(const FVector& Q, bool bHome) const
 {
 	// The ground, or the top of whatever stands there. Over the ship it keeps clear of masts and people, except above its own cradle.
 	float Z = City->Ground(FVector2D(Q)); auto In = [&](const FCityBlock& B, double Grow) { const FVector2D q = CityTurn(FVector2D(Q) - B.C, -B.Yaw); return FMath::Abs(q.X) < B.Half.X + Grow && FMath::Abs(q.Y) < B.Half.Y + Grow; };
-	for (auto& B : City->Walls()) if (B.High > Z && In(B, 130)) Z = B.High; if (In(City->HullBlock(City->Frame()), 130)) { const float Near = float(FVector::Dist2D(Q, Pad())); Z = City->Body().DeckZ + (Near < 60 || bHome ? Stand : 380); } return Z;
+	for (auto& B : City->Walls()) if (B.High > Z && !B.bHollow && In(B, 130)) Z = B.High; Z = FMath::Max(Z, CityPlaces::Floor(Q, 120, 100)); if (In(City->HullBlock(City->Frame()), 130)) { const float Near = float(FVector::Dist2D(Q, Pad())); Z = City->Body().DeckZ + (Near < 60 || bHome ? Stand : 380); } return Z;
 }
 bool FCityDrone::Start(FString& Why)
 {
@@ -41,7 +42,8 @@ void FCityDrone::Move(float Dt, const FVector& Go, float Top)
 	// It leans into where it is going, and takes a moment to stop. Heavier is slower.
 	const FVector To = Go.GetClampedToMaxSize(1) * FVector(Top, Top, Top * .45f); V = FMath::VInterpTo(V, To, Dt, Loaded() ? 1.5f : 2.2f); FVector N = P + V * Dt; const bool bHome = S == Homing || S == Landing;
 	auto Off = [&](const FCityBlock& B) { FVector2D q = CityTurn(FVector2D(N) - B.C, -B.Yaw); const FVector2D h = B.Half + FVector2D(135, 135); if (FMath::Abs(q.X) >= h.X || FMath::Abs(q.Y) >= h.Y) return; const double px = h.X - FMath::Abs(q.X), py = h.Y - FMath::Abs(q.Y); if (px < py) q.X += q.X > 0 ? px : -px; else q.Y += q.Y > 0 ? py : -py; const FVector2D w = B.C + CityTurn(q, B.Yaw); N.X = w.X; N.Y = w.Y; if (V.Size2D() > 500) City->FxPlay(TEXT("Wall_Hit"), N, .4f); V.X *= .3; V.Y *= .3; };
-	for (auto& B : City->Walls()) if (N.Z < B.High + 10 && N.Z < B.High - 40 + 60) Off(B); if (!bHome && N.Z < City->Body().DeckZ - 60) Off(City->HullBlock(City->Frame()));
+	for (auto& B : City->Walls()) if (!B.bHollow && N.Z < B.High + 10 && N.Z < B.High - 40 + 60) Off(B);
+	if (auto Hit = [](const FVector& X) { return CityPlaces::Stops(X, 100, 70, 105); }; Hit(N) && !Hit(P)) { const FVector X(N.X, P.Y, P.Z), Y(P.X, N.Y, P.Z), U(P.X, P.Y, N.Z); if (V.Size2D() > 500) City->FxPlay(TEXT("Wall_Hit"), N, .4f); N = !Hit(X) ? X : !Hit(Y) ? Y : !Hit(U) ? U : P; V *= .3; } if (!bHome && N.Z < City->Body().DeckZ - 60) Off(City->HullBlock(City->Frame()));
 	Under = Floor(N, bHome); const float Low = Under + (S == Landing ? 0 : Loaded() || Head == EDroneHead::Ammo ? 34 : 20), Hi = Under + 7000; if (N.Z < Low) { N.Z = S == Landing ? Low : FMath::Max(N.Z, FMath::FInterpTo(P.Z, double(Low), double(Dt), 9.)); V.Z = FMath::Max(0., V.Z); } if (N.Z > Hi) { N.Z = FMath::Max(double(Hi), N.Z - 600 * Dt); V.Z = FMath::Min(0., V.Z); } P = N;
 }
 void FCityDrone::Advance(float Dt)

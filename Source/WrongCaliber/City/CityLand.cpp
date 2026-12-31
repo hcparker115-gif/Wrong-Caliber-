@@ -1,4 +1,5 @@
 #include "City/CityLand.h"
+#include "City/CityPlaces.h"
 #include "City/CityMode.h"
 
 namespace
@@ -24,7 +25,7 @@ void CityLand::Make(int32 InSeed)
 	if (GSeed == InSeed) return; GSeed = InSeed; GPlaces.Reset(); GRoads.Reset(); GSegs.Reset(); for (auto& L : GIn) L.Reset(); FRandomStream R(InSeed);
 	auto Add = [&](const FVector2D& P, float Rad, EPlace K, const TCHAR* N) { FLandPlace& Q = GPlaces.AddDefaulted_GetRef(); Q.P = P; Q.R = Rad; Q.Kind = K; Q.Name = N; Q.Seed = int32(R.GetUnsignedInt() >> 1); Q.Yaw = R.FRandRange(0.f, 360.f); return GPlaces.Num() - 1; };
 	// Where you start, and the seven places somebody drew by hand.
-	const int32 St = Add(FVector2D(14000, 0), 20000, EPlace::Street, TEXT("The first street")), Bo = Add(FVector2D(Bx + 14000, 0), 20000, EPlace::Street, TEXT("The Boulevard")), Ry = Add(Polar(5.1, 166), 42000, EPlace::RailYard, TEXT("Marshalling Yard")), Po = Add(Polar(5.0, 214), 42000, EPlace::Port, TEXT("Low Water Port")), Ma = Add(Polar(4.8, 122), 36000, EPlace::Mall, TEXT("Everything Under One Roof"));
+	const int32 St = Add(FVector2D(14000, 0), 20000, EPlace::Street, TEXT("The first street")), Bo = Add(FVector2D(Bx + 14000, 0), 20000, EPlace::Street, TEXT("The Boulevard")), Ry = Add(Polar(5.1, 166), 42000, EPlace::RailYard, TEXT("Cinderhook Yard")), Po = Add(Polar(5.0, 214), 42000, EPlace::Port, TEXT("Greywake Quay")), Ma = Add(Polar(4.8, 122), 36000, EPlace::Mall, TEXT("Lastlight Galleria"));
 	const int32 Ai = Add(Polar(3.0, 204), 45000, EPlace::Airfield, TEXT("Departures")), De = Add(Polar(2.7, 151), 36000, EPlace::Depot, TEXT("Depot, Issues and Returns")), Da = Add(Polar(3.1, 84), 36000, EPlace::Dam, TEXT("The Dam")), So = Add(Source(), 60000, EPlace::Source, TEXT("Middle"));
 	// Small places, about one to a square kilometre and a half, never on top of a big one.
 	static const TCHAR* A[] = {TEXT("Lower"), TEXT("Upper"), TEXT("Little"), TEXT("Old"), TEXT("New"), TEXT("Great"), TEXT("Far"), TEXT("Near"), TEXT("Long"), TEXT("Dry"), TEXT("Cold"), TEXT("Saint")}; static const TCHAR* Z[] = {TEXT("Receipt"), TEXT("Tarrow"), TEXT("Ditching"), TEXT("Hamm"), TEXT("Wending"), TEXT("Brasswick"), TEXT("Pocket"), TEXT("Casing"), TEXT("Marl"), TEXT("Undersell"), TEXT("Crossing"), TEXT("Lintel"), TEXT("Borrow"), TEXT("Sallow"), TEXT("Furrow"), TEXT("Quarrel"), TEXT("Tally")};
@@ -50,7 +51,7 @@ void CityLand::Make(int32 InSeed)
 		const int32 x0 = Cl(FMath::Min(a.X, b.X) - M - X0), x1 = Cl(FMath::Max(a.X, b.X) + M - X0), y0 = Cl(FMath::Min(a.Y, b.Y) - M - Y0), y1 = Cl(FMath::Max(a.Y, b.Y) + M - Y0); for (int32 y = y0; y <= y1; ++y) for (int32 x = x0; x <= x1; ++x) GIn[y * kLots + x].Add(n);
 	}
 	// A place faces the road that runs through it.
-	for (auto& Q : GPlaces) { double Bd = 1e18; for (auto& S : GSegs) { const FVector2D V = Q.P - S.A; const double t = FMath::Clamp((V | S.D) / S.L2, 0., 1.), d = (V - S.D * t).SizeSquared(); if (d < Bd) { Bd = d; Q.Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(S.D.Y, S.D.X))); } } } GPlaces[St].Yaw = GPlaces[Bo].Yaw = 0;
+	for (auto& Q : GPlaces) { double Bd = 1e18; for (auto& S : GSegs) { const FVector2D V = Q.P - S.A; const double t = FMath::Clamp((V | S.D) / S.L2, 0., 1.), d = (V - S.D * t).SizeSquared(); if (d < Bd) { Bd = d; Q.Yaw = float(FMath::RadiansToDegrees(FMath::Atan2(S.D.Y, S.D.X))); } } } GPlaces[St].Yaw = GPlaces[Bo].Yaw = 0; CityPlaces::Make();
 }
 
 int32 CityLand::Ring(const FVector2D& P) { const double D = FVector2D::Distance(P, Source()); return D > 600000 ? 0 : D > 400000 ? 1 : D > 200000 ? 2 : 3; }
@@ -75,6 +76,8 @@ float CityLand::Height(double X, double Y)
 	if (Rd < Wide + 3000) { const float Drift = Roll(X, Y, 14000, 111); h += FMath::Max(0.f, Drift - .3f) * (1300 + 1800 * In) * (1 - Rise(Wide, Wide + 3000, Rd)); }
 	// Towns stand in the shallow part.
 	double Pd = 0; if (const FLandPlace* Q = Near(P, &Pd); Q && Pd < Q->R * 1.3) h = FMath::Lerp(FMath::Min(h, FMath::Clamp(FMath::Lerp(45.f, 140.f, In) + Small * 1.3f + Roll(X, Y, 2100, 29) * 50, 9.f, 165.f)), h, Rise(Q->R * .75, Q->R * 1.3, Pd));
+	// Somebody swept the big ones, or at least the parts with a door.
+	if (Pd < 90000) h = CityPlaces::Shape(X, Y, h);
 	// The edge of the country is a wall of it.
 	const double Edge = FMath::Min(FMath::Min(X - X0, X0 + Side - X), FMath::Min(Y - Y0, Y0 + Side - Y)); h += 1500 * (1 - Rise(1500, 9000, Edge));
 	if (Out < 6000) h = FMath::Lerp(AWCCityWorld::Shape(float(FMath::Clamp(X, -6000., 34000.)), float(FMath::Clamp(Y, -10000., 10000.))), h, Rise(0, 6000, Out));
