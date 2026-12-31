@@ -20,11 +20,17 @@ def mat(group,slot='Surface'):
   if k<3:link(node.outputs[0],sh.inputs[['Base Color','Roughness','Metallic'][k]])
   if k==3:
    nn=n.new('ShaderNodeNormalMap');nn.location=(-340,-160);nn.inputs[0].default_value=.84;link(node.outputs[0],nn.inputs[1]);link(nn.outputs[0],sh.inputs['Normal'])
+ if group=='Drill':sh.inputs['Specular IOR Level'].default_value=.145
+ if group=='Leather':sh.inputs['Specular IOR Level'].default_value=.31
  if slot in ('LampGlass','SmokeGlass'):
-  sh.inputs['Transmission Weight'].default_value=.85;sh.inputs['IOR'].default_value=1.49
-  sh.inputs['Coat Weight'].default_value=.35
+  sh.inputs['Transmission Weight'].default_value=.7 if slot=='LampGlass' else .045;sh.inputs['IOR'].default_value=1.46
+  sh.inputs['Coat Weight'].default_value=.075
+  if slot=='SmokeGlass':
+   m.node_tree.links.remove(sh.inputs['Base Color'].links[0]);sh.inputs['Base Color'].default_value=(.011,.008,.007,1);sh.inputs['Specular IOR Level'].default_value=.12
+  else:
+   sh.inputs['Emission Color'].default_value=(1,.61,.26,1);sh.inputs['Emission Strength'].default_value=.18
  if slot=='LampGlow':
-  sh.inputs['Emission Color'].default_value=(1,.63,.24,1);sh.inputs['Emission Strength'].default_value=4.6
+  sh.inputs['Emission Color'].default_value=(1,.63,.24,1);sh.inputs['Emission Strength'].default_value=10.0
  return m
 def signed(bm,fix=False):
  bm.normal_update();bm.faces.index_update();todo=set(bm.faces);neg=0;total=0

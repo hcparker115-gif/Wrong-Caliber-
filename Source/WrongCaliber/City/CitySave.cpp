@@ -126,7 +126,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 		for (auto& T : C->Things) AWCCity::DropParts(T); C->Things.Reset(); for (auto& T : C->Upper) AWCCity::DropParts(T); C->Upper.Reset(); C->Manned = -1; Mobs->Clear();
 	}
 	// Before there was a map, the second street was drawn over the first. A ship saved in it starts at the checkpoint, with everything that was on board.
-	int32 Map = 0; Box(TEXT("Map"), [&](FKeep& K) { Map = 1; K(Map); K(Pumps); K(Woken); K(bEntered); }); const bool bOldTown = bIn && !Map && Town; if (bIn) { AWCField::Town = Town ? 1 : 0; if (bOldTown) bEntered = true; if (bEntered) Rigs->Arrive(false); }
+	int32 Sheet = 0; Box(TEXT("Map"), [&](FKeep& K) { Sheet = 1; K(Sheet); K(Pumps); K(Woken); K(bEntered); }); const bool bOldTown = bIn && !Sheet && Town; if (bIn) { AWCField::Town = Town ? 1 : 0; if (bOldTown) bEntered = true; if (bEntered) Rigs->Arrive(false); }
 	if (!bOldTown) Box(TEXT("Ground"), [&](FKeep& K) { Field->Keep(K.A); int32 n = C->Holes.Num(); K(n); for (int32 i = 0; i < n; ++i) { FVector h = bIn ? FVector::ZeroVector : C->Holes[i]; K(h); if (bIn) C->Hole(h); } });
 	Box(TEXT("Stock"), [&](FKeep& K)
 	{
@@ -168,6 +168,7 @@ void AWCCityMode::Pack(FArchive& Ar)
 	});
 	Box(TEXT("Forge"), [&](FKeep& K) { K(C->Frames); for (auto& Row : C->Loose) K.Row(Row, 6); int32 n = C->Rack.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityMake M; if (!bIn) M = C->Rack[i].Make; Made(K, M); if (bIn && C->Rack.IsValidIndex(i)) C->Rack[i].Make = M; } });
 	Box(TEXT("Country"), [&](FKeep& K) { Scene->Keep(K.A); });
+	Box(TEXT("Survey"), [&](FKeep& K) { Map.Keep(K.A); });
 	Box(TEXT("Paint"), [&](FKeep& K) { auto& Q = C->Paint; for (int32 k = 0; k < FCityPaint::Coats; ++k) { for (float& v : Q.C[k]) K(v); K(Q.bOwn[k]); } K(Q.Finish); if (bIn) C->Repaint(); });
 	Box(TEXT("Finds"), [&](FKeep& K)
 	{
@@ -177,12 +178,12 @@ void AWCCityMode::Pack(FArchive& Ar)
 			const bool b = C->Crane.Finds.IsValidIndex(i); FCityFind F; if (b) F = C->Crane.Finds[i]; bool bFlat = b && !bIn && F.S == FCityFind::Gone && F.Part && F.Part->IsVisible(); K.Kind(F.Kind); K.Enum(F.S); K(F.P); K(F.Yaw); K(bFlat); if (bIn && b && F.Kind == C->Crane.Finds[i].Kind) C->Crane.Restore(i, F.S, F.P, F.Yaw, bFlat);
 		}
 		if (bOldTown) { for (auto& T : C->Things) if (T.Find >= 0) T.Find = New.IsValidIndex(T.Find) ? New[T.Find] : -1; return; } const int32 First = 10;
-		n = Land->Loot.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityLoot Q; if (!bIn) { Q.P = Land->Loot[i].P; Q.Kind = Land->Loot[i].Kind; Q.bGone = Land->Loot[i].bGone; } K(Q.P); K(Q.Kind); K(Q.bGone); if (!bIn) continue; const bool bNew = !Land->Loot.IsValidIndex(i) || (!Map && i >= First); if (bNew) Land->Litter(Field, float(Q.P.X), float(Q.P.Y), Q.Kind); auto& X = bNew ? Land->Loot.Last() : Land->Loot[i]; if (X.Kind != Q.Kind) continue; X.bGone = Q.bGone; for (auto& c : X.Parts) if (c) { if (!X.P.Equals(Q.P, 1)) c->SetWorldLocation(Q.P - FVector(0, 0, 9)); c->SetVisibility(!Q.bGone, true); } X.P = Q.P; }
+		n = Land->Loot.Num(); K(n); for (int32 i = 0; i < n; ++i) { FCityLoot Q; if (!bIn) { Q.P = Land->Loot[i].P; Q.Kind = Land->Loot[i].Kind; Q.bGone = Land->Loot[i].bGone; } K(Q.P); K(Q.Kind); K(Q.bGone); if (!bIn) continue; const bool bNew = !Land->Loot.IsValidIndex(i) || (!Sheet && i >= First); if (bNew) Land->Litter(Field, float(Q.P.X), float(Q.P.Y), Q.Kind); auto& X = bNew ? Land->Loot.Last() : Land->Loot[i]; if (X.Kind != Q.Kind) continue; X.bGone = Q.bGone; for (auto& c : X.Parts) if (c) { if (!X.P.Equals(Q.P, 1)) c->SetWorldLocation(Q.P - FVector(0, 0, 9)); c->SetVisibility(!Q.bGone, true); } X.P = Q.P; }
 	});
 	Box(TEXT("Road"), [&](FKeep& K)
 	{
 		FVector2D P = C->Frame().P; float Yaw = C->Frame().Yaw; K(P); K(Yaw); K(C->Drive.Gone); if (bOldTown) { P = FVector2D(CityLand::Bx - 2900, 0); Yaw = 0; } if (bIn) { C->Settle(P, Yaw); Field->Rest(FVector(P, 0)); } TArray<FCityStake> S; if (!bIn) for (int32 i = C->Drive.Leg; i < C->Route.Num(); ++i) S.Add(C->Route[i]); int32 n = S.Num(); K(n); if (bIn) S.SetNum(n); for (auto& s : S) { K(s.P); K(s.Yaw); K(s.bAuto); } if (bIn && !bOldTown) C->Route = S;
-		K(Played); K(Kills); K(Mobs->Crushed); K(bWon); K(PumpT); if (bIn && !Map && bWon) Pumps |= 1 << AWCField::Town; K(Warned); K(Cries); K(CryIn); K(SightIn); K(DeepIn); K(bCried);
+		K(Played); K(Kills); K(Mobs->Crushed); K(bWon); K(PumpT); if (bIn && !Sheet && bWon) Pumps |= 1 << AWCField::Town; K(Warned); K(Cries); K(CryIn); K(SightIn); K(DeepIn); K(bCried);
 	});
 	if (!bOldTown) Box(TEXT("Neighbours"), [&](FKeep& K)
 	{

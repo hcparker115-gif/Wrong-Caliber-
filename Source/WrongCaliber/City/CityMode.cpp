@@ -235,7 +235,7 @@ void AWCCityMode::Tick(float Dt)
 		static float ByShip = 0; if (Mobs->Out()) { if ((ByShip -= H) < 0) { ByShip = Rng.FRandRange(35.f, 70.f); for (int32 k = Rng.RandRange(1, 3 + Ship::Tier); k > 0 && Mobs->Aboard() < 6; --k) Mobs->SpawnBy(City->Frame().P); } } else ByShip = 25;      // the ship gets a few of its own while its crew is out
 		while (SpawnAcc >= 1) { SpawnAcc -= 1; int32 Awake = Mobs->Alive(); if (Awake < Cap + (AWCField::Town ? 200 : 95)) Mobs->SpawnFar(Eye, P ? P->Camera->GetForwardVector() : FVector::ForwardVector); }
 	}
-	if (bLive) { AtPump(Dt); Border(Dt); if (const int32 K = City->Orders.Shipped * 100 + int32(City->Orders.Flight == FCityOrders::Idle) * 10 + Ship::Tier; K != SaveKey) { SaveKey = K; SaveIn = FMath::Min(SaveIn, 5.f); } if ((SaveIn -= Dt) <= 0) SaveIn = Save() ? 60 : 4; } Mobs->Draw(); Field->Anchors.Reset(); Field->Anchors.Add(City->Frame().P); if (P) Field->Anchors.Add(FVector2D(P->Feet())); Field->Advance(Dt, Eye); Scene->Advance(Field->Anchors, City, Mobs); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - CityLand::Bx - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(CityLand::Bx + 1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
+	if (bLive) { AtPump(Dt); Border(Dt); Survey(Dt); if (const int32 K = City->Orders.Shipped * 100 + int32(City->Orders.Flight == FCityOrders::Idle) * 10 + Ship::Tier; K != SaveKey) { SaveKey = K; SaveIn = FMath::Min(SaveIn, 5.f); } if ((SaveIn -= Dt) <= 0) SaveIn = Save() ? 60 : 4; } Mobs->Draw(); Field->Anchors.Reset(); Field->Anchors.Add(City->Frame().P); if (P) Field->Anchors.Add(FVector2D(P->Feet())); Field->Advance(Dt, Eye); Scene->Advance(Field->Anchors, City, Mobs); Fx->Advance(Dt); DrawWay(Dt); Lookout(Dt); if (AWCField::Town && Land->Gate(Dt, City->Tower.Any() && FMath::Abs(City->Frame().P.X - CityLand::Bx - 1900) < 6200)) Fx->Play(TEXT("Wall_Hit"), 3, FVector(CityLand::Bx + 1900, 0, 1100), .6f, .05f, 9000); Guide(); if (Bot) Tour(Dt); Shots(Real);
 }
 
 // ---------------------------------------------------------------- unattended checks
@@ -797,7 +797,7 @@ void AWCCityMode::Clicks(float Real)
 	static const bool bTow = FParse::Param(FCommandLine::Get(), TEXT("wctower")); if (bTow) { Bridge(Real); return; }
 	static const bool bRig = FParse::Param(FCommandLine::Get(), TEXT("wcrigs")); if (bRig) { Neighbours(Real); return; }
 	static const bool bCards = FParse::Param(FCommandLine::Get(), TEXT("wcpostcard")); if (bCards) { Postcards(Real); return; }
-	static const bool bLnd = FParse::Param(FCommandLine::Get(), TEXT("wcland")); if (bLnd) { Country(Real); return; } static const bool bRoad = FParse::Param(FCommandLine::Get(), TEXT("wcroad")); if (bRoad) { Road(Real); return; }
+	static const bool bLnd = FParse::Param(FCommandLine::Get(), TEXT("wcland")); if (bLnd) { Country(Real); return; } static const bool bMpd = FParse::Param(FCommandLine::Get(), TEXT("wcmap")); if (bMpd) { Mapped(Real); return; } static const bool bRoad = FParse::Param(FCommandLine::Get(), TEXT("wcroad")); if (bRoad) { Road(Real); return; }
 	static const bool bPnt = FParse::Param(FCommandLine::Get(), TEXT("wcpaint")); if (bPnt) { Painted(Real); return; }
 	static const bool bFrg = FParse::Param(FCommandLine::Get(), TEXT("wcforge")); if (bFrg) { Forged(Real); return; }
 	static const bool bBkt = FParse::Param(FCommandLine::Get(), TEXT("wcbucket")); if (bBkt) { Bucket(Real); return; }

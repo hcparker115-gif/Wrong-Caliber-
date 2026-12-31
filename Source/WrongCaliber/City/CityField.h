@@ -29,7 +29,7 @@ public:
 	void Fill(FShape InShape, const FVector2D& Eye);                     // the height of every spot before anybody came. Forgets everything that was dug
 	void Advance(float Dt, const FVector& Eye); void Rest(const FVector& Eye);        // Rest: draw all of it now, for a moment when nobody is looking
 	TArray<FVector2D> Anchors;                                           // whoever needs the ground under them: every ship, every player. Set each frame
-	int32 Loaded() const { return Live.Num(); } int32 Kept() const { return Dug; } float Slow = 0;
+	int32 Loaded() const { return Live.Num(); } int32 Kept() const { return Dug; } void Eaten(TArray<FVector2D>& Out) const { for (int32 t : Live) if (Tiles[t] && Tiles[t]->bDug) Out.Add(FVector2D(X0 + (t % CX + .5) * Chunk * Cell, Y0 + (t / CX + .5) * Chunk * Cell)); } float Slow = 0;
 	bool In(int32 x, int32 y) const { return x >= 0 && y >= 0 && x < NX && y < NY; }
 	static int32 IX(double X) { return FMath::FloorToInt32((X - X0) / Cell); } static int32 IY(double Y) { return FMath::FloorToInt32((Y - Y0) / Cell); }
 	static FVector2D Mid(int32 x, int32 y) { return FVector2D(X0 + (x + .5) * Cell, Y0 + (y + .5) * Cell); }

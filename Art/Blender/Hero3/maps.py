@@ -52,13 +52,14 @@ def bake(atlas):
     src=sample(paint,729+117*u+49*v,223-94*v-57*u)
     color=remove_light(src,base)*.6+color*.4
    stress=g(edge,.054)+.47*g(v-.18,.07)+.32*g(u-.23,.024)
-   pits=.34*b+.52*d+.47*e+.22*f
-   chip=sat(3.85*(pits+stress*.94-1.36))
-   primer=sat(3.1*(pits+stress*.94-1.13))
+   pits=.52*b+.68*d+.59*e+.26*f
+   pits+=.31*g(v-.39,.21)+.18*g(v-.68,.13)
+   chip=sat(3.85*(pits+stress*.94-1.08))
+   primer=sat(3.1*(pits+stress*.94-.90))
    color=mix(color,rgb('8E7253'),primer);color=mix(color,rgb('615E59')+(18*f+12*d)[...,None],chip)
    shine=sat((1.25*g(edge,.022)+.33*d+.23*f-.60)*1.9)
    color=mix(color,rgb('B0A48C'),shine);metal=sat(.08+.84*chip+.88*shine)
-   height+=-.74*primer-.44*chip+.072*d;rough-=.14+.22*shine
+   color*=.84; height+=-1.18*primer-.84*chip+.072*d;rough-=.032+.24*shine
    chip=sat(chip+primer+shine)
   if head and j==0:
    # Raised alternating loops and the valleys between their wales.
@@ -68,6 +69,7 @@ def bake(atlas):
   if head and j in (4,11):
    src=sample(paint,964+83*u,503+63*v-18*u)
    color=mix(color,remove_light(src,base),.55+f*0)
+   color+=sat(.51*d+.73*e+.32*f+.42*b-1.43)[...,None]*rgb("5C4630")
    height+=.085*d+.093*e;rough-=.11
   if (head and j==3) or (not head and j in (1,2,3,4,8,10,12,13) and not suit) or (suit and j in (3,8)):
    crease=np.zeros_like(f)
@@ -86,7 +88,10 @@ def bake(atlas):
    if j==5 and not head:
     rust=sat(.54*d+.33*e+.22*b-.21);color=mix(color,rgb('774428'),rust*.69);height+=rust*.25
   if head and j==7:
-   color[:]=rgb('B7B4AB');rough=.12+.014*f;height=.006*f;soil*=0
+   color[:]=rgb('B7B4AB');scratch=np.zeros_like(f)
+   for _ in range(56):
+    q,k,r=rng.random(3);scratch+=g((v-q)-(u-k)*(r-.5)*1.3,.00089)*g(u-k,.054)
+   rough=.22+.024*f+.53*scratch;height=.016*f+.14*scratch;soil*=0
   if head and j==9:
    mesh=(cos(178*pi*u)+cos(178*pi*v))*.5;height+=.37*mesh;color+=mesh[...,None]*16
   if (suit and j in [0,1,2,7,8,9,10,11,12,13,15]) or (atlas=='Leather' and j in [0,7,9,11]):
@@ -102,8 +107,13 @@ def bake(atlas):
      else:z=934-483*v;cx=290+sign*(81-27*v);bx=1250-sign*(81-27*v);width=35+v*13;sy=742;dep=49
      fr=sample(ref,cx+width*sin(angle),z);ba=sample(ref,bx-width*sin(angle),z);profile=sample(ref,sy+dep*cos(angle),z)
      src=mix(mix(ba,fr,sat(cos(angle)*3+.5)),profile,g(cos(angle),.48)*.77)
-     src=remove_light(src,base)
-     color=mix(color,np.clip(src,base*.46,base*1.64),.73+0*a)
+     # Remove the photographed contents of pockets, stripes and strap shadows.
+     # Only local high-frequency pigment survives in areas covered by separate geometry.
+     fine=(src-blur(src,1.38))@np.array([.31,.57,.12],'f')
+     linen=sample(paint,173+42*u,484+38*v)
+     mottled=(linen-blur(linen,8))@np.array([.31,.57,.12],'f')
+     clean=np.clip(.40*fine+.61*mottled,-14,18)
+     color+=clean[...,None]*.64
      oil=sat(.34*b+.28*a+.14*d+.09*e-.51)*(g(v-.71,.24) if j>=12 else g(v-.21,.24))
      dust=sat(.47*b+.46*d+.57*e+.54*f-1.02)*(.99 if j>=12 else .72)
      color=mix(color,rgb('201D17'),oil*.82);color=mix(color,rgb('B09670'),dust*.74)
@@ -125,6 +135,15 @@ def bake(atlas):
   if suit and j==14:
    skin=sample(ref,462+15*u,438+32*v);color=mix(color,remove_light(skin,base),.53+0*a)
    height=.051*f+.022*e;rough-=.08
+  if head and j in (0,3,4,5,6,11,12):color*=.73;rough+=.06
+  if suit and j in (0,2,9,10,12,13):
+   color*=rgb('B59C87')/255
+   color+=sat(.75*e+.62*f+.53*d+.4*b-1.75)[...,None]*rgb('54422B')
+  if suit and j in (3,8,15):color*=.69
+  if suit and j in (1,11):color*=.89
+  if head and j in (5,6,10,13):
+   color+=sat(.57*d+.72*e+.33*f-1.24)[...,None]*rgb('726F65')
+   color*=1-.28*sat(.42*a+.5*b+.3*d)[...,None]
   soil=sat(soil)
   color*=1-.47*soil[...,None];metal*=1-.74*soil
   gy,gx=np.gradient(height);n=np.stack([-gx,gy,np.ones_like(gy)],2);n/=np.linalg.norm(n,axis=-1,keepdims=True)

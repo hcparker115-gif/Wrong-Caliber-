@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "City/CityField.h"
 #include "City/CityCrawler.h"
+#include "City/CityMap.h"
 #include "CityMode.generated.h"
 class AWCRigs; class AWCScene; class AWCMobs; class AWCFx; class AWCCityPlayer; class SWCCityHud; class UInstancedStaticMeshComponent;
 
@@ -39,7 +40,7 @@ public:
 	FCityPreview Way; bool bWay = false; void Draft(const FCityStake* Extra);       // the line drawn on the ground
 	int32 LootNear(const FVector& P, float R) const; void TakeLoot(int32 i); void GiveBack(const TArray<int32>& Kinds, const FVector& P); void Bring(const TArray<int32>& Kinds); void AtPump(float Dt); float PumpT = 0; void Border(float Dt); void Cross(); void Enter(); int32 Pumps = 0, Woken = 0; bool bEntered = false;
 	bool Save(bool bWait = false); static void EndSave(); bool Continue(); static bool HasSave(FString* Label = nullptr); bool CanSave() const; FString SaveLabel() const; FString SaveDiff(), LastDiff; double SavedAt = -1; bool bFresh = true;       // CitySave.cpp
-	 bool bTold = false;
+	bool bTold = false; FCityMap Map; float SurveyIn = 2; void Survey(float Dt); void Mapped(float Real);
 	AWCCityPlayer* Player() const; static const TCHAR* HeatName(float H); static const TCHAR* PartName(int32 k);
 private:
 	void Pack(FArchive& Ar); bool bLoading = false; float SaveIn = 60; int32 SaveKey = 0; void Kept(float Real); void Bucket(float Real); void Forged(float Real); void Painted(float Real); void Country(float Real); void Road(float Real); void Pressing(float Real); void Postcards(float Real); static inline int32 Lap = 0;
