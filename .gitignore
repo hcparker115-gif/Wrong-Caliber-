@@ -25,3 +25,4 @@ DemoCity/
 DemoCityNext/
 Art/Concepts/**/*.blend*
 DemoCityThird/
+__pycache__/
